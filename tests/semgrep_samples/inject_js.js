@@ -90,6 +90,12 @@ function readUser(token) {
   return jwt.decode(token);
 }
 
+async function verificationKey(token) {
+  // ok: authz-jwt-no-verify
+  const header = jwt.decode(token, { complete: true }).header;
+  return header.kid;
+}
+
 function checkUser(token) {
   jwt.verify(token, process.env.JWT_SECRET);
   // ok: authz-jwt-no-verify

@@ -64,10 +64,11 @@ class SecretsAnalyzer(Analyzer):
         rule = _rule_for(path)
         client = P.is_client_file(path, text)
         bare = rule in ("secret-infra-config", "secret-dev-tool") or path.endswith(P.CONFIG_SUFFIXES)
+        translation = P.is_translation_file(path)   # 이름 기반 판정만 끈다 (번역 문구), 공급자 형식 키는 그대로
         hits, seen_env = [], set()
         for number, line in enumerate(text.splitlines(), 1):
             found = list(_provider_values(line))
-            if rule != "secret-doc":
+            if rule != "secret-doc" and not translation:
                 known = [v for _, v, _ in found if v]
                 found += [n for n in _named_values(line, bare, rule == "secret-dev-tool", path.endswith(".py"))
                           if not any(k in n[1] for k in known)]   # 공급자 형식으로 이미 잡은 값은 한 번만
@@ -135,6 +136,8 @@ def _named_values(line, bare, dev_tool, python):
         normalized = P.credential_name(name)
         if not normalized or value in seen or P.is_placeholder(value) or P.entropy(value) < 2.5:
             continue
+        if P.SQL_STATEMENT.search(line) and P.SQL_CONDITION.search(line[:match.start()]):
+            continue          # WHERE ... AND password='x' — SQL 조건 예시
         if python and normalized in P.SIGNING_KEY_NAMES and (len(value) < 32 or value.lower() in P.WEAK_SIGNING_VALUES):
             continue          # Python의 약한 서명 키는 config-weak-secret이 맡는다
         seen.add(value)

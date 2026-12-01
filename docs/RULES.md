@@ -52,7 +52,9 @@
 | 자리표시 값 | `your-api-key-here`, `changeme`, `xxx`, `<TOKEN>`, `sk-...`, `example`, `dummy`, `test` (단, 서명 키에 쓰인 `secret`·`changeme`는 `config-weak-secret`로 잡음) |
 | 환경변수 참조 | `process.env.X`, `os.environ["X"]`, `os.getenv("X")`, `import.meta.env.X`, `${X}` |
 | 테스트·예제 파일 | `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `fixtures/`, `.env.example`, `.env.sample` |
-| 한국어 문장·메시지 | 오류 메시지 문자열 안의 "비밀번호" 같은 단어 |
+| 화면 문구 | 라틴 밖 문자가 든 값(한글·한중일·키릴·태국 등 번역 문구 — 비밀번호의 `§`·`ñ` 같은 라틴 기호는 그대로 잡음), 마침표로 끝나는 낱말(`'Updated.'`), HTML autocomplete 값(`current-password`·`new-password`) |
+| 번역 파일 | `i18n/`·`locale(s)/`·`lang(s)/`·`translations/` 아래 `.json`·`.yml`·`.po`·`.properties`의 이름 기반 탐지 (`"LABEL_PASSWORD": "Password"`). 공급자 형식 키(`sk-`·`AKIA` 등)는 여기서도 잡음 |
+| SQL 조건 예시 | `SELECT/UPDATE/DELETE ... WHERE ... AND password='x'`의 값 (안내문·실습 설명) |
 | 낮은 엔트로피 | 이름 기반 탐지에서 길이 8 미만 또는 엔트로피 낮은 값 |
 
 **마스킹**: 앞 4글자 + `••••`. 같은 값은 모든 출력에서 같은 마스크로 표시해 추적할 수 있게 한다 (`SecretRegistry`).
@@ -63,11 +65,11 @@
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
-| `authz-admin-route` | `/admin`·`/internal`·`/manage`·`/dashboard/admin` 라우트에 관리자 확인(`is_admin`, `role == "admin"`, `@admin_required`, `requireRole`) 단서 없음. 로그인 확인만 있어도 후보 | HIGH | P | CWE-862 | A01 | M1 |
+| `authz-admin-route` | `/admin`·`/internal`·`/manage`·`/dashboard/admin` 라우트에 관리자 확인(`is_admin`, `role == "admin"`·`user.get("role") != "admin"`, `@admin_required`, `requireRole`) 단서 없음. 로그인 확인만 있어도 후보 | HIGH | P | CWE-862 | A01 | M1 |
 | `authz-idor` | 경로 파라미터(`<id>`, `{id}`, `:id`) + 그 값으로 DB 조회 + 소유자 조건(`user_id == current_user.id`, `where: { userId }`) 없음 | HIGH | P | CWE-639 | A01 | M1 |
-| `authz-no-auth-write` | POST·PUT·PATCH·DELETE + DB 쓰기 + 인증 가드·전역 인증 미들웨어 단서 없음. `/login`, `/signup`, `/health`, `/webhook` 제외 | HIGH | P | CWE-306 | A07 | M1 |
+| `authz-no-auth-write` | POST·PUT·PATCH·DELETE + DB 쓰기(ORM 쓰기 메서드·`INSERT/UPDATE/DELETE` SQL — `.execute(`만으로는 쓰기로 안 봄) + 인증 가드(`session.get("user")`·`validateToken` 같은 함수 안·미들웨어 확인 포함)·전역 인증 미들웨어 단서 없음. 공개 흐름 제외: `/login`, `/signup`, `/register`, `/health`, `/webhook`, 비밀번호 재설정·복구, 비밀번호를 받는 `POST /users`(회원가입) | HIGH | P | CWE-306 | A07 | M1 |
 | `authz-csrf-exempt` | POST·PUT·PATCH·DELETE 라우트에 Django `@csrf_exempt`(`method_decorator` 포함)·Flask-WTF `@csrf.exempt`. `/webhook`·`/callback` 등 외부 호출 경로 제외 | MEDIUM | P | CWE-352 | A01 | B9 |
-| `authz-jwt-no-verify` | `jwt.decode(..., options={"verify_signature": False})`, `algorithms=["none"]`, JS `jwt.decode()`만 쓰고 `jwt.verify()` 없음 | HIGH | L | CWE-347 | A04 | M1 |
+| `authz-jwt-no-verify` | `jwt.decode(..., options={"verify_signature": False})`, `algorithms=["none"]`, JS `jwt.decode()`만 쓰고 `jwt.verify()` 없음 (`jwt.decode(t, { complete: true })`로 키를 고르려 헤더만 읽는 것은 제외) | HIGH | L | CWE-347 | A04 | M1 |
 | `authz-next-handler` | Next.js `app/**/route.ts`의 `GET/POST…` export, Server Action(`"use server"`)에 `auth()`·`getServerSession`·`currentUser` 단서 없음 | HIGH | P | CWE-862 | A01 | M4 |
 | `authz-spring-policy` | Spring MVC 관리자 경로를 `SecurityFilterChain` 첫 일치 규칙·`@PreAuthorize`와 대조 (기존 구현 이식) | HIGH | P | CWE-862 | A01 | M4 |
 
@@ -111,7 +113,7 @@
 | `inject-code` | 외부 입력이 `eval`·`exec`·`new Function`·`vm.runInNewContext`에 도달 | Py, JS/TS | HIGH | L | CWE-94 | A05 | M1 |
 | `inject-command` | 외부 입력이 `subprocess(..., shell=True)`·`os.system`·`os.popen`·`child_process.exec`에 도달 | Py, JS/TS | HIGH | L | CWE-78 | A05 | M1 |
 | `inject-xss` | `Markup(입력)`, `render_template_string(입력)`, Django `mark_safe`·`SafeString`·`Template(입력)`·`HttpResponse(입력)`(`text/plain`·JSON 형식 지정은 제외), `innerHTML =`, `document.write`, `dangerouslySetInnerHTML`, `res.send(입력 포함 HTML)` | Py, JS/TS | HIGH | L | CWE-79 | A05 | M1 |
-| `inject-xss-template` | `{{ x\|safe }}`, `{% autoescape false %}`, `v-html`, `{@html}`, `set:html` | 템플릿 | MEDIUM | P | CWE-79 | A05 | M1 |
+| `inject-xss-template` | `{{ x\|safe }}`(`{{ }}` 안만 — 주석·설명문 글자, `csrf_token`·Django 폼 필드 제외), `{% autoescape false %}`, `v-html`, `{@html}`, `set:html` | 템플릿 | MEDIUM | P | CWE-79 | A05 | M1 |
 | `inject-path` | 입력값으로 `open`·`send_file`·`fs.readFile`·`res.sendFile` 경로 구성 | Py, JS/TS | HIGH | L | CWE-22 | A01 | M1 |
 | `inject-ssrf` | 입력 URL로 `requests`·`httpx`·`urllib`·`fetch`·`axios` 요청 | Py, JS/TS | HIGH | L | CWE-918 | A01 | M1 |
 | `inject-deserialize` | `pickle.loads`, `yaml.load`(안전 로더 미지정), `marshal.loads` | Py | HIGH | P | CWE-502 | A08 | M1 |

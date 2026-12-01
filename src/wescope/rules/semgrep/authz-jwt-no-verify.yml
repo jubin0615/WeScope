@@ -37,6 +37,8 @@ rules:
     - metavariable-regex:
         metavariable: $JWT
         regex: ^(jwt|jsonwebtoken)$
+    # complete: true는 검증 전에 헤더(kid·alg)를 읽어 키를 고르는 흔한 방식이다
+    - pattern-not: '$JWT.decode($T, {..., complete: true, ...})'
     - pattern-not-inside: function $F(...) { ... $JWT.verify(...); ... }
     - pattern-not-inside: ($A) => { ... $JWT.verify(...); ... }
   - pattern: '$JWT.verify($T, $K, {..., algorithms: [..., ''none'', ...], ...}, ...)'
