@@ -67,6 +67,21 @@ def test_limit_error_stops_new_requests_even_behind_a_slow_one():
     assert len(started) <= analyze.CONCURRENCY + 1, started
 
 
+def test_stop_reason_is_not_overwritten_by_a_later_ordinary_error():
+    def work(item):
+        if item == 0:
+            time.sleep(0.05)                # 셋 다 이미 보낸 뒤에 한도 오류
+            raise LLMError("사용량 한도", "limit")
+        time.sleep(0.2)                     # 멈춘 뒤에 끝나는 요청
+        if item == 1:
+            raise LLMError("형식이 틀린 응답")
+        raise ValueError("처리 실패")
+
+    summary = {"error": None}
+    assert not analyze._each(range(3), "triage", work, lambda item, got: None, summary, lambda *a, **k: None)
+    assert summary["error"]["kind"] == "limit"     # 화면이 보여 줄 '왜 멈췄는지'가 남는다
+
+
 def test_static_result_comes_first_with_the_same_scan_id(tmp_path):
     root = materialize("vuln_flask", tmp_path)[0]
     fake = FakeChatGPT(lambda p: answer("고칠 수 없어요"))

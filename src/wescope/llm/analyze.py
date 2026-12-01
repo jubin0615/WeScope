@@ -47,7 +47,9 @@ def _each(items, task, work, apply, summary, progress) -> bool:
                     continue
                 apply(item, result)
             except LLMError as error:
-                summary["error"] = {"kind": error.kind, "message": str(error)}
+                # 멈춘 뒤에 끝난 요청의 오류는 덮어쓰지 않는다: 화면이 보여 줄 '왜 멈췄는지'(로그인·구독·한도)가 남아야 한다
+                if going:
+                    summary["error"] = {"kind": error.kind, "message": str(error)}
                 if error.kind != "error" and going:
                     # 로그인·자격·한도 문제면 다음 요청도 실패한다: 아직 안 보낸 것은 취소하고, 이미 받은 답은 그대로 쓴다
                     going = False
@@ -56,7 +58,8 @@ def _each(items, task, work, apply, summary, progress) -> bool:
             except Exception as error:
                 # 응답 형식을 놓친 곳이 있어도 이 항목만 실패로 남긴다. 검사가 통째로 멈추면 정적 결과도 저장되지 않고,
                 # 그 응답은 캐시에 있어 다시 스캔해도 똑같이 멈춘다. 오류 종류 이름은 남겨 버그를 찾을 수 있게 한다
-                summary["error"] = {"kind": "error", "message": f"ChatGPT 결과를 처리하지 못했어요 ({type(error).__name__})"}
+                if going:
+                    summary["error"] = {"kind": "error", "message": f"ChatGPT 결과를 처리하지 못했어요 ({type(error).__name__})"}
             if going:
                 progress("ai", task=task, done=done, total=len(items))
     return going
