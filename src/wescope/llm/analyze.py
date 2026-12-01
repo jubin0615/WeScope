@@ -3,6 +3,7 @@
 한 Session으로 요청 수·캐시 적중을 함께 센다. 로그인·자격·한도 문제(login·plan·limit)가 나면 다음 요청도 실패하므로
 남은 일을 모두 멈추고, 그때까지의 결과는 둔다. 그 밖의 오류(error)는 그 항목만 건너뛴다.
 """
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from wescope.llm import fixer, review, triage
@@ -12,6 +13,7 @@ from wescope.llm.guards import Redactor
 
 
 CONCURRENCY = 3    # 동시에 보내는 요청 수 (AI.md §7). 많으면 구독 사용량 한도(429)에 걸리기 쉽다
+_SKIPPED = object()   # 멈춘 뒤라 보내지 않은 항목
 
 
 def _each(items, task, work, apply, summary, progress) -> bool:
@@ -19,14 +21,31 @@ def _each(items, task, work, apply, summary, progress) -> bool:
     work는 요청과 그 항목만의 처리, apply는 여러 항목이 함께 쓰는 값(개수·발견 목록)을 바꾸는 일 — apply는 이 스레드에서만
     돌아 잠금이 필요 없고, 순서가 같아 결과도 같다. 멈춰야 하면 False. 하나가 실패해도 나머지는 계속한다."""
     going = True
+    stop = threading.Event()
+
+    def run(item):
+        # 로그인·자격·한도 오류는 난 스레드에서 바로 알린다: 결과는 순서대로 읽으므로, 앞 요청이 느리면 거기서 알아챌 때까지
+        # 대기열의 요청이 계속 나간다
+        if stop.is_set():
+            return _SKIPPED
+        try:
+            return work(item)
+        except LLMError as error:
+            if error.kind != "error":
+                stop.set()
+            raise
+
     progress("ai", task=task, done=0, total=len(items))
     with ThreadPoolExecutor(CONCURRENCY) as pool:
-        futures = [pool.submit(work, item) for item in items]
+        futures = [pool.submit(run, item) for item in items]
         for done, (item, future) in enumerate(zip(items, futures), 1):
             if future.cancelled():
                 continue
             try:
-                apply(item, future.result())
+                result = future.result()
+                if result is _SKIPPED:
+                    continue
+                apply(item, result)
             except LLMError as error:
                 summary["error"] = {"kind": error.kind, "message": str(error)}
                 if error.kind != "error" and going:

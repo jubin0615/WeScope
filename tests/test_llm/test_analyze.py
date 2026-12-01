@@ -51,6 +51,22 @@ def test_limit_error_cancels_what_was_not_sent_yet():
     assert not {6, 7} & set(applied)         # 아직 보내지 않은 요청은 취소된다 (이미 받은 답은 쓴다)
 
 
+def test_limit_error_stops_new_requests_even_behind_a_slow_one():
+    started = []
+
+    def work(item):
+        started.append(item)
+        if item == 1:
+            raise LLMError("사용량 한도", "limit")
+        time.sleep(0.3)                     # 앞 항목이 느려도 한도 오류를 기다리지 않고 알아채야 한다
+        return item
+
+    summary = {"error": None}
+    going = analyze._each(range(20), "triage", work, lambda item, got: None, summary, lambda *a, **k: None)
+    assert not going and summary["error"]["kind"] == "limit"
+    assert len(started) <= analyze.CONCURRENCY + 1, started
+
+
 def test_static_result_comes_first_with_the_same_scan_id(tmp_path):
     root = materialize("vuln_flask", tmp_path)[0]
     fake = FakeChatGPT(lambda p: answer("고칠 수 없어요"))

@@ -49,12 +49,15 @@ def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, pro
         results.save(result)
         history.record_scan(result)
 
+    # ChatGPT를 쓰면 정적 결과를 먼저 저장한다: 대시보드가 ai 단계에서 바로 보여 주고, 끝나면(done) 같은 id로 덮어쓴 것을 다시 읽는다.
+    # 서버 작업(progress를 넘김)일 때만: 서버 없이 도는 커밋 자동 검사는 끝을 알릴 작업이 없어, 그사이 연 화면이 같은 id의
+    # 정적 결과에 머문다 (state의 latest_scan이 바뀌지 않음)
+    tracked = progress is not _quiet
     with scan_lock():
-        # ChatGPT를 쓰면 정적 결과를 먼저 저장한다: 대시보드가 최신 검사로 바로 보여 주고(state 확인), 끝나면 같은 id로 덮어쓴다
         result = run_scan(target, previous=results.latest(repo_id), ignored=history.ignored(repo_id),
                           disabled=frozenset(repo["disabled_rules"]), trigger=trigger, strict=strict,
                           scan_id=scan_id, progress=progress, ai=ai_client(trigger),
-                          ai_level=config.load()["ai_level"], on_static=save)
+                          ai_level=config.load()["ai_level"], on_static=save if tracked else None)
         progress("save")
         save(result)
     return result
