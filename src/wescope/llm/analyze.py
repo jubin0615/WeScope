@@ -3,27 +3,66 @@
 한 Session으로 요청 수·캐시 적중을 함께 센다. 로그인·자격·한도 문제(login·plan·limit)가 나면 다음 요청도 실패하므로
 남은 일을 모두 멈추고, 그때까지의 결과는 둔다. 그 밖의 오류(error)는 그 항목만 건너뛴다.
 """
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 from wescope.llm import fixer, review, triage
 from wescope.llm.cache import Session
 from wescope.llm.client import LLMError
 from wescope.llm.guards import Redactor
 
 
-def _each(items, task, work, summary, progress) -> bool:
-    """items마다 work. 멈춰야 하면 False. 하나가 실패해도 나머지는 계속한다."""
-    for done, item in enumerate(items):
-        progress("ai", task=task, done=done, total=len(items))
+CONCURRENCY = 3    # 동시에 보내는 요청 수 (AI.md §7). 많으면 구독 사용량 한도(429)에 걸리기 쉽다
+_SKIPPED = object()   # 멈춘 뒤라 보내지 않은 항목
+
+
+def _each(items, task, work, apply, summary, progress) -> bool:
+    """items마다 work(item)를 CONCURRENCY개씩 동시에 하고, 그 결과로 apply(item, 결과)를 items 순서대로 한다.
+    work는 요청과 그 항목만의 처리, apply는 여러 항목이 함께 쓰는 값(개수·발견 목록)을 바꾸는 일 — apply는 이 스레드에서만
+    돌아 잠금이 필요 없고, 순서가 같아 결과도 같다. 멈춰야 하면 False. 하나가 실패해도 나머지는 계속한다."""
+    going = True
+    stop = threading.Event()
+
+    def run(item):
+        # 로그인·자격·한도 오류는 난 스레드에서 바로 알린다: 결과는 순서대로 읽으므로, 앞 요청이 느리면 거기서 알아챌 때까지
+        # 대기열의 요청이 계속 나간다
+        if stop.is_set():
+            return _SKIPPED
         try:
-            work(item)
+            return work(item)
         except LLMError as error:
-            summary["error"] = {"kind": error.kind, "message": str(error)}
             if error.kind != "error":
-                return False
-        except Exception as error:
-            # 응답 형식을 놓친 곳이 있어도 이 항목만 실패로 남긴다. 검사가 통째로 멈추면 정적 결과도 저장되지 않고,
-            # 그 응답은 캐시에 있어 다시 스캔해도 똑같이 멈춘다. 오류 종류 이름은 남겨 버그를 찾을 수 있게 한다
-            summary["error"] = {"kind": "error", "message": f"ChatGPT 결과를 처리하지 못했어요 ({type(error).__name__})"}
-    return True
+                stop.set()
+            raise
+
+    progress("ai", task=task, done=0, total=len(items))
+    with ThreadPoolExecutor(CONCURRENCY) as pool:
+        futures = [pool.submit(run, item) for item in items]
+        for done, (item, future) in enumerate(zip(items, futures), 1):
+            if future.cancelled():
+                continue
+            try:
+                result = future.result()
+                if result is _SKIPPED:
+                    continue
+                apply(item, result)
+            except LLMError as error:
+                # 멈춘 뒤에 끝난 요청의 오류는 덮어쓰지 않는다: 화면이 보여 줄 '왜 멈췄는지'(로그인·구독·한도)가 남아야 한다
+                if going:
+                    summary["error"] = {"kind": error.kind, "message": str(error)}
+                if error.kind != "error" and going:
+                    # 로그인·자격·한도 문제면 다음 요청도 실패한다: 아직 안 보낸 것은 취소하고, 이미 받은 답은 그대로 쓴다
+                    going = False
+                    for rest in futures:
+                        rest.cancel()
+            except Exception as error:
+                # 응답 형식을 놓친 곳이 있어도 이 항목만 실패로 남긴다. 검사가 통째로 멈추면 정적 결과도 저장되지 않고,
+                # 그 응답은 캐시에 있어 다시 스캔해도 똑같이 멈춘다. 오류 종류 이름은 남겨 버그를 찾을 수 있게 한다
+                if going:
+                    summary["error"] = {"kind": "error", "message": f"ChatGPT 결과를 처리하지 못했어요 ({type(error).__name__})"}
+            if going:
+                progress("ai", task=task, done=done, total=len(items))
+    return going
 
 
 class Run:
@@ -59,6 +98,11 @@ class Run:
             payload, suspects = review.review_payload(ctx, target, findings, redactor)
             answer, key = self.session.ask(review.INSTRUCTIONS, review.PROMPT_VERSION, payload, review.EFFORT,
                                            valid=review.well_formed)
+            return payload, suspects, answer, key
+
+        def adopt(target, asked):
+            # 정적 발견에 'ChatGPT도 지적'을 붙이므로(여러 대상이 같은 발견을 볼 수 있음) 순서대로 여기서만 한다
+            payload, suspects, answer, key = asked
             new, merged, dropped = review.check_answer(ctx, answer, {f["path"] for f in payload["files"]}, findings,
                                                        redactor, suspects, key)
             hits.extend(new)
@@ -72,7 +116,7 @@ class Run:
                 old = self.seen.get(sent["path"], set())
                 self.seen[sent["path"]] = None if lines is None or old is None else old | lines
 
-        self.going = _each(candidates[:limit], "review", look, self.summary, progress)
+        self.going = _each(candidates[:limit], "review", look, adopt, self.summary, progress)
         self.coverage = review.coverage(candidates, self.reviewed, hits)
         return hits
 
@@ -89,23 +133,26 @@ class Run:
         to_check = triage.targets(findings, skip)
         summary["triage"]["remaining"] = max(len(to_check) - checks, 0)
 
-        def check(finding):
-            summary["triage"][triage.check(session, ctx, finding)] += 1
+        # 확인·수정안은 자기 발견(묶음)만 바꾸므로 스레드에서 끝까지 하고, 개수만 순서대로 센다
+        def count_verdict(finding, verdict):
+            summary["triage"][verdict] += 1
 
         if self.going:
-            self.going = _each(to_check[:checks], "triage", check, summary, progress)
+            self.going = _each(to_check[:checks], "triage", lambda f: triage.check(session, ctx, f), count_verdict,
+                               summary, progress)
 
         # ChatGPT가 보호 코드를 찾은(오탐 제안) 발견에는 수정안을 만들지 않는다
         proposed = lambda f: skip(f) or (f.triage or {}).get("suggested") == "dismiss"
         candidates = [g for g in fixer.groups(findings, proposed) if g[0].severity in fixer.AUTO_SEVERITIES]
         summary["remaining_groups"] = max(len(candidates) - groups, 0)
 
-        def fix(group):
-            group[0].fix = fixer.make_fix(session, ctx, group, findings, rescan)
-            summary["fixes"][group[0].fix["verification"]] += 1
+        def attach(group, fix):
+            group[0].fix = fix
+            summary["fixes"][fix["verification"]] += 1
 
         if self.going:
-            _each(candidates[:groups], "fix", fix, summary, progress)
+            _each(candidates[:groups], "fix", lambda g: fixer.make_fix(session, ctx, g, findings, rescan), attach,
+                  summary, progress)
         summary["budget_exceeded"] = bool(summary["triage"]["remaining"] or summary["remaining_groups"]
                                           or (summary["review"] or {}).get("remaining"))
         summary.update(session.stats, model=session.model)

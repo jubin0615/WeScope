@@ -273,8 +273,11 @@ function watch(job) {
   const source = sources[job.repo_id] = new EventSource(`/api/scans/${job.scan_id}/events`);
   const stop = () => { source.close(); if (sources[job.repo_id] === source) delete sources[job.repo_id]; };
   source.addEventListener("progress", ({ data }) => {
-    state.jobs[job.repo_id] = JSON.parse(data);
-    if (job.repo_id === state.repoId) state.result ? renderTop() : render();
+    const now = state.jobs[job.repo_id] = JSON.parse(data);
+    if (job.repo_id !== state.repoId) return;
+    // ChatGPT 분석 전에 정적 결과가 같은 id로 먼저 저장된다: 기다리지 않고 띄우고, 끝나면(done) 다시 읽는다
+    if (now.stage === "ai" && state.result?.scan_id !== job.scan_id) return void guard(showStatic);
+    state.result ? renderTop() : render();
   });
   const finish = (failed) => ({ data }) => guard(async () => {
     stop();
@@ -289,6 +292,12 @@ function watch(job) {
   source.addEventListener("failed", finish(true));
   // 연결이 끊기면 서버가 살아 있는지 보고 같은 검사를 다시 지켜본다 (이미 끝났으면 서버가 done을 바로 보냄)
   source.onerror = () => { stop(); setTimeout(() => resume(job), 2000); };
+}
+
+async function showStatic() {
+  state.repos = await api("/api/repos");
+  await loadResult();
+  render();
 }
 
 async function resume(job) {

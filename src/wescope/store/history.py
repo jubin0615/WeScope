@@ -126,6 +126,9 @@ def remove_repo(repo_id: str):
 
 def record_scan(result):
     with _db() as db:
+        # ChatGPT를 쓴 검사는 정적 결과를 먼저 기록하고 끝나면 같은 id로 다시 기록한다 (scan.scan_repo)
+        db.execute("DELETE FROM findings WHERE scan_id = ?", (result.scan_id,))
+        db.execute("DELETE FROM scans WHERE id = ?", (result.scan_id,))
         db.execute("INSERT INTO scans VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                    (result.scan_id, result.repo, result.scanned_at, result.trigger, result.commit, result.baseline_scan,
                     result.summary["risk_score"], json.dumps(result.summary, ensure_ascii=False)))
