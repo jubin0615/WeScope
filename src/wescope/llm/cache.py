@@ -6,6 +6,7 @@
 import hashlib
 import json
 import os
+import threading
 
 from wescope.llm.client import LLMError
 from wescope.paths import home
@@ -25,7 +26,7 @@ def get(cache_key: str) -> dict | None:
 def put(cache_key: str, answer: dict):
     folder = home() / "ai-cache"
     folder.mkdir(parents=True, exist_ok=True)
-    temp = folder / f"{cache_key}.tmp"
+    temp = folder / f"{cache_key}.{threading.get_ident()}.tmp"   # 같은 키를 두 스레드가 동시에 써도 섞이지 않게
     temp.write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")
     os.replace(temp, folder / f"{cache_key}.json")
     # shortcut: 지우지 않고 쌓인다 (응답 하나 수 KB). 커지면 오래된 것부터 정리
@@ -39,6 +40,7 @@ class Session:
         self.client = client
         self.model = None
         self.stats = {"requests": 0, "cache_hits": 0}
+        self._count = threading.Lock()      # 요청을 동시에 보내므로 수 세기만 잠근다
 
     def ask(self, instructions: str, version: str, payload: dict, effort: str, valid=lambda answer: True) -> tuple[dict, str]:
         """valid(answer): 형식이 맞는 응답인가. 맞는 응답만 캐시에 남기고 쓴다 — 틀린 응답이 남으면 코드가 바뀌기 전까지
@@ -47,9 +49,11 @@ class Session:
         cache_key = key(self.model, version, effort, instructions, payload)
         answer = get(cache_key)
         if answer is not None and valid(answer):
-            self.stats["cache_hits"] += 1
+            with self._count:
+                self.stats["cache_hits"] += 1
             return answer, cache_key
-        self.stats["requests"] += 1
+        with self._count:
+            self.stats["requests"] += 1
         answer = self.client.ask(instructions, payload, effort)
         if not isinstance(answer, dict):
             raise LLMError("ChatGPT 응답이 JSON 객체가 아니에요")

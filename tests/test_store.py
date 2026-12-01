@@ -2,6 +2,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -34,6 +35,24 @@ def test_scan_repo_saves_and_compares(tmp_path, no_semgrep):
     assert [s["id"] for s in history.scans(repo["id"])] == [second.scan_id, first.scan_id]
     assert history.scans(repo["id"])[0]["trigger"] == "hook"
     assert results.latest(repo["id"]) == second
+
+
+def test_scan_with_chatgpt_saves_static_result_first_then_one_record(tmp_path, no_semgrep, monkeypatch):
+    sys.path.insert(0, str(Path(__file__).parent / "test_llm"))
+    from fake_chatgpt import FakeChatGPT, answer
+    root, _ = materialize("vuln_flask", tmp_path)
+    repo = history.add_repo(Target("folder", str(root)))
+    seen = []
+
+    def respond(payload):        # ChatGPT 분석 중일 때 대시보드가 보는 최신 결과
+        seen.append(results.latest(repo["id"]))
+        return answer("고칠 수 없어요")
+
+    monkeypatch.setattr("wescope.scan.ai_client", lambda trigger: FakeChatGPT(respond))
+    result = scan_repo(repo["id"])
+    assert seen and seen[0].scan_id == result.scan_id and seen[0].ai is None     # 정적 결과가 먼저 저장됐다
+    assert [s["id"] for s in history.scans(repo["id"])] == [result.scan_id]       # 같은 id로 덮어써 한 줄
+    assert results.latest(repo["id"]) == result and result.ai is not None
 
 
 def test_ignores_and_disabled_rules_apply_on_next_scan(tmp_path, no_semgrep):

@@ -5,10 +5,13 @@ ChatGPT 보완 탐지(심층)는 compare 앞(새 발견도 직전 결과와 비�
 (ARCHITECTURE §2의 5·8번). 체인(6번)은 B8-4.
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
+import copy
+import threading
+
 from wescope.analyzers.registry import analyzers
 from wescope.collector.context import collect
 from wescope.collector.snapshot import Target
-from wescope.engine.aggregate import aggregate
+from wescope.engine.aggregate import aggregate, new_scan_id
 from wescope.engine.compare import compare
 from wescope.engine.normalize import normalize, sort_key
 from wescope.engine.runner import run_all
@@ -42,20 +45,26 @@ def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, pro
     if repo is None:
         raise KeyError(f"연결되지 않은 저장소: {repo_id}")
     target = Target(repo["kind"], repo["location"], repo["branch"], tuple(repo["excludes"]))
+    def save(result):
+        results.save(result)
+        history.record_scan(result)
+
     with scan_lock():
+        # ChatGPT를 쓰면 정적 결과를 먼저 저장한다: 대시보드가 최신 검사로 바로 보여 주고(state 확인), 끝나면 같은 id로 덮어쓴다
         result = run_scan(target, previous=results.latest(repo_id), ignored=history.ignored(repo_id),
                           disabled=frozenset(repo["disabled_rules"]), trigger=trigger, strict=strict,
                           scan_id=scan_id, progress=progress, ai=ai_client(trigger),
-                          ai_level=config.load()["ai_level"])
+                          ai_level=config.load()["ai_level"], on_static=save)
         progress("save")
-        results.save(result)
-        history.record_scan(result)
+        save(result)
     return result
 
 
 def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=frozenset(), disabled=frozenset(),
-             trigger="manual", strict=False, scan_id=None, progress=_quiet, ai=None, ai_level="deep") -> ScanResult:
-    """저장 없이 검사만 한다 (테스트·수정안 검증용). ai가 있으면 의심 발견을 확인하고 CRITICAL·HIGH 묶음에 수정안을 붙인다."""
+             trigger="manual", strict=False, scan_id=None, progress=_quiet, ai=None, ai_level="deep",
+             on_static=None) -> ScanResult:
+    """저장 없이 검사만 한다 (테스트·수정안 검증용). ai가 있으면 의심 발견을 확인하고 CRITICAL·HIGH 묶음에 수정안을 붙인다.
+    on_static(결과): ai가 있을 때 ChatGPT 분석 전에 정적 검사만의 결과(같은 scan_id)로 한 번 부른다."""
     progress("collect")
     with collect(target) as ctx:
         progress("analyze")
@@ -63,6 +72,15 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
         progress("organize")
         findings = normalize(hits, ctx)
         run = analyze.Run(ai, ai_level) if ai is not None else None
+        if run is not None and on_static is not None:
+            scan_id = scan_id or new_scan_id()      # 먼저 넘기는 결과와 최종 결과가 같은 id여야 덮어쓴다
+            # ChatGPT 분석은 수 분 걸린다: 정적 결과를 먼저 넘겨 화면에 띄운다. 직전 AI 발견은 아직 확인 전이라 unknown.
+            # aggregate·compare가 발견을 고치므로 사본으로 만든다
+            early = compare(copy.deepcopy(findings), previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
+                            unchecked=lambda old: old.source == "ai")
+            on_static(aggregate(early, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
+                                repo=target.repo_id, baseline_scan=previous.scan_id if previous else None,
+                                scan_id=scan_id))
         if run is not None:
             progress("ai")
             ai_hits = run.review(findings, ctx, progress=progress)
@@ -119,9 +137,10 @@ def _rescanner(statuses, git: bool):
     git: 원래 대상이 Git 저장소였는지. 사본에는 .git이 없어 넘기지 않으면 .gitignore 검사가 아예 돌지 않는다.
     shortcut: 하위 폴더 연결이면 루트 쪽 .gitignore를 사본에서 볼 수 없어 이미 막은 패턴도 빠졌다고 보고 partial이 될 수 있다."""
     finished = {s.id for s in statuses if s.status == "ok"}
+    one_at_a_time = threading.Lock()   # 수정안은 동시에 만들지만, 사본 전체 재검사(Semgrep 포함)는 무거워 하나씩
 
     def rescan(folder):
-        with collect(Target("folder", str(folder))) as ctx:
+        with one_at_a_time, collect(Target("folder", str(folder))) as ctx:
             ctx.source["git"] = git
             hits, after = run_all(ctx, analyzers())
             return normalize(hits, ctx), sorted(s.id for s in after if s.id in finished and s.status != "ok")

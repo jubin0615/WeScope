@@ -51,25 +51,28 @@ class ScanContext:
 
     def text(self, path: str) -> str | None:
         """텍스트 파일 내용 (지연 로딩·캐시). 바이너리·인코딩 실패는 None + skipped 기록."""
+        # 다 읽은 뒤에 캐시에 넣는다: AI 요청을 동시에 보낼 때 다른 스레드가 읽는 중의 None을 보지 않게
         if path not in self._texts:
-            self._texts[path] = None
+            text = None
             raw = (self.root / path).read_bytes()
             if b"\0" not in raw[:8192]:   # NUL이 있으면 바이너리
                 try:
-                    self._texts[path] = raw.decode("utf-8-sig").replace("\r\n", "\n")
+                    text = raw.decode("utf-8-sig").replace("\r\n", "\n")
                 except UnicodeDecodeError:
                     self.skipped[path] = "UTF-8이 아님"
+            self._texts[path] = text
         return self._texts[path]
 
     def python_ast(self, path: str) -> ast.Module | None:
         if path not in self._asts:
-            self._asts[path] = None
+            tree = None
             source = self.text(path)
             if source is not None:
                 try:
-                    self._asts[path] = ast.parse(source)
+                    tree = ast.parse(source)
                 except SyntaxError:
                     self.partial_files.add(path)
+            self._asts[path] = tree
         return self._asts[path]
 
     def text_files(self, *suffixes: str) -> list[str]:
