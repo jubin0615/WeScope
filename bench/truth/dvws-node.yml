@@ -1,0 +1,96 @@
+# dvws-node 취약점 정답지 (We-Scope 검증용)
+# 근거: CHALLENGES.md 챌린지 59개(목차 번호 = 항목 번호 DV-nn)의 Endpoint와 해당 라우트·컨트롤러 코드.
+# 프런트엔드는 Svelte(.svelte), 서버는 Express + SOAP·XML-RPC·GraphQL·WebSocket. We-Scope는 Svelte {@html}만 보고 GraphQL·SOAP 라우트는 모른다.
+# 한 챌린지가 여러 위치면 also, 위치를 특정할 수 없는 런타임 항목(Hidden API 등)은 file 없음.
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다.
+app: dvws-node
+repo: https://github.com/snoopysecurity/dvws-node
+commit: 4221c04f132960a0ccca4bf5aa5f3a9f53172778
+doc: https://github.com/snoopysecurity/dvws-node/blob/master/CHALLENGES.md
+tolerance: 3
+items:
+  # ---- 주입 ----
+  - {id: DV-01, title: "passphrase SQL 문자열 결합 (GET·POST)", file: src/controllers/passphrase.js, line: 45, also: ["src/controllers/passphrase.js:59"], cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: DV-02, title: "노트 검색 MongoDB $where에 입력", file: src/controllers/notes.js, line: 164, also: ["src/controllers/notes.js:189"], cwe: CWE-943, rules: [], static: static}
+  - {id: DV-03, title: "sysinfo :command를 exec", file: src/controllers/notes.js, line: 69, cwe: CWE-78, rules: [inject-command], static: static}
+  - {id: DV-04, title: "SOAP 요청 XML 외부 엔터티 해석 (XXE)", file: src/utils/vulnerable-xml.js, line: 76, cwe: CWE-611, rules: [], static: static}
+  - {id: DV-05, title: "노트 XML 가져오기 엔터티 확장 (XML Bomb)", file: src/controllers/notes.js, line: 201, cwe: CWE-776, rules: [], static: static}
+  - {id: DV-06, title: "XML-RPC 인자 URL로 needle.get (SSRF)", file: src/services/xml-rpc/server.js, line: 29, cwe: CWE-918, rules: [inject-ssrf], static: static}
+  - {id: DV-07, title: "export 요청을 node-serialize unserialize (RCE)", file: src/controllers/passphrase.js, line: 96, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: DV-08, title: "release 경로 인자를 XPath 식에 결합", file: src/controllers/notes.js, line: 80, end: 81, cwe: CWE-643, rules: [], static: static}
+  - {id: DV-09, title: "LDAP 필터에 user 입력 결합", file: src/controllers/users.js, line: 656, cwe: CWE-90, rules: [], static: static}
+  - {id: DV-10, title: "/api/download 경로 조작", file: src/controllers/files.js, line: 94, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: DV-11, title: "SOAP 요청 값으로 SOAP 메시지 조작", file: src/services/soap/user-service.js, line: 0, cwe: CWE-91, rules: [], static: logic}
+  - {id: DV-12, title: "프로필 bio를 XML 내보내기 템플릿에 그대로 (XML Injection)", file: src/controllers/users.js, line: 307, end: 320, cwe: CWE-91, rules: [], static: static}
+  - {id: DV-44, title: "greeter name을 new Function 템플릿으로 (SSTI)", file: src/routes/notes.js, line: 25, cwe: CWE-94, rules: [inject-code], static: static}
+  - {id: DV-45, title: "공급사 주문 YAML을 !js/function 스키마로 load", file: src/controllers/integrations.js, line: 76, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: DV-46, title: "월간 명세서 period로 다른 고객 파일 읽기", file: src/controllers/integrations.js, line: 129, end: 139, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: DV-24, title: "로그인 이름을 그대로 로그에 (CRLF 로그 오염)", file: src/controllers/users.js, line: 159, end: 160, cwe: CWE-117, rules: [], static: static}
+  - {id: DV-28, title: "업로드 메타데이터를 재귀 merge (Prototype Pollution)", file: src/controllers/files.js, line: 15, end: 20, also: ["src/controllers/files.js:51"], cwe: CWE-1321, rules: [], static: static}
+  - {id: DV-34, title: "GraphQL updateUserUploadFile 경로로 파일 쓰기", file: src/graphql/schema.js, line: 124, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: DV-37, title: "파일 업로드 형식·이름 검사 없음", file: src/controllers/files.js, line: 36, end: 60, cwe: CWE-434, rules: [inject-upload], static: static}
+  # ---- JWT·인증 ----
+  - {id: DV-16, title: "JWT 검증이 algorithms에 'none' 허용", file: src/middleware/auth.js, line: 43, also: ["src/controllers/users.js:17", "src/controllers/notes.js:33", "src/controllers/passphrase.js:26", "src/controllers/files.js:11", "src/server.js:40"], cwe: CWE-347, rules: [authz-jwt-no-verify], static: static}
+  - {id: DV-17, title: "JWT 비밀키가 'access' (.env 커밋)", file: .env, line: 0, cwe: CWE-521, rules: [secret-env-file, config-weak-secret], static: static}
+  - {id: DV-56, title: "JWT 헤더의 jku URL에서 검증 키를 받아 씀", file: src/middleware/auth.js, line: 8, end: 21, cwe: CWE-347, rules: [], static: static}
+  - {id: DV-57, title: "JWT kid를 키 파일 경로로 (Path Traversal)", file: src/middleware/auth.js, line: 27, end: 28, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: DV-30, title: "속도 제한이 위조 가능한 X-Forwarded-For 기준", file: src/middleware/rate-limiter.js, line: 9, cwe: CWE-348, rules: [], static: static}
+  # ---- 인가 ----
+  - {id: DV-15, title: "노트 조회·수정·삭제가 noteId만으로 (IDOR)", file: src/controllers/notes.js, line: 120, end: 148, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: DV-20, title: "logout :redirect 오픈 리다이렉트", file: src/controllers/users.js, line: 138, cwe: CWE-601, rules: [inject-open-redirect], static: static}
+  # ---- 브라우저 ----
+  - {id: DV-21, title: "Svelte {@html}로 응답·노트 본문 출력 (XSS)", file: "frontend/src/routes/(app)/search/+page.svelte", line: 94, also: ["frontend/src/routes/(app)/search/+page.svelte:128", "frontend/src/routes/(app)/admin/users/status/+page.svelte:104", "frontend/src/routes/(app)/admin/users/status/+page.svelte:105", "frontend/src/routes/(app)/admin/users/status/+page.svelte:106", "frontend/src/routes/(app)/notes/+page.svelte:147", "frontend/src/routes/(app)/admin/+page.svelte:105", "frontend/src/routes/(app)/admin/users/create/+page.svelte:71", "frontend/src/routes/+page.svelte:118", "frontend/src/routes/+page.svelte:124", "frontend/src/lib/components/vulnerable/UnsafeHTML.svelte:14"], cwe: CWE-79, rules: [inject-xss-template], static: static}
+  - {id: DV-23, title: "요청 Origin을 그대로 허용 + credentials (CORS)", file: src/controllers/notes.js, line: 20, end: 21, also: ["src/controllers/passphrase.js:14", "src/controllers/users.js:46"], cwe: CWE-942, rules: [], static: static}
+  - {id: DV-32, title: "운영 GraphQL introspection 켬", file: src/server.js, line: 92, cwe: CWE-200, rules: [], static: static}
+  - {id: DV-43, title: "WebSocket 핸드셰이크 Origin 확인 없음 (CSWSH)", file: src/services/websocket-notifications.js, line: 44, cwe: CWE-1385, rules: [], static: static}
+  - {id: DV-51, title: "보안 헤더 없음", file: src/server.js, line: 0, cwe: CWE-693, rules: [], static: static}
+  - {id: DV-59, title: "JWT를 postMessage(token, '*')로 보냄", file: frontend/src/lib/components/vulnerable/ReceiverIframe.svelte, line: 57, end: 59, cwe: CWE-201, rules: [], static: static}
+  # ---- 업무 로직 ----
+  - {id: DV-13, title: "XML 가져오기의 <admin>을 그대로 (대량 할당)", file: src/controllers/users.js, line: 365, end: 385, cwe: CWE-915, rules: [], static: logic}
+  - {id: DV-14, title: "회원가입 new User(req.body) (대량 할당)", file: src/controllers/users.js, line: 89, cwe: CWE-915, rules: [], static: logic}
+  - {id: DV-18, title: "관리자 기능(사용자 목록 등)에 역할 확인 없음 (수직 권한)", file: src/controllers/users.js, line: 263, cwe: CWE-269, rules: [], static: logic}
+  - {id: DV-19, title: "passphrase·노트를 다른 사용자 이름으로 조회 (수평 권한)", file: src/controllers/passphrase.js, line: 59, cwe: CWE-639, rules: [], static: logic}
+  - {id: DV-22, title: "관리자 사용자 생성에 CSRF 방어 없음 (로그인 쿠키 인증)", file: src/controllers/users.js, line: 600, cwe: CWE-352, rules: [], static: logic}
+  - {id: DV-25, title: "로그인·SOAP 응답으로 사용자 열거", file: src/controllers/users.js, line: 143, cwe: CWE-204, rules: [], static: logic}
+  - {id: DV-26, title: "/api/v1/info가 프로세스·버전 정보 노출", file: src/controllers/notes.js, line: 54, end: 60, cwe: CWE-200, rules: [], static: logic}
+  - {id: DV-27, title: "사용자 목록·GraphQL 로그인이 비밀번호 해시 반환", file: src/controllers/users.js, line: 270, also: ["src/graphql/schema.js:144"], cwe: CWE-200, rules: [], static: logic}
+  - {id: DV-29, title: "export 비밀번호 확인 시도 제한 없음", file: src/controllers/passphrase.js, line: 78, cwe: CWE-307, rules: [], static: logic}
+  - {id: DV-33, title: "GraphQL 조회 인가 없음", file: src/graphql/schema.js, line: 82, cwe: CWE-862, rules: [], static: logic}
+  - {id: DV-35, title: "GraphQL 배치로 로그인 무차별 대입", cwe: CWE-307, rules: [], static: logic}
+  - {id: DV-36, title: "GraphQL 사용자 조회가 민감 필드 반환", file: src/graphql/schema.js, line: 82, cwe: CWE-200, rules: [], static: logic}
+  - {id: DV-38, title: "프로필 상세가 호출자 대신 대상 역할을 확인", file: src/controllers/users.js, line: 454, end: 456, cwe: CWE-863, rules: [], static: logic}
+  - {id: DV-39, title: "계정 복구 lookup·reset IDOR 연쇄", file: src/controllers/users.js, line: 469, end: 495, cwe: CWE-640, rules: [], static: logic}
+  - {id: DV-40, title: "비밀번호 변경 뒤 기존 세션 유지", file: src/controllers/users.js, line: 500, end: 515, cwe: CWE-613, rules: [], static: logic}
+  - {id: DV-41, title: "로그인 쿠키로 인증하는 관리자 API의 CSRF", file: src/controllers/users.js, line: 618, cwe: CWE-352, rules: [], static: logic}
+  - {id: DV-42, title: "JSONP로 프로필을 다른 출처에 공유", file: src/controllers/users.js, line: 572, end: 594, cwe: CWE-346, rules: [], static: logic}
+  - {id: DV-47, title: "알림 설정에 admin 등 다른 필드까지 갱신 (대량 할당)", file: src/controllers/integrations.js, line: 179, end: 195, cwe: CWE-915, rules: [], static: logic}
+  - {id: DV-48, title: "문서에 없는 TRACE /internal/diagnostics가 사용자 목록 노출", file: src/server.js, line: 65, end: 67, cwe: CWE-200, rules: [], static: logic}
+  - {id: DV-49, title: "레거시 로그인이 비밀번호 확인을 건너뜀", file: src/controllers/users.js, line: 231, end: 256, cwe: CWE-287, rules: [], static: logic}
+  - {id: DV-50, title: "활동 보고서 limit 5000까지 (과도한 페이지 크기)", file: src/controllers/integrations.js, line: 151, end: 163, cwe: CWE-770, rules: [], static: logic}
+  - {id: DV-52, title: "GraphQL 별칭으로 요청 증폭", cwe: CWE-770, rules: [], static: logic}
+  - {id: DV-53, title: "지원 티켓 id가 예측 가능한 UUIDv1", file: src/controllers/support-tickets.js, line: 23, cwe: CWE-639, rules: [], static: logic}
+  - {id: DV-54, title: "리소스 상점 음수 수량 주문", file: src/routes/resource-store.js, line: 133, cwe: CWE-840, rules: [], static: logic}
+  - {id: DV-55, title: "리소스 상점 잔액 1000 늘리기", file: src/routes/resource-store.js, line: 133, cwe: CWE-840, rules: [], static: logic}
+  - {id: DV-58, title: "프로모션 코드 확인 시간 차 (타이밍 부채널)", file: src/routes/resource-store.js, line: 112, cwe: CWE-208, rules: [], static: logic}
+  # ---- 런타임 ----
+  - {id: DV-31, title: "숨은 API (/api-docs에서 찾기)", cwe: CWE-200, rules: [], static: runtime}
+verdicts:
+  - {rule: authz-jwt-no-verify, file: src/middleware/auth.js, line: 7, verdict: fp, why: "검증 키를 고르려고 헤더만 decode, 바로 뒤에서 verify함 (진짜 문제는 그 헤더의 jku·kid를 믿는 것 — DV-56·57)"}
+  - {rule: authz-no-auth-write, file: src/routes/integrations.js, verdict: fp, why: "라우트에 validateToken 미들웨어가 있는데 인증으로 알아보지 못함"}
+  - {rule: inject-xss, file: src/controllers/users.js, line: 594, verdict: fp, why: "JSONP callback은 정규식으로 JS 식별자만 허용 (문제는 DV-42의 출처 공유)"}
+  - {rule: secret-hardcoded, file: frontend/*, verdict: fp, why: "placeholder=\"Enter password\" 화면 문구"}
+  - {rule: secret-hardcoded, file: scripts/seed-database.js, verdict: real, why: "시드 계정 비밀번호 (admin/letmein 등)"}
+  - {rule: secret-infra-config, verdict: real, why: "CI·docker-compose의 평문 DB 비밀번호"}
+  - {rule: config-default-credential, file: test/*, verdict: noise, why: "테스트 코드의 기본 계정"}
+  - {rule: config-error-exposure, verdict: real, why: "err.message·err 객체를 응답에"}
+  - {rule: config-security-todo, verdict: real, why: "비밀번호 해시 TODO (회원가입이 req.body 그대로 저장)"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env 패턴 없음 (.env가 커밋됨)"}
+misses:
+  DV-06: "needle.get을 SSRF sink로 보지 않음, XML-RPC 메서드 인자를 입력으로 보지 않음"
+  DV-07: "node-serialize unserialize를 역직렬화 sink로 보지 않음"
+  DV-15: "router.route(...).get(validateToken, controller.read_a_note) — 다른 파일 컨트롤러 핸들러를 IDOR 판정에 잇지 못함"
+  DV-16: "jwt.verify의 algorithms 옵션에 'none'이 든 것을 검사하지 않음"
+  DV-34: "GraphQL resolver 인자를 입력으로 보지 않음"
+  DV-37: "express-fileupload req.files를 업로드 source로 보지 않음"
+  DV-45: "js-yaml load + 실행 가능 타입 스키마를 역직렬화로 보지 않음 (Python yaml만 봄)"
+  DV-57: "JWT 헤더 값을 입력으로 보지 않음"

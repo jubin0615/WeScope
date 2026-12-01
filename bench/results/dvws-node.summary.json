@@ -1,0 +1,25 @@
+{
+  "app": "dvws-node",
+  "commit": "4221c04f132960a0ccca4bf5aa5f3a9f53172778",
+  "files": 132,
+  "elapsed_sec": 14.5,
+  "challenges": 0,
+  "items": 59,
+  "by_class": {
+    "static": 31,
+    "logic": 27,
+    "runtime": 1
+  },
+  "static_items": 31,
+  "static_found": 8,
+  "recall": 0.258,
+  "challenge_static_items": 31,
+  "challenge_static_found": 8,
+  "findings": 43,
+  "matched": 18,
+  "real_outside": 20,
+  "fp": 4,
+  "noise": 1,
+  "precision": 0.905,
+  "precision_noise_as_fp": 0.884
+}

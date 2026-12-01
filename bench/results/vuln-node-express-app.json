@@ -1,0 +1,297 @@
+{
+ "findings": [
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "populate.sh",
+    "line": 33
+   }
+  },
+  {
+   "rule_id": "authz-jwt-no-verify",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/middleware/authJwt.js",
+    "line": 13
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 16
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 16
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 51
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 83
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 83
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/order.js",
+    "line": 33
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/order.js",
+    "line": 67
+   }
+  },
+  {
+   "rule_id": "inject-command",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/system.js",
+    "line": 17
+   }
+  },
+  {
+   "rule_id": "inject-ssrf",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/system.js",
+    "line": 81
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 18
+   }
+  },
+  {
+   "rule_id": "authz-idor",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 51
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 64
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 81
+   }
+  },
+  {
+   "rule_id": "authz-jwt-no-verify",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 182
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 251
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 253
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 321
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 353
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 353
+   }
+  },
+  {
+   "rule_id": "authz-idor",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 381
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 406
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/server.js",
+    "line": 43
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/server.js",
+    "line": 57
+   }
+  },
+  {
+   "rule_id": "git-hygiene",
+   "severity": "MEDIUM",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "inject-open-redirect",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/router/routes/system.js",
+    "line": 37
+   }
+  },
+  {
+   "rule_id": "inject-open-redirect",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 145
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/templates/auth-login-basic.html",
+    "line": 139
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/templates/beer.html",
+    "line": 136
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/templates/profile.html",
+    "line": 136
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/templates/user-register.html",
+    "line": 139
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/templates/user.html",
+    "line": 139
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "partial",
+   "A03:2025": "skipped",
+   "A04:2025": "vulnerable",
+   "A05:2025": "vulnerable",
+   "A06:2025": "partial",
+   "A07:2025": "vulnerable",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "partial"
+  },
+  "languages": {
+   "javascript": 23
+  }
+ }
+}

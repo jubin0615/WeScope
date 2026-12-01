@@ -1,0 +1,114 @@
+{
+ "findings": [
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "Tiredful-API/Tiredful_API/settings.py",
+    "line": 33
+   }
+  },
+  {
+   "rule_id": "authz-idor",
+   "severity": "HIGH",
+   "location": {
+    "file": "Tiredful-API/exams/views.py",
+    "line": 38
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "Tiredful-API/health/views.py",
+    "line": 47
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "Tiredful-API/health/views.py",
+    "line": 57
+   }
+  },
+  {
+   "rule_id": "authz-idor",
+   "severity": "HIGH",
+   "location": {
+    "file": "Tiredful-API/library/views.py",
+    "line": 26
+   }
+  },
+  {
+   "rule_id": "git-hygiene",
+   "severity": "MEDIUM",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "Tiredful-API/Tiredful_API/settings.py",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "config-debug",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "Tiredful-API/Tiredful_API/settings.py",
+    "line": 36
+   }
+  },
+  {
+   "rule_id": "config-allowed-hosts",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "Tiredful-API/Tiredful_API/settings.py",
+    "line": 38
+   }
+  },
+  {
+   "rule_id": "secret-data-file",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "Tiredful-API/db.sqlite3",
+    "line": 0
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "vulnerable",
+   "A03:2025": "skipped",
+   "A04:2025": "partial",
+   "A05:2025": "vulnerable",
+   "A06:2025": "partial",
+   "A07:2025": "vulnerable",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "partial"
+  },
+  "languages": {
+   "javascript": 10,
+   "python": 48
+  }
+ }
+}

@@ -1,0 +1,114 @@
+# We-Scope 검증 보고서: OWASP VWAD 공개 취약 앱 10개
+
+일부러 취약하게 만든 공개 앱에 We-Scope **정적 검사**(ChatGPT 분석 없이)를 돌리고, 각 앱이 직접 공개한 취약점 목록으로 만든 정답지와 비교했다.
+앱별 표: [results/](results/) · 한눈에 보는 표: [results/SUMMARY.md](results/SUMMARY.md) · 처음 두 앱의 자세한 분석: [reports/2026-11-27-juice-shop-pygoat.md](reports/2026-11-27-juice-shop-pygoat.md)
+
+## 1. 대상과 고른 기준
+
+[OWASP VWAD](https://vwad.owasp.org/)(Vulnerable Web Applications Directory)에 등록된 앱 중 다음을 모두 만족하는 것.
+
+1. **We-Scope가 지원하는 스택** — Python(Flask·FastAPI·Django) 또는 JS/TS(Express). VWAD 앱의 절반 이상은 PHP·Java·.NET 등이라 탐지율 대상에서 뺐다.
+2. **앱이 직접 취약점 목록을 공개** — 정답지를 우리가 임의로 정하지 않기 위해서. 정답지 항목마다 근거 문서(README 목록, 챌린지 문서, 해설 문서, 코드의 `# VULN` 표시)를 적었다.
+3. 지원하지 않는 언어 앱 하나(DVWA, PHP)는 탐지율이 아니라 **검사 범위를 정직하게 표시하는지**만 확인했다.
+
+뺀 후보: DSVW(저장소에 목록 없음), Damn Vulnerable RESTaurant·NodeGoat(목록이 외부 사이트·실행 중인 앱 안에만), DjanGoat(Python 2.7).
+
+| 앱 | 스택 | 정답지 근거 |
+|---|---|---|
+| Juice Shop | Express · TypeScript · Angular | `data/static/challenges.yml` 챌린지 118개 |
+| PyGoat | Django + Flask | 실습 24개 (`populate_labs.py`) |
+| VAmPI | Flask (connexion) | README "List of Vulnerabilities" 9개 |
+| vulnerable-python | Flask | README 라우트별 취약점 표 |
+| FaultShop | Flask | README "Included vulnerabilities" 18개 + `# VULN` 주석 |
+| Tiredful API | Django REST Framework | README 6개 범주 |
+| vuln-node.js-express.js-app | Express | README 목록 + 라우트 `@summary` |
+| dvws-node | Express + SOAP·XML-RPC·GraphQL · Svelte | `CHALLENGES.md` 59개 |
+| DVNA | Express · EJS | `docs/solution/*.md` |
+| DVWA | PHP | (검사 범위 확인용) |
+
+커밋은 [apps.yml](apps.yml)에 고정했다. 앱은 받기만 하고 실행하지 않았다.
+
+## 2. 결과
+
+| 앱 | 파일 | 시간(초) | 정적 탐지 가능 | 찾음 | 탐지율 | 발견 | 오탐 | 정밀도 |
+|---|---|---|---|---|---|---|---|---|
+| Juice Shop | 1,491 | 82.4 | 42 | 12 | 29% | 113 | 58 | 37% |
+| PyGoat | 459 | 21.9 | 33 | 25 | 76% | 127 | 11 | 91% |
+| VAmPI | 22 | 6.3 | 6 | 1 | 17% | 5 | 1 | 75% |
+| vulnerable-python | 48 | 8.4 | 28 | 16 | 57% | 30 | 5 | 83% |
+| FaultShop | 37 | 6.0 | 18 | 16 | 89% | 31 | 7 | 77% |
+| Tiredful API | 123 | 77.7 | 3 | 2 | 67% | 10 | 1 | 90% |
+| vuln-node-express | 90 | 10.5 | 24 | 14 | 58% | 33 | 2 | 94% |
+| dvws-node | 132 | 14.5 | 31 | 8 | 26% | 43 | 4 | 90% |
+| DVNA | 149 | 13.2 | 13 | 5 | 38% | 8 | 0 | 100% |
+| **합계** | 2,551 | 240.9 | **198** | **99** | **50%** | 400 | 89 | **76%** |
+
+- 정답지 310개 중 198개가 '정적 탐지 가능', 나머지는 업무 로직(ChatGPT 보완 탐지 대상)·런타임·지원 범위 밖(의존성 SCA 등).
+- **DVWA(PHP 169파일)**: 검사 범위 WS·OWASP 어느 영역도 '검사함 · 미발견'으로 나오지 않았다 — 전부 '부분 점검(규칙이 없는 언어: php)'·'건너뜀'·'수동 확인'. 지원하지 않는 코드를 안전하다고 말하지 않는다. ✓
+- PRD 목표(탐지율 90%, 정밀도·오탐 0)에는 둘 다 못 미친다. Python 앱(PyGoat·FaultShop)은 76~89%로 가깝고, JS 앱과 특이한 라우팅(connexion·GraphQL) 앱이 낮다.
+
+## 3. 놓친 99개의 원인 (여러 앱에 걸친 것부터)
+
+| 원인 | 놓친 수 | 앱 | 예 |
+|---|---|---|---|
+| **JS sink 목록에 없음** | 20 | Juice Shop·express·dvws·DVNA | Angular `bypassSecurityTrustHtml` 6, `node-serialize unserialize` 3, `md5(...)` 패키지 3, EJS `<%- %>` 2, js-yaml `load` 2, `vm.runInContext`·`needle.get`·pug compile·`res.render(…, {...req.body})` |
+| **XXE 규칙 없음** | 7 | 6개 앱 | Python `feature_external_ges`·lxml `resolve_entities`, libxmljs `noent: true`, xmldom 외부 엔터티 |
+| **라우트·핸들러를 잇지 못함** | 11 | VAmPI·dvws·DVNA·Juice Shop·FaultShop·PyGoat | connexion(OpenAPI 명세) 라우트 3, 다른 파일 컨트롤러(`router.get(path, mw, ctrl.fn)`) 3, GraphQL resolver, finale-rest, `/metrics`·`/api/users` 같은 인증 없는 조회 |
+| **보안 헤더 검사 없음** | 5 | 5개 앱 | helmet 없음, `X-Frame-Options: ALLOWALL`, `X-Powered-By` |
+| **NoSQL 주입 규칙 없음** | 5 | Juice Shop·vulnerable-python·dvws | MongoDB `$where`에 입력, 조건 객체에 `req.body` 그대로 |
+| **입력(source)을 못 알아봄** | 5 | VAmPI·Juice Shop·dvws | 함수 인자로 넘어온 경로 인자, `({ query }: Request)` 구조 분해, zip 항목 이름, `req.files`(express-fileupload), JWT 헤더 |
+| **로그 관련 규칙 없음** | 4 | vulnerable-python·express·dvws | 입력을 그대로 로그에(CRLF), 비밀값·세션을 로그에 |
+| **비밀값 판정이 놓침** | 4 | Juice Shop·PyGoat | 비교문 `== "P@$$w0rd"`, `createHmac` 인자, Hashids salt, 값에 Testing |
+| **SSTI 규칙 없음** | 3 | vulnerable-python·express·PyGoat | jinja2 `from_string(입력)`, `nunjucks.renderString(입력)` |
+| **ReDoS 규칙 없음** | 3 | VAmPI·vulnerable-python·express | 중첩 반복 정규식, 입력을 패턴으로 |
+| **JWT 세부** | 3 | dvws·Juice Shop | `algorithms`에 `'none'`, `jku` URL에서 키 받기, 알고리즘 고정 없음 |
+| 그 밖에 규칙 없음 | 29 | | 디렉터리 목록(serve-index) 3, 신뢰할 수 없는 X-Forwarded-For 2, 예측 가능한 난수·세션 id 2, `<script>` 안 `{{ }}` 2, CSV·format·import·ctypes·redis eval 5, XPath·LDAP·XML 주입 3, 프로토타입 오염·CORS Origin 반사·GraphQL introspection·WebSocket Origin·`postMessage(token, '*')` 5, JSONP·`errorhandler()`·traceback 응답 3, express-session 쿠키 옵션·GET 쿼리 비밀번호·.ejs 안 `innerHTML`·Pillow `ImageMath.eval` 4 |
+
+## 4. 오탐 89개의 패턴
+
+| 패턴 | 오탐 수 | 예 |
+|---|---|---|
+| **번역·화면 문구를 비밀값으로** | 54 | Juice Shop i18n JSON `"LABEL_PASSWORD": "Password"` 51, `placeholder="Enter password"`, 응답 메시지 `'Password': 'Updated.'`, 안내문 SQL 예시 |
+| **템플릿 `|safe` 오판** | 8 | HTML 주석 `<!-- ... |safe filter -->` 안의 글자 2, 설명문 속 `{query|safe}` 2, Django 폼 위젯·`csrf_token|safe` 3, 고정 문구 1 |
+| **공개 흐름을 '인증 없는 쓰기'로** | 7 | 회원가입·비밀번호 재설정 요청·확인, 로그인 폼 처리 |
+| **막는 코드를 못 알아봄** | 7 | 허용 목록(dict 조회·호스트 목록) 뒤의 `open`·`urlopen`, 같은 사이트 경로 리다이렉트, 식별자만 허용하는 JSONP callback |
+| **인증 확인을 못 알아봄** | 4 | 함수 첫 줄 `if not session.get('user')`, `session role != 'admin'`, 이름이 `validateToken`인 미들웨어 |
+| 그 밖에 | 9 | 라이브러리 TODO 3, 인증에 쓰지 않는 `jwt.decode` 2, 검증 오류 고정 문구 3, 공개 도서 조회 IDOR 1 |
+
+## 5. 검증 중 발견한 We-Scope 자체 버그
+
+1. **PEM 개인키 본문이 가려지지 않음** (Juice Shop에서 발견) — 고쳐서 PR #16으로 올렸다.
+2. **비밀값 정규식이 아주 긴 한 줄에서 수십 초** — Tiredful API의 `static/rest_framework/js/coreapi-0.1.0.js` 2,040번째 줄(9만 4천 자)에서 `secrets/patterns.py`의 `ASSIGN_QUOTED` 한 번이 **40초**, 그 파일 하나에 63초가 걸렸다 (앱 전체 77.7초 중). 역추적 폭주로 보인다. 번들·벤더 JS가 있는 앱은 모두 영향을 받을 수 있어 "파일 1,000개 60초" 목표를 깨는 원인이 된다.
+
+## 6. 고칠 순서 (효과 큰 것부터, 이번 정답지 기준 추정)
+
+| # | 개선 | 효과 |
+|---|---|---|
+| 1 | 비밀값 검사에서 i18n·locale JSON 빼기, 값이 화면 문구(공백 있는 자연어·키 이름과 같은 단어)면 버리기 | 오탐 −54 → 정밀도 76% → 약 89% |
+| 2 | `ASSIGN_QUOTED` 역추적 고치기 (또는 한 줄 길이 상한) | 번들 JS 있는 앱 검사 시간 수십 초 단축 |
+| 3 | JS sink 묶음: `node-serialize`, `md5()`, `vm.runInContext`, js-yaml `load`, `needle`, Angular `bypassSecurityTrust*`, EJS `<%- %>` | +20 |
+| 4 | XXE 규칙 (Python·JS 파서 옵션) | +7 (6개 앱) |
+| 5 | NoSQL `$where`·조건 객체 주입 | +5 |
+| 6 | 보안 헤더 검사 (helmet·X-Frame-Options·X-Powered-By, 파일 단위) | +5 |
+| 7 | 인증 판정 보강: 함수 첫 줄 session 확인, `validate*`·`verify*` 미들웨어 이름, 회원가입·재설정·로그인 공개 흐름 | 오탐 −11 |
+| 8 | 다른 파일 컨트롤러 핸들러를 라우트에 잇기 | +3 (connexion은 그다음) |
+
+1·3~6만 해도 탐지율 50% → 약 69%(136/198), 정밀도 약 89%로 본다 (다시 돌려 확인해야 함).
+
+## 7. 한계
+
+- **정답지는 앱 문서를 근거로 Claude가 만들고, 'static·logic·runtime' 구분도 판단이 들어갔다.** 항목마다 근거 위치를 적어 두었으니 다르게 보면 `truth/<앱>.yml`을 고치고 다시 돌리면 된다. 사람이 한 번 검토하는 것이 좋다.
+- 일치 판정은 같은 파일 + 줄 범위 ±3줄(FaultShop은 HTML 주석 줄을 가리려고 0줄) + 미리 정한 rule_id. 원인은 같아도 위치가 다르면 일치로 치지 않는다.
+- '정답지 밖 실제 문제'는 규칙·파일 단위로 묶어 판정한 것이 많다.
+- 앱마다 한 번씩만 돌렸고, 시간은 캐시·PC 상태에 따라 다르다.
+- ChatGPT 보완 탐지는 켜지 않았다. 업무 로직 항목(이번 정답지에 70여 개)이 그 대상이라, 켜고 다시 재면 "AI가 무엇을 더 찾는가"를 숫자로 볼 수 있다.
+
+## 다시 돌리기
+
+```powershell
+python -I -X utf8 bench/all.py C:\wescope-bench-apps --fetch
+```
+
+앱 폴더는 이 저장소 **밖**에 둔다 (스크립트가 막는다). `--fetch`는 없는 앱을 받고 [apps.yml](apps.yml)의 커밋으로 맞춘다. Windows에서는 Juice Shop 경로가 길어 짧은 폴더를 쓴다.
+결과: `results/<앱>.json`(rule_id·위치·심각도·검사 범위), `<앱>.compare.md`, `SUMMARY.md`. 전체 결과 `<앱>.full.json`은 대상 앱의 비밀값이 들어 있을 수 있어 gitignore.
+한 앱만: `python -I bench/run.py <앱 폴더> <이름>` 다음 `python -I -X utf8 bench/compare.py <이름> [앱 폴더]`.

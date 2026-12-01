@@ -1,0 +1,26 @@
+{
+  "app": "vuln-node-express-app",
+  "commit": "b977c7407f328da929577745ad509639e26c428a",
+  "files": 90,
+  "elapsed_sec": 10.5,
+  "challenges": 0,
+  "items": 32,
+  "by_class": {
+    "static": 24,
+    "logic": 6,
+    "unsupported": 1,
+    "runtime": 1
+  },
+  "static_items": 24,
+  "static_found": 14,
+  "recall": 0.583,
+  "challenge_static_items": 24,
+  "challenge_static_found": 14,
+  "findings": 33,
+  "matched": 28,
+  "real_outside": 2,
+  "fp": 2,
+  "noise": 1,
+  "precision": 0.938,
+  "precision_noise_as_fp": 0.909
+}

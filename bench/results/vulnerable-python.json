@@ -1,0 +1,273 @@
+{
+ "findings": [
+  {
+   "rule_id": "git-hygiene",
+   "severity": "HIGH",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 79
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 178
+   }
+  },
+  {
+   "rule_id": "inject-command",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 194
+   }
+  },
+  {
+   "rule_id": "inject-command",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 207
+   }
+  },
+  {
+   "rule_id": "inject-code",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 220
+   }
+  },
+  {
+   "rule_id": "inject-code",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 232
+   }
+  },
+  {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 243
+   }
+  },
+  {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 254
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 269
+   }
+  },
+  {
+   "rule_id": "inject-ssrf",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 283
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 387
+   }
+  },
+  {
+   "rule_id": "inject-code",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1140
+   }
+  },
+  {
+   "rule_id": "inject-code",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1144
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1369
+   }
+  },
+  {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1389
+   }
+  },
+  {
+   "rule_id": "authz-jwt-no-verify",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1413
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1436
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1693
+   }
+  },
+  {
+   "rule_id": "inject-ssrf",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1715
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "demo_credentials.py",
+    "line": 40
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "demo_credentials.py",
+    "line": 43
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "demo_credentials.py",
+    "line": 48
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "demo_credentials.py",
+    "line": 52
+   }
+  },
+  {
+   "rule_id": "config-tls-verify-off",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 629
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 1640
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 1671
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 1696
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 1739
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "foreign_lab.py",
+    "line": 117
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "partial",
+   "A03:2025": "skipped",
+   "A04:2025": "vulnerable",
+   "A05:2025": "vulnerable",
+   "A06:2025": "partial",
+   "A07:2025": "vulnerable",
+   "A08:2025": "vulnerable",
+   "A09:2025": "manual",
+   "A10:2025": "vulnerable"
+  },
+  "languages": {
+   "python": 22
+  }
+ }
+}

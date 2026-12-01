@@ -1,0 +1,33 @@
+{
+  "elapsed_sec": 82.4,
+  "files_scanned": 1491,
+  "files_total": 1496,
+  "findings": 113,
+  "analyzers": {
+    "secrets": [
+      "ok",
+      13.0,
+      ""
+    ],
+    "semgrep": [
+      "partial",
+      20.1,
+      "파일 22개를 해석하지 못함"
+    ],
+    "routes": [
+      "partial",
+      0.3,
+      "Python 파일 2개를 해석하지 못함"
+    ],
+    "config": [
+      "partial",
+      0.0,
+      "Python 파일 2개를 해석하지 못함"
+    ],
+    "insecure_defaults": [
+      "ok",
+      1.1,
+      ""
+    ]
+  }
+}

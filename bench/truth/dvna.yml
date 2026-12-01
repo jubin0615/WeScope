@@ -1,0 +1,40 @@
+# DVNA (appsecco) 취약점 정답지 (We-Scope 검증용)
+# 근거: 저장소 docs/solution/*.md (OWASP Top 10 2017 항목별 해설) — 각 해설의 'Vulnerable code' 파일과 코드 조각.
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다.
+app: dvna
+repo: https://github.com/appsecco/dvna
+commit: 9ba473add536f66ac9007966acb2a775dd31277a
+doc: https://github.com/appsecco/dvna/tree/master/docs/solution
+tolerance: 3
+items:
+  - {id: DN-01, title: "사용자 검색 SQL 문자열 결합 (A1)", file: core/appHandler.js, line: 10, end: 11, cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: DN-02, title: "ping 명령 주입 (A1)", file: core/appHandler.js, line: 39, cwe: CWE-78, rules: [inject-command], static: static}
+  - {id: DN-03, title: "비밀번호 재설정 토큰이 md5(login) (A2)", file: core/authHandler.js, line: 49, also: ["core/authHandler.js:78"], cwe: CWE-640, rules: [config-weak-hash], static: static}
+  - {id: DN-04, title: "세션 비밀키 'keyboard cat' (A2)", file: server.js, line: 23, cwe: CWE-321, rules: [config-weak-secret], static: static}
+  - {id: DN-05, title: "사용자 API가 비밀번호 해시까지 반환 (A3)", file: core/appHandler.js, line: 206, end: 207, cwe: CWE-200, rules: [], static: logic}
+  - {id: DN-06, title: "Sequelize 기본 로깅으로 쿼리 속 민감 정보 기록 (A3)", file: models/index.js, line: 12, cwe: CWE-532, rules: [], static: logic}
+  - {id: DN-07, title: "상품 XML 업로드를 noent:true로 파싱 (A4 XXE)", file: core/appHandler.js, line: 235, cwe: CWE-611, rules: [], static: static}
+  - {id: DN-08, title: "관리자 사용자 API가 로그인만 확인 (A5)", file: routes/app.js, line: 42, also: ["routes/app.js:44"], cwe: CWE-285, rules: [authz-admin-route], static: static}
+  - {id: DN-09, title: "사용자 수정이 req.body.id 그대로 (A5 IDOR)", file: core/appHandler.js, line: 144, end: 148, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: DN-10, title: "계산기 오류 시 스택 트레이스 노출 (A6)", file: core/appHandler.js, line: 197, cwe: CWE-209, rules: [], static: runtime}
+  - {id: DN-11, title: "X-Powered-By 헤더 그대로 (A6)", file: server.js, line: 0, cwe: CWE-200, rules: [], static: static}
+  - {id: DN-12, title: "검색어를 <%- %>로 출력 (A7 반사형 XSS)", file: views/app/products.ejs, line: 20, cwe: CWE-79, rules: [inject-xss-template], static: static}
+  - {id: DN-13, title: "상품 목록을 <%- %>로 출력 (A7 저장형 XSS)", file: views/app/products.ejs, line: 49, end: 53, cwe: CWE-79, rules: [inject-xss-template], static: static}
+  - {id: DN-14, title: "사용자 목록 innerHTML (A7 DOM XSS)", file: views/app/adminusers.ejs, line: 40, end: 42, cwe: CWE-79, rules: [inject-xss], static: static}
+  - {id: DN-15, title: "상품 일괄 등록 node-serialize unserialize (A8)", file: core/appHandler.js, line: 218, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: DN-16, title: "취약한 mathjs 버전의 eval (A9)", file: package.json, line: 0, cwe: CWE-1104, rules: [], static: unsupported}
+  - {id: DN-17, title: "로그·감시 부족 (A10)", cwe: CWE-778, rules: [], static: runtime}
+  - {id: DN-18, title: "상품·사용자 수정 CSRF (A8:2013)", file: routes/app.js, line: 56, also: ["routes/app.js:58"], cwe: CWE-352, rules: [], static: logic}
+  - {id: DN-19, title: "/redirect?url 오픈 리다이렉트 (A10:2013)", file: core/appHandler.js, line: 186, end: 188, cwe: CWE-601, rules: [inject-open-redirect], static: static}
+verdicts:
+  - {rule: config-cookie-flags, verdict: real, why: "express-session 쿠키에 secure·httpOnly 설정 없음"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
+misses:
+  DN-03: "md5 패키지 함수(md5(...))를 약한 해시로 보지 않음"
+  DN-07: "XXE 규칙 없음 (libxmljs noent:true)"
+  DN-09: "다른 파일의 핸들러(appHandler.userEditSubmit)에서 req.body.id로 조회하는 것을 IDOR로 잇지 못함"
+  DN-11: "X-Powered-By·보안 헤더 검사 없음"
+  DN-12: "EJS <%- %> 비이스케이프 출력을 XSS sink로 보지 않음"
+  DN-13: "EJS <%- %> 비이스케이프 출력을 XSS sink로 보지 않음"
+  DN-14: ".ejs 파일 안의 <script> innerHTML은 JS로 검사하지 않음"
+  DN-15: "node-serialize unserialize를 역직렬화 sink로 보지 않음"

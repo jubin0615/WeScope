@@ -1,0 +1,30 @@
+# VAmPI 취약점 정답지 (We-Scope 검증용)
+# 근거: README.md "List of Vulnerabilities" 9개 + 코드의 `if vuln:` 분기 주석 위치.
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다.
+# 라우트는 Flask 데코레이터가 아니라 connexion이 openapi_specs/openapi3.yml의 operationId로 연결한다.
+app: vampi
+repo: https://github.com/erev0s/VAmPI
+commit: f16052dce83f05847133ec98f01c5193a41de7d8
+doc: https://github.com/erev0s/VAmPI#list-of-vulnerabilities
+tolerance: 3
+items:
+  - {id: VA-01, title: "사용자 조회 SQL을 f-string으로 (username은 경로 인자)", file: models/user_model.py, line: 72, end: 73, cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: VA-02, title: "남의 비밀번호 변경 (경로의 username을 그대로 조회·수정)", file: api_views/users.py, line: 186, end: 189, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: VA-03, title: "책 조회가 제목만으로 (소유자 확인 없음, BOLA)", file: api_views/books.py, line: 50, end: 51, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: VA-04, title: "회원가입 요청의 admin 필드를 그대로 (대량 할당)", file: api_views/users.py, line: 60, cwe: CWE-915, rules: [], static: logic}
+  - {id: VA-05, title: "/users/v1/_debug가 인증 없이 비밀번호까지 노출", file: api_views/users.py, line: 24, end: 25, cwe: CWE-200, rules: [authz-admin-route], static: static}
+  - {id: VA-06, title: "로그인 실패 문구로 사용자·비밀번호 열거", file: api_views/users.py, line: 101, end: 106, cwe: CWE-204, rules: [], static: logic}
+  - {id: VA-07, title: "이메일 검증 정규식 ReDoS", file: api_views/users.py, line: 143, end: 145, cwe: CWE-1333, rules: [], static: static}
+  - {id: VA-08, title: "로그인 시도·요청 수 제한 없음", file: api_views/users.py, line: 90, cwe: CWE-307, rules: [], static: logic}
+  - {id: VA-09, title: "JWT 서명 키가 'random'", file: config.py, line: 13, cwe: CWE-321, rules: [config-weak-secret, secret-hardcoded], static: static}
+verdicts:
+  - {rule: secret-hardcoded, file: api_views/users.py, verdict: fp, why: "응답 메시지 'Password': 'Updated.' (키 이름에 password가 있어 값으로 봄)"}
+  - {rule: secret-hardcoded, file: openapi_specs/*, verdict: noise, why: "API 문서의 예시 토큰"}
+  - {rule: config-debug, verdict: real, why: "app.run(debug=True)"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
+misses:
+  VA-01: "입력 출처가 request가 아니라 함수 인자 (connexion이 경로 인자를 넘기고, 다른 파일의 모델 함수에서 쿼리를 만듦)"
+  VA-02: "connexion(OpenAPI 명세)으로 연결한 라우트를 인식하지 못함"
+  VA-03: "connexion(OpenAPI 명세)으로 연결한 라우트를 인식하지 못함"
+  VA-05: "connexion(OpenAPI 명세)으로 연결한 라우트를 인식하지 못함"
+  VA-07: "ReDoS 규칙 없음"

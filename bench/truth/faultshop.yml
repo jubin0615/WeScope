@@ -1,0 +1,46 @@
+# FaultShop 취약점 정답지 (We-Scope 검증용)
+# 근거: README.md "Included vulnerabilities" 18개 + 코드의 `# VULN` 주석 위치. source: review = README 목록에는 없고 `# VULN` 주석에만 있는 항목.
+# 템플릿 위의 `<!-- VULN: ... |safe ... -->` 주석 줄이 발견으로 잡히는지 가리려고 tolerance 0 (항목마다 줄 범위를 정확히 줌).
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다.
+app: faultshop
+repo: https://github.com/CesarBeltran/faultshop
+commit: a5bc2aafa18bc12813f1849cd8b012a7aee70632
+doc: https://github.com/CesarBeltran/faultshop#included-vulnerabilities
+tolerance: 0
+items:
+  - {id: FS-01, title: "로그인 SQL 문자열 결합", file: app.py, line: 101, end: 109, cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: FS-02, title: "검색어 반사형 XSS ({{ query | safe }})", file: templates/search.html, line: 6, also: ["templates/search.html:20"], cwe: CWE-79, rules: [inject-xss-template], static: static}
+  - {id: FS-03, title: "리뷰 저장형 XSS ({{ r.content | safe }})", file: templates/product.html, line: 29, cwe: CWE-79, rules: [inject-xss-template], static: static}
+  - {id: FS-04, title: "주문 상세가 order_id만으로 (IDOR)", file: app.py, line: 195, end: 203, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: FS-05, title: "송장 다운로드 경로 조작", file: app.py, line: 256, end: 259, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: FS-06, title: "관리자 도구 명령 주입", file: app.py, line: 331, end: 339, cwe: CWE-78, rules: [inject-command], static: static}
+  - {id: FS-07, title: "CSRF 토큰 없음 + 세션 쿠키 SameSite None", file: app.py, line: 276, also: ["app.py:297", "app.py:9"], cwe: CWE-352, rules: [config-cookie-flags], static: static}
+  - {id: FS-08, title: "재설정 토큰이 MD5(이름+시각)", file: app.py, line: 148, end: 149, cwe: CWE-640, rules: [config-weak-hash], static: static}
+  - {id: FS-09, title: "JWT 서명 검증 끔", file: app.py, line: 372, end: 373, cwe: CWE-347, rules: [authz-jwt-no-verify], static: static}
+  - {id: FS-10, title: "API 회원가입이 role을 그대로 (대량 할당)", file: app.py, line: 384, end: 385, cwe: CWE-915, rules: [], static: logic}
+  - {id: FS-11, title: "URL 미리보기 SSRF", file: app.py, line: 423, end: 424, cwe: CWE-918, rules: [inject-ssrf], static: static}
+  - {id: FS-12, title: "업로드 파일 형식·이름 검사 없음", file: app.py, line: 234, end: 236, cwe: CWE-434, rules: [inject-upload], static: static}
+  - {id: FS-13, title: "API 로그인 시도 제한 없음", file: app.py, line: 352, cwe: CWE-307, rules: [], static: logic}
+  - {id: FS-14, title: "/api/users가 인증 없이 비밀번호까지 반환", file: app.py, line: 396, end: 400, cwe: CWE-306, rules: [authz-admin-route], static: static}
+  - {id: FS-15, title: "비밀번호·카드 번호 평문 저장", file: app.py, line: 130, also: ["app.py:218"], cwe: CWE-256, rules: [], static: logic}
+  - {id: FS-16, title: "보안 헤더 없음", file: app.py, line: 51, cwe: CWE-693, rules: [], static: static}
+  - {id: FS-17, title: "debug=True", file: app.py, line: 467, cwe: CWE-489, rules: [config-debug], static: static}
+  - {id: FS-18, title: "/api/admin/users가 토큰 유무만 확인 (역할 확인 없음)", file: app.py, line: 404, end: 407, cwe: CWE-285, rules: [authz-admin-route], static: static}
+  - {id: FS-19, title: "하드코딩한 약한 secret_key", file: app.py, line: 7, cwe: CWE-321, rules: [config-weak-secret, secret-hardcoded], static: static, source: review}
+  - {id: FS-20, title: "약한 JWT 비밀키 'secret'", file: app.py, line: 11, cwe: CWE-321, rules: [config-weak-secret, secret-hardcoded], static: static, source: review}
+  - {id: FS-21, title: "세션 쿠키 HttpOnly·Secure 끔", file: app.py, line: 8, also: ["app.py:10"], cwe: CWE-1004, rules: [config-cookie-flags], static: static, source: review}
+verdicts:
+  - {rule: inject-xss-template, file: templates/search.html, line: 5, verdict: fp, why: "HTML 주석 <!-- ... |safe filter --> 안의 글자"}
+  - {rule: inject-xss-template, file: templates/product.html, line: 28, verdict: fp, why: "HTML 주석 <!-- ... |safe filter --> 안의 글자"}
+  - {rule: authz-no-auth-write, file: app.py, line: 226, verdict: fp, why: "함수 첫 줄의 `if not session.get('user'): redirect`를 인증 확인으로 알아보지 못함"}
+  - {rule: authz-admin-route, file: app.py, line: 311, verdict: fp, why: "함수 안의 session role != 'admin' 확인을 관리자 확인으로 알아보지 못함"}
+  - {rule: authz-admin-route, file: app.py, line: 323, verdict: fp, why: "함수 안의 session role != 'admin' 확인을 관리자 확인으로 알아보지 못함"}
+  - {rule: authz-no-auth-write, file: app.py, line: 141, verdict: fp, why: "비밀번호 재설정 요청은 원래 로그인 전에 쓰는 공개 흐름"}
+  - {rule: authz-no-auth-write, file: app.py, line: 164, verdict: fp, why: "재설정 확인은 토큰으로 확인하는 공개 흐름 (토큰이 약한 건 FS-08)"}
+  - {rule: authz-no-auth-write, file: app.py, line: 443, verdict: real, why: "/setup이 인증 없이 실습 DB를 초기화"}
+  - {rule: config-default-credential, verdict: real, why: "시드 계정 admin/admin123"}
+  - {rule: config-error-exposure, verdict: real, why: "예외 문구 str(e)를 응답에"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
+misses:
+  FS-14: "경로에 admin이 없는 조회 라우트는 '인증 없는 민감 정보 조회'로 보지 않음 (규칙 없음)"
+  FS-16: "보안 헤더 검사 없음"

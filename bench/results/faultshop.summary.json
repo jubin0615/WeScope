@@ -1,0 +1,24 @@
+{
+  "app": "faultshop",
+  "commit": "a5bc2aafa18bc12813f1849cd8b012a7aee70632",
+  "files": 37,
+  "elapsed_sec": 6.0,
+  "challenges": 0,
+  "items": 21,
+  "by_class": {
+    "static": 18,
+    "logic": 3
+  },
+  "static_items": 18,
+  "static_found": 16,
+  "recall": 0.889,
+  "challenge_static_items": 15,
+  "challenge_static_found": 13,
+  "findings": 31,
+  "matched": 18,
+  "real_outside": 6,
+  "fp": 7,
+  "noise": 0,
+  "precision": 0.774,
+  "precision_noise_as_fp": 0.774
+}

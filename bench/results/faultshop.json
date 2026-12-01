@@ -1,0 +1,281 @@
+{
+ "findings": [
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 7
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 11
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 109
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 141
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 164
+   }
+  },
+  {
+   "rule_id": "authz-idor",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 195
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 226
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 259
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 311
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 323
+   }
+  },
+  {
+   "rule_id": "inject-command",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 339
+   }
+  },
+  {
+   "rule_id": "authz-jwt-no-verify",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 373
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 404
+   }
+  },
+  {
+   "rule_id": "inject-ssrf",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 424
+   }
+  },
+  {
+   "rule_id": "authz-no-auth-write",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 443
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "init_db.py",
+    "line": 57
+   }
+  },
+  {
+   "rule_id": "git-hygiene",
+   "severity": "MEDIUM",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 8
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 9
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 10
+   }
+  },
+  {
+   "rule_id": "config-weak-hash",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 149
+   }
+  },
+  {
+   "rule_id": "inject-upload",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 236
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 264
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 376
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 433
+   }
+  },
+  {
+   "rule_id": "config-debug",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "app.py",
+    "line": 467
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "templates/product.html",
+    "line": 28
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "templates/product.html",
+    "line": 29
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "templates/search.html",
+    "line": 5
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "templates/search.html",
+    "line": 6
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "templates/search.html",
+    "line": 20
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "vulnerable",
+   "A03:2025": "skipped",
+   "A04:2025": "vulnerable",
+   "A05:2025": "vulnerable",
+   "A06:2025": "vulnerable",
+   "A07:2025": "vulnerable",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "vulnerable"
+  },
+  "languages": {
+   "python": 2
+  }
+ }
+}
