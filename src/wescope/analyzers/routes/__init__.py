@@ -23,9 +23,11 @@ AUTH_HINT = re.compile(r"login_?required|user_passes_test|jwt_required|token_req
                        r"|is_authenticated|(?:verify|validate|check)_?(?:token|jwt)|req\.user|request\.user"
                        r"|session\[|session\.get\(\s*['\"](?:user|uid|logged)|passport|protect"
                        r"|ensureLoggedIn|require_?user|getServerSession", re.I)
-# .execute(는 SELECT도 부르므로 쓰기로 보지 않는다: 직접 쓴 SQL 쓰기는 아래 INSERT·UPDATE·DELETE 글자로 본다
+# .execute(는 SELECT도 부르므로 그 자체로는 쓰기로 보지 않는다: 직접 쓴 SQL 쓰기는 아래 INSERT·UPDATE·DELETE 글자로,
+# SQLAlchemy 식은 execute(insert(...))·execute(update(...))·execute(delete(...))로 본다 (engine.begin()은 commit 없이 저장)
 DB_WRITE = re.compile(r"\.(?:add|add_all|commit|delete|save|create|insert\w*|update\w*|destroy|remove|upsert|bulk_create"
                       r"|findByIdAndUpdate|findOneAndUpdate|findByIdAndDelete|deleteOne|deleteMany)\s*\("
+                      r"|\bexecute\s*\(\s*(?:insert|update|delete)\s*\("
                       r"|\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b", re.I)
 # 소유자 조건 = '현재 사용자'와 비교하는 단서. user_id 같은 이름만으로는 안 된다 (경로 파라미터 이름일 수 있음)
 OWNER = re.compile(r"current_user|req\.user|request\.user|g\.user|session\[['\"]user|get_jwt_identity|auth\.uid|getServerSession")

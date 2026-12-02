@@ -54,6 +54,8 @@ TRANSLATION_SUFFIXES = (".json", ".yml", ".yaml", ".po", ".properties")
 # SQL 조건(WHERE password='x')의 값은 대입이 아니다 (문서·실습 안내의 SQL 예시)
 SQL_CONDITION = re.compile(r"\b(?:WHERE|AND|OR)\s+$", re.I)
 SQL_STATEMENT = re.compile(r"\b(?:SELECT|UPDATE|DELETE)\b.*\bWHERE\b", re.I)   # 설명문의 'and'와 구분
+# SQL 조건 예시는 화면에 보여 주는 파일에서만 뺀다. 코드에서 실행하는 SQL 안의 비밀번호는 진짜다
+MARKUP_SUFFIXES = (".html", ".htm", ".jinja", ".jinja2", ".j2", ".txt")
 
 INFRA_FILES = ("docker-compose*.yml", "docker-compose*.yaml", "compose.yml", "compose.yaml", "Dockerfile*",
                ".gitlab-ci.yml", "vercel.json", "netlify.toml", "fly.toml", "wrangler.toml")

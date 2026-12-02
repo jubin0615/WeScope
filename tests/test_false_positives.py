@@ -42,6 +42,8 @@ def test_screen_text_is_not_a_secret(path, line):
     ("data/static/users.yml", "    password: '0Y8rMnww$*9VFYE§59-!Fg1L6t&6lB'"),
     ("labs/app.py", '    "db_password": "SuperSecret123!",'),
     ("templates/fix.html", '<li>credentials such as username="admin" and password="secretpass123" can be found</li>'),
+    # 실행하는 SQL 안의 비밀번호는 진짜다 (SQL 조건 예시 제외는 HTML·문서 같은 화면 파일에서만)
+    ("app/auth.py", """cursor.execute("SELECT id FROM users WHERE name='a' AND password='Xr7fQ2mNb9wKp4Ts'")"""),
 ])
 def test_real_secrets_are_still_found(path, line):
     assert secret_lines(path, line) == [1]
@@ -87,6 +89,9 @@ def test_select_through_execute_is_not_a_write():
 @pytest.mark.parametrize("path, methods, body, rule", [
     ("/setup", ["POST"], 'def setup():\n    db.execute("DELETE FROM orders")\n    db.commit()', "authz-no-auth-write"),
     ("/v1/user/:id", ["DELETE"], "(req,res) =>{\n  db.user.destroy({where: {id: req.params.id}})\n}", "authz-no-auth-write"),
+    # execute 자체는 쓰기로 안 보지만 execute(insert(...))처럼 쓰기 식을 넘기면 쓰기다 (engine.begin()은 commit 없이 저장)
+    ("/users", ["POST"], 'def add():\n    with engine.begin() as conn:\n        conn.execute(insert(users).values(name=request.json["name"]))',
+     "authz-no-auth-write"),
     ("/admin/tools", ["GET"], 'def tools():\n    if session.get("cart"):\n        pass\n    return run()', "authz-admin-route"),
 ])
 def test_real_gaps_are_still_found(path, methods, body, rule):

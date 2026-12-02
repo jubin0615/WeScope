@@ -54,7 +54,7 @@
 | 테스트·예제 파일 | `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `fixtures/`, `.env.example`, `.env.sample` |
 | 화면 문구 | 라틴 밖 문자가 든 값(한글·한중일·키릴·태국 등 번역 문구 — 비밀번호의 `§`·`ñ` 같은 라틴 기호는 그대로 잡음), 마침표로 끝나는 낱말(`'Updated.'`), HTML autocomplete 값(`current-password`·`new-password`) |
 | 번역 파일 | `i18n/`·`locale(s)/`·`lang(s)/`·`translations/` 아래 `.json`·`.yml`·`.po`·`.properties`의 이름 기반 탐지 (`"LABEL_PASSWORD": "Password"`). 공급자 형식 키(`sk-`·`AKIA` 등)는 여기서도 잡음 |
-| SQL 조건 예시 | `SELECT/UPDATE/DELETE ... WHERE ... AND password='x'`의 값 (안내문·실습 설명) |
+| SQL 조건 예시 | HTML·템플릿·텍스트 파일의 `SELECT/UPDATE/DELETE ... WHERE ... AND password='x'` (안내문·실습 설명). 코드에서 실행하는 SQL 안의 비밀번호는 그대로 잡음 |
 | 낮은 엔트로피 | 이름 기반 탐지에서 길이 8 미만 또는 엔트로피 낮은 값 |
 
 **마스킹**: 앞 4글자 + `••••`. 같은 값은 모든 출력에서 같은 마스크로 표시해 추적할 수 있게 한다 (`SecretRegistry`).
@@ -67,9 +67,9 @@
 |---|---|---|---|---|---|---|
 | `authz-admin-route` | `/admin`·`/internal`·`/manage`·`/dashboard/admin` 라우트에 관리자 확인(`is_admin`, `role == "admin"`·`user.get("role") != "admin"`, `@admin_required`, `requireRole`) 단서 없음. 로그인 확인만 있어도 후보 | HIGH | P | CWE-862 | A01 | M1 |
 | `authz-idor` | 경로 파라미터(`<id>`, `{id}`, `:id`) + 그 값으로 DB 조회 + 소유자 조건(`user_id == current_user.id`, `where: { userId }`) 없음 | HIGH | P | CWE-639 | A01 | M1 |
-| `authz-no-auth-write` | POST·PUT·PATCH·DELETE + DB 쓰기(ORM 쓰기 메서드·`INSERT/UPDATE/DELETE` SQL — `.execute(`만으로는 쓰기로 안 봄) + 인증 가드(`session.get("user")`·`validateToken` 같은 함수 안·미들웨어 확인 포함)·전역 인증 미들웨어 단서 없음. 공개 흐름 제외: `/login`, `/signup`, `/register`, `/health`, `/webhook`, 비밀번호 재설정·복구, 비밀번호를 받는 `POST /users`(회원가입) | HIGH | P | CWE-306 | A07 | M1 |
+| `authz-no-auth-write` | POST·PUT·PATCH·DELETE + DB 쓰기(ORM 쓰기 메서드·`INSERT/UPDATE/DELETE` SQL·SQLAlchemy `execute(insert/update/delete(...))` — SELECT도 부르는 `.execute(`만으로는 쓰기로 안 봄) + 인증 가드(`session.get("user")`·`validateToken` 같은 함수 안·미들웨어 확인 포함)·전역 인증 미들웨어 단서 없음. 공개 흐름 제외: `/login`, `/signup`, `/register`, `/health`, `/webhook`, 비밀번호 재설정·복구, 비밀번호를 받는 `POST /users`(회원가입) | HIGH | P | CWE-306 | A07 | M1 |
 | `authz-csrf-exempt` | POST·PUT·PATCH·DELETE 라우트에 Django `@csrf_exempt`(`method_decorator` 포함)·Flask-WTF `@csrf.exempt`. `/webhook`·`/callback` 등 외부 호출 경로 제외 | MEDIUM | P | CWE-352 | A01 | B9 |
-| `authz-jwt-no-verify` | `jwt.decode(..., options={"verify_signature": False})`, `algorithms=["none"]`, JS `jwt.decode()`만 쓰고 `jwt.verify()` 없음 (`jwt.decode(t, { complete: true })`로 키를 고르려 헤더만 읽는 것은 제외) | HIGH | L | CWE-347 | A04 | M1 |
+| `authz-jwt-no-verify` | `jwt.decode(..., options={"verify_signature": False})`, `algorithms=["none"]`, JS `jwt.decode()`만 쓰고 `jwt.verify()` 없음 (`jwt.decode(t, { complete: true }).header`처럼 키를 고르려 헤더만 읽는 것은 제외, `.payload`를 쓰면 잡음) | HIGH | L | CWE-347 | A04 | M1 |
 | `authz-next-handler` | Next.js `app/**/route.ts`의 `GET/POST…` export, Server Action(`"use server"`)에 `auth()`·`getServerSession`·`currentUser` 단서 없음 | HIGH | P | CWE-862 | A01 | M4 |
 | `authz-spring-policy` | Spring MVC 관리자 경로를 `SecurityFilterChain` 첫 일치 규칙·`@PreAuthorize`와 대조 (기존 구현 이식) | HIGH | P | CWE-862 | A01 | M4 |
 

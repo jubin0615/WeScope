@@ -70,7 +70,8 @@ class SecretsAnalyzer(Analyzer):
             found = list(_provider_values(line))
             if rule != "secret-doc" and not translation:
                 known = [v for _, v, _ in found if v]
-                found += [n for n in _named_values(line, bare, rule == "secret-dev-tool", path.endswith(".py"))
+                found += [n for n in _named_values(line, bare, rule == "secret-dev-tool", path.endswith(".py"),
+                                                   path.endswith(P.MARKUP_SUFFIXES))
                           if not any(k in n[1] for k in known)]   # 공급자 형식으로 이미 잡은 값은 한 번만
             for kind, value, critical in found:
                 if value:
@@ -120,7 +121,7 @@ def _provider_values(line):
             yield "connection-string", match["value"], False
 
 
-def _named_values(line, bare, dev_tool, python):
+def _named_values(line, bare, dev_tool, python, markup=False):
     """인증정보 이름 변수에 들어간 리터럴 값."""
     if P.ENV_REFERENCE.search(line):
         return
@@ -136,8 +137,8 @@ def _named_values(line, bare, dev_tool, python):
         normalized = P.credential_name(name)
         if not normalized or value in seen or P.is_placeholder(value) or P.entropy(value) < 2.5:
             continue
-        if P.SQL_STATEMENT.search(line) and P.SQL_CONDITION.search(line[:match.start()]):
-            continue          # WHERE ... AND password='x' — SQL 조건 예시
+        if markup and P.SQL_STATEMENT.search(line) and P.SQL_CONDITION.search(line[:match.start()]):
+            continue          # 안내문의 WHERE ... AND password='x' — SQL 조건 예시
         if python and normalized in P.SIGNING_KEY_NAMES and (len(value) < 32 or value.lower() in P.WEAK_SIGNING_VALUES):
             continue          # Python의 약한 서명 키는 config-weak-secret이 맡는다
         seen.add(value)

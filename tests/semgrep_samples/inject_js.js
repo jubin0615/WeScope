@@ -93,7 +93,14 @@ function readUser(token) {
 async function verificationKey(token) {
   // ok: authz-jwt-no-verify
   const header = jwt.decode(token, { complete: true }).header;
-  return header.kid;
+  // ok: authz-jwt-no-verify
+  const alg = jwt.decode(token, { complete: true })?.header.alg;
+  return header.kid + alg;
+}
+
+function trustPayload(token) {
+  // ruleid: authz-jwt-no-verify
+  return jwt.decode(token, { complete: true }).payload;
 }
 
 function checkUser(token) {
