@@ -65,14 +65,16 @@ class SecretsAnalyzer(Analyzer):
         rule = _rule_for(path)
         client = P.is_client_file(path, text)
         bare = rule in ("secret-infra-config", "secret-dev-tool") or path.endswith(P.CONFIG_SUFFIXES)
+        translation = P.is_translation_file(path)   # 이름 기반 판정만 끈다 (번역 문구), 공급자 형식 키는 그대로
         hits, seen_env = [], set()
         in_key = False
         for number, line in enumerate(text.splitlines(), 1):
             in_key = _register_key_body(ctx, line, in_key)
             found = list(_provider_values(line))
-            if rule != "secret-doc":
+            if rule != "secret-doc" and not translation:
                 known = [v for _, v, _ in found if v]
-                found += [n for n in _named_values(line, bare, rule == "secret-dev-tool", path.endswith(".py"))
+                found += [n for n in _named_values(line, bare, rule == "secret-dev-tool", path.endswith(".py"),
+                                                   path.endswith(P.MARKUP_SUFFIXES))
                           if not any(k in n[1] for k in known)]   # 공급자 형식으로 이미 잡은 값은 한 번만
             for kind, value, critical in found:
                 if value:
@@ -136,7 +138,7 @@ def _provider_values(line):
             yield "connection-string", match["value"], False
 
 
-def _named_values(line, bare, dev_tool, python):
+def _named_values(line, bare, dev_tool, python, markup=False):
     """인증정보 이름 변수에 들어간 리터럴 값."""
     if P.ENV_REFERENCE.search(line):
         return
@@ -152,6 +154,8 @@ def _named_values(line, bare, dev_tool, python):
         normalized = P.credential_name(name)
         if not normalized or value in seen or P.is_placeholder(value) or P.entropy(value) < 2.5:
             continue
+        if markup and P.SQL_STATEMENT.search(line) and P.SQL_CONDITION.search(line[:match.start()]):
+            continue          # 안내문의 WHERE ... AND password='x' — SQL 조건 예시
         if python and normalized in P.SIGNING_KEY_NAMES and (len(value) < 32 or value.lower() in P.WEAK_SIGNING_VALUES):
             continue          # Python의 약한 서명 키는 config-weak-secret이 맡는다
         seen.add(value)

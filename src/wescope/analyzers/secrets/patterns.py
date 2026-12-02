@@ -44,7 +44,19 @@ FRONTEND_PUBLIC_WORD = re.compile(r"ANON_KEY|PUBLISHABLE_KEY|PUBLIC_KEY")
 ENV_REFERENCE = re.compile(r"process\.env|os\.environ|os\.getenv|getenv\(|import\.meta\.env|System\.getenv")
 _PLACEHOLDER_WORDS = ("your", "example", "changeme", "change_me", "change-me", "xxx", "dummy", "placeholder",
                       "sample", "fake", "replace", "...", "here", "redacted", "todo", "test", "<", ">", "***")
-_HANGUL = re.compile(r"[가-힣]")
+# 화면 문구는 비밀값이 아니다: 라틴 밖 문자(키릴·태국·한중일·한글 등 — 비밀번호의 §·ñ 같은 라틴 기호는 그대로 둠),
+# 마침표로 끝나는 낱말('Updated.' — '!'로 끝나는 진짜 비밀번호가 흔해서 마침표·글자만), HTML autocomplete 값
+_NON_LATIN = re.compile(r"[Ͱ-￿]")
+_SENTENCE_END = re.compile(r"^[a-z]+\.$")
+_AUTOCOMPLETE = {"current-password", "new-password", "one-time-code"}
+# 번역 파일(i18n·locale)의 'LABEL_PASSWORD': 'Password' 같은 화면 문구. 공급자 형식 키(sk-·AKIA 등)는 여기서도 잡는다
+_TRANSLATION_DIRS = {"i18n", "locale", "locales", "lang", "langs", "translations"}
+TRANSLATION_SUFFIXES = (".json", ".yml", ".yaml", ".po", ".properties")
+# SQL 조건(WHERE password='x')의 값은 대입이 아니다 (문서·실습 안내의 SQL 예시)
+SQL_CONDITION = re.compile(r"\b(?:WHERE|AND|OR)\s+$", re.I)
+SQL_STATEMENT = re.compile(r"\b(?:SELECT|UPDATE|DELETE)\b.*\bWHERE\b", re.I)   # 설명문의 'and'와 구분
+# SQL 조건 예시는 화면에 보여 주는 파일에서만 뺀다. 코드에서 실행하는 SQL 안의 비밀번호는 진짜다
+MARKUP_SUFFIXES = (".html", ".htm", ".jinja", ".jinja2", ".j2", ".txt")
 
 INFRA_FILES = ("docker-compose*.yml", "docker-compose*.yaml", "compose.yml", "compose.yaml", "Dockerfile*",
                ".gitlab-ci.yml", "vercel.json", "netlify.toml", "fly.toml", "wrangler.toml")
@@ -57,7 +69,13 @@ DOC_SUFFIXES = (".md", ".mdx", ".rst")
 def is_placeholder(value: str) -> bool:
     v = value.strip().lower()
     return (v.startswith(("$", "{{", "%(", "{")) or any(w in v for w in _PLACEHOLDER_WORDS)
-            or len(set(v)) <= 3 or " " in v or bool(_HANGUL.search(v)))
+            or len(set(v)) <= 3 or " " in v or bool(_NON_LATIN.search(v)) or bool(_SENTENCE_END.search(v))
+            or v in _AUTOCOMPLETE)
+
+
+def is_translation_file(path: str) -> bool:
+    p = PurePosixPath(path)
+    return path.endswith(TRANSLATION_SUFFIXES) and bool({part.lower() for part in p.parts[:-1]} & _TRANSLATION_DIRS)
 
 
 def entropy(value: str) -> float:

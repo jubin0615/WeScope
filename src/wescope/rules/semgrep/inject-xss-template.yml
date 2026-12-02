@@ -32,7 +32,9 @@ rules:
     - '*.svelte'
     - '*.astro'
   pattern-either:
-  - pattern-regex: \|\s*safe\b
+  # {{ ... }} 안의 |safe만: HTML 주석·설명문 속 글자({query|safe})는 출력이 아니다.
+  # csrf_token·Django 폼 필드(form.x)는 Django가 만든 안전한 HTML이다
+  - pattern-regex: \{\{(?!\s*csrf_token\b)(?!\s*form\.\w+\s*\|)[^{}]*\|\s*safe\b
   - pattern-regex: \{%-?\s*autoescape\s+(false|off)
   - pattern-regex: \bv-html\s*=
   - pattern-regex: \{@html\s

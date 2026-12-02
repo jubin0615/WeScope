@@ -90,6 +90,19 @@ function readUser(token) {
   return jwt.decode(token);
 }
 
+async function verificationKey(token) {
+  // ok: authz-jwt-no-verify
+  const header = jwt.decode(token, { complete: true }).header;
+  // ok: authz-jwt-no-verify
+  const alg = jwt.decode(token, { complete: true })?.header.alg;
+  return header.kid + alg;
+}
+
+function trustPayload(token) {
+  // ruleid: authz-jwt-no-verify
+  return jwt.decode(token, { complete: true }).payload;
+}
+
 function checkUser(token) {
   jwt.verify(token, process.env.JWT_SECRET);
   // ok: authz-jwt-no-verify
