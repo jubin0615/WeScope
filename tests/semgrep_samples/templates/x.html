@@ -2,3 +2,14 @@
 <p>{{ comment|safe }}</p>
 {# ok: inject-xss-template #}
 <p>{{ name }}</p>
+<!-- 설명문·주석 속 글자는 출력이 아니다 -->
+{# ok: inject-xss-template #}
+<!-- VULN: Reflected XSS via |safe filter -->
+{# ok: inject-xss-template #}
+<code>The company '{query|safe}' is not part of FAANG</code>
+{# ok: inject-xss-template #}
+const csrf_token = "{{ csrf_token|safe }}";
+{# ok: inject-xss-template #}
+{{ form.username|safe }}
+{# ruleid: inject-xss-template #}
+<p>{{ user.address | safe }}</p>
