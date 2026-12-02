@@ -113,14 +113,6 @@
    }
   },
   {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "src/router/routes/user.js",
-    "line": 81
-   }
-  },
-  {
    "rule_id": "authz-jwt-no-verify",
    "severity": "HIGH",
    "location": {

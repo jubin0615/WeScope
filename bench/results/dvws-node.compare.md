@@ -1,8 +1,8 @@
 # dvws-node 비교 결과
 
-- 커밋 `4221c04f132960a0ccca4bf5aa5f3a9f53172778` · 검사한 파일 132개 · 걸린 시간 14.5초
+- 커밋 `4221c04f132960a0ccca4bf5aa5f3a9f53172778` · 검사한 파일 132개 · 걸린 시간 9.4초
 - 정적 탐지 가능 항목 31개 중 8개 찾음 (탐지율 26%); 챌린지·실습 근거 항목만 보면 31개 중 8개
-- We-Scope 발견 43개 = 정답지 일치 18 + 정답지 밖 실제 문제 20 + 오탐 4 + 예제·테스트 코드 1 → 정밀도 90% (예제·테스트까지 오탐으로 치면 88%)
+- We-Scope 발견 40개 = 정답지 일치 18 + 정답지 밖 실제 문제 20 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 97% (예제·테스트까지 오탐으로 치면 95%)
 
 ## 정답지 항목
 
@@ -77,8 +77,5 @@
 | 실제 문제 | secret-hardcoded | 2 | `scripts/seed-database.js:103` | 시드 계정 비밀번호 (admin/letmein 등) |
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env 패턴 없음 (.env가 커밋됨) |
 | 실제 문제 | config-security-todo | 1 | `src/controllers/users.js:91` | 비밀번호 해시 TODO (회원가입이 req.body 그대로 저장) |
-| 오탐 | secret-hardcoded | 1 | `frontend/src/routes/+page.svelte:99` | placeholder="Enter password" 화면 문구 |
 | 오탐 | inject-xss | 1 | `src/controllers/users.js:594` | JSONP callback은 정규식으로 JS 식별자만 허용 (문제는 DV-42의 출처 공유) |
-| 오탐 | authz-jwt-no-verify | 1 | `src/middleware/auth.js:7` | 검증 키를 고르려고 헤더만 decode, 바로 뒤에서 verify함 (진짜 문제는 그 헤더의 jku·kid를 믿는 것 — DV-56·57) |
-| 오탐 | authz-no-auth-write | 1 | `src/routes/integrations.js:29` | 라우트에 validateToken 미들웨어가 있는데 인증으로 알아보지 못함 |
 | 예제·테스트 | config-default-credential | 1 | `test/vulnerabilities.test.js:568` | 테스트 코드의 기본 계정 |

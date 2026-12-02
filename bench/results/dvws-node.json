@@ -36,14 +36,6 @@
    "rule_id": "secret-hardcoded",
    "severity": "HIGH",
    "location": {
-    "file": "frontend/src/routes/+page.svelte",
-    "line": 99
-   }
-  },
-  {
-   "rule_id": "secret-hardcoded",
-   "severity": "HIGH",
-   "location": {
     "file": "scripts/seed-database.js",
     "line": 103
    }
@@ -102,22 +94,6 @@
    "location": {
     "file": "src/controllers/users.js",
     "line": 594
-   }
-  },
-  {
-   "rule_id": "authz-jwt-no-verify",
-   "severity": "HIGH",
-   "location": {
-    "file": "src/middleware/auth.js",
-    "line": 7
-   }
-  },
-  {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "src/routes/integrations.js",
-    "line": 29
    }
   },
   {
@@ -348,7 +324,7 @@
  "coverage": {
   "ws": {
    "WS-01": "vulnerable",
-   "WS-02": "vulnerable",
+   "WS-02": "clean",
    "WS-03": "skipped",
    "WS-04": "skipped",
    "WS-05": "vulnerable",
@@ -362,7 +338,7 @@
    "A01:2025": "vulnerable",
    "A02:2025": "partial",
    "A03:2025": "skipped",
-   "A04:2025": "vulnerable",
+   "A04:2025": "partial",
    "A05:2025": "vulnerable",
    "A06:2025": "partial",
    "A07:2025": "vulnerable",

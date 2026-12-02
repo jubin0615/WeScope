@@ -25,22 +25,6 @@
    }
   },
   {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "app.py",
-    "line": 141
-   }
-  },
-  {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "app.py",
-    "line": 164
-   }
-  },
-  {
    "rule_id": "authz-idor",
    "severity": "HIGH",
    "location": {
@@ -49,35 +33,11 @@
    }
   },
   {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "app.py",
-    "line": 226
-   }
-  },
-  {
    "rule_id": "inject-path",
    "severity": "HIGH",
    "location": {
     "file": "app.py",
     "line": 259
-   }
-  },
-  {
-   "rule_id": "authz-admin-route",
-   "severity": "HIGH",
-   "location": {
-    "file": "app.py",
-    "line": 311
-   }
-  },
-  {
-   "rule_id": "authz-admin-route",
-   "severity": "HIGH",
-   "location": {
-    "file": "app.py",
-    "line": 323
    }
   },
   {
@@ -213,23 +173,7 @@
    "severity": "MEDIUM",
    "location": {
     "file": "templates/product.html",
-    "line": 28
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "templates/product.html",
     "line": 29
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "templates/search.html",
-    "line": 5
    }
   },
   {

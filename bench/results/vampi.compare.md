@@ -1,8 +1,8 @@
 # vampi 비교 결과
 
-- 커밋 `f16052dce83f05847133ec98f01c5193a41de7d8` · 검사한 파일 22개 · 걸린 시간 6.3초
+- 커밋 `f16052dce83f05847133ec98f01c5193a41de7d8` · 검사한 파일 22개 · 걸린 시간 5.1초
 - 정적 탐지 가능 항목 6개 중 1개 찾음 (탐지율 17%); 챌린지·실습 근거 항목만 보면 6개 중 1개
-- We-Scope 발견 5개 = 정답지 일치 1 + 정답지 밖 실제 문제 2 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 75% (예제·테스트까지 오탐으로 치면 60%)
+- We-Scope 발견 4개 = 정답지 일치 1 + 정답지 밖 실제 문제 2 + 오탐 0 + 예제·테스트 코드 1 → 정밀도 100% (예제·테스트까지 오탐으로 치면 75%)
 
 ## 정답지 항목
 
@@ -24,5 +24,4 @@
 |---|---|---|---|---|
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env·키 파일 패턴 없음 |
 | 실제 문제 | config-debug | 1 | `app.py:17` | app.run(debug=True) |
-| 오탐 | secret-hardcoded | 1 | `api_views/users.py:199` | 응답 메시지 'Password': 'Updated.' (키 이름에 password가 있어 값으로 봄) |
 | 예제·테스트 | secret-hardcoded | 1 | `openapi_specs/openapi3.yml:193` | API 문서의 예시 토큰 |

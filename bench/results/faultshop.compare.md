@@ -1,8 +1,8 @@
 # faultshop 비교 결과
 
-- 커밋 `a5bc2aafa18bc12813f1849cd8b012a7aee70632` · 검사한 파일 37개 · 걸린 시간 6.0초
+- 커밋 `a5bc2aafa18bc12813f1849cd8b012a7aee70632` · 검사한 파일 37개 · 걸린 시간 5.4초
 - 정적 탐지 가능 항목 18개 중 16개 찾음 (탐지율 89%); 챌린지·실습 근거 항목만 보면 15개 중 13개
-- We-Scope 발견 31개 = 정답지 일치 18 + 정답지 밖 실제 문제 6 + 오탐 7 + 예제·테스트 코드 0 → 정밀도 77% (예제·테스트까지 오탐으로 치면 77%)
+- We-Scope 발견 24개 = 정답지 일치 18 + 정답지 밖 실제 문제 6 + 오탐 0 + 예제·테스트 코드 0 → 정밀도 100% (예제·테스트까지 오탐으로 치면 100%)
 
 ## 정답지 항목
 
@@ -38,8 +38,3 @@
 | 실제 문제 | authz-no-auth-write | 1 | `app.py:443` | /setup이 인증 없이 실습 DB를 초기화 |
 | 실제 문제 | config-default-credential | 1 | `init_db.py:57` | 시드 계정 admin/admin123 |
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env·키 파일 패턴 없음 |
-| 오탐 | authz-admin-route | 2 | `app.py:311` | 함수 안의 session role != 'admin' 확인을 관리자 확인으로 알아보지 못함 |
-| 오탐 | inject-xss-template | 2 | `templates/product.html:28` | HTML 주석 <!-- ... |safe filter --> 안의 글자 |
-| 오탐 | authz-no-auth-write | 1 | `app.py:141` | 비밀번호 재설정 요청은 원래 로그인 전에 쓰는 공개 흐름 |
-| 오탐 | authz-no-auth-write | 1 | `app.py:164` | 재설정 확인은 토큰으로 확인하는 공개 흐름 (토큰이 약한 건 FS-08) |
-| 오탐 | authz-no-auth-write | 1 | `app.py:226` | 함수 첫 줄의 `if not session.get('user'): redirect`를 인증 확인으로 알아보지 못함 |

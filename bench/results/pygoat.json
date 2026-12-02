@@ -473,26 +473,10 @@
    }
   },
   {
-   "rule_id": "authz-no-auth-write",
-   "severity": "HIGH",
-   "location": {
-    "file": "dockerized_labs/sql_injection_lab/app.py",
-    "line": 42
-   }
-  },
-  {
    "rule_id": "inject-sql",
    "severity": "HIGH",
    "location": {
     "file": "dockerized_labs/sql_injection_lab/app.py",
-    "line": 57
-   }
-  },
-  {
-   "rule_id": "secret-hardcoded",
-   "severity": "HIGH",
-   "location": {
-    "file": "dockerized_labs/sql_injection_lab/templates/index.html",
     "line": 57
    }
   },
@@ -590,14 +574,6 @@
    "location": {
     "file": "challenge/labs/security_headers_lab/app.py",
     "line": 233
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "challenge/templates/challenge.html",
-    "line": 51
    }
   },
   {
@@ -857,22 +833,6 @@
    }
   },
   {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "dockerized_labs/sensitive_data_exposure/templates/login.html",
-    "line": 59
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "dockerized_labs/sensitive_data_exposure/templates/login.html",
-    "line": 64
-   }
-  },
-  {
    "rule_id": "config-cookie-flags",
    "severity": "MEDIUM",
    "location": {
@@ -956,14 +916,6 @@
    "rule_id": "inject-xss-template",
    "severity": "MEDIUM",
    "location": {
-    "file": "dockerized_labs/xss_lab/templates/index.html",
-    "line": 114
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
     "file": "dockerized_labs/xss_lab/templates/lab1.html",
     "line": 30
    }
@@ -998,14 +950,6 @@
    "location": {
     "file": "dockerized_labs/xxe_lab/instance/comments.db",
     "line": 0
-   }
-  },
-  {
-   "rule_id": "inject-xss-template",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "introduction/templates/Lab/XSS/xss.html",
-    "line": 127
    }
   },
   {

@@ -2,7 +2,7 @@
   "app": "juice-shop",
   "commit": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
   "files": 1491,
-  "elapsed_sec": 82.4,
+  "elapsed_sec": 31.2,
   "challenges": 118,
   "items": 78,
   "by_class": {
@@ -16,11 +16,11 @@
   "recall": 0.286,
   "challenge_static_items": 40,
   "challenge_static_found": 11,
-  "findings": 113,
+  "findings": 62,
   "matched": 25,
   "real_outside": 9,
-  "fp": 58,
+  "fp": 7,
   "noise": 21,
-  "precision": 0.37,
-  "precision_noise_as_fp": 0.301
+  "precision": 0.829,
+  "precision_noise_as_fp": 0.548
 }

@@ -1,8 +1,8 @@
 # juice-shop 비교 결과
 
-- 커밋 `c9f99228d9d56afb5f5ca7925376292f7fa44b13` · 검사한 파일 1491개 · 걸린 시간 82.4초
+- 커밋 `c9f99228d9d56afb5f5ca7925376292f7fa44b13` · 검사한 파일 1491개 · 걸린 시간 31.2초
 - 정적 탐지 가능 항목 42개 중 12개 찾음 (탐지율 29%); 챌린지·실습 근거 항목만 보면 40개 중 11개
-- We-Scope 발견 113개 = 정답지 일치 25 + 정답지 밖 실제 문제 9 + 오탐 58 + 예제·테스트 코드 21 → 정밀도 37% (예제·테스트까지 오탐으로 치면 30%)
+- We-Scope 발견 62개 = 정답지 일치 25 + 정답지 밖 실제 문제 9 + 오탐 7 + 예제·테스트 코드 21 → 정밀도 83% (예제·테스트까지 오탐으로 치면 55%)
 
 ## 정답지 항목
 
@@ -98,7 +98,6 @@
 | 실제 문제 | config-weak-secret | 1 | `server.ts:321` | cookieParser('kekse') 쿠키 서명 비밀이 짧은 고정값 |
 | 실제 문제 | secret-data-file | 1 | `ftp/package-lock.json.bak:0` | 공개 ftp 폴더의 백업 파일 |
 | 실제 문제 | config-error-exposure | 1 | `lib/utils.ts:251` | getErrorMessage가 error.message를 여러 API 응답에 그대로 보냄 |
-| 오탐 | secret-hardcoded | 51 | `frontend/src/assets/i18n/bn_BD.json:10` | "LABEL_PASSWORD": "Password" 같은 화면 번역 문구 |
 | 오탐 | config-security-todo | 3 | `frontend/src/assets/private/three.js:28328` | three.js 라이브러리·타입 정의 FIXME·안내 문구 TODO로 보안 조치가 빠진 곳이 아님 |
 | 오탐 | inject-path | 2 | `routes/vulnCodeFixes.ts:83` | key가 실제 챌린지 키일 때만 파일을 읽음 (없으면 404) |
 | 오탐 | authz-jwt-no-verify | 1 | `routes/authenticatedUsers.ts:20` | 서버가 발급해 보관한 토큰에서 iat만 읽음, 인증 판단에 쓰지 않음 |

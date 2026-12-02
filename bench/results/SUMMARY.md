@@ -4,16 +4,16 @@ ChatGPT 분석 없이 정적 검사만. 탐지율 = 정답지의 '정적 탐지 
 
 | 앱 | 스택 | 파일 | 시간(초) | 정답지 항목 | 정적 탐지 가능 | 찾음 | 탐지율 | 발견 | 오탐 | 정밀도 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| juice-shop | Express · TypeScript · Angular | 1491 | 82.4 | 78 | 42 | 12 | 29% | 113 | 58 | 37% |
-| pygoat | Django + Flask | 459 | 21.9 | 52 | 33 | 25 | 76% | 127 | 11 | 91% |
-| vampi | Flask (connexion) | 22 | 6.3 | 9 | 6 | 1 | 17% | 5 | 1 | 75% |
-| vulnerable-python | Flask | 48 | 8.4 | 34 | 28 | 16 | 57% | 30 | 5 | 83% |
-| faultshop | Flask | 37 | 6.0 | 21 | 18 | 16 | 89% | 31 | 7 | 77% |
-| tiredful-api | Django REST Framework | 123 | 77.7 | 6 | 3 | 2 | 67% | 10 | 1 | 90% |
-| vuln-node-express-app | Express | 90 | 10.5 | 32 | 24 | 14 | 58% | 33 | 2 | 94% |
-| dvws-node | Express + SOAP·GraphQL · Svelte | 132 | 14.5 | 59 | 31 | 8 | 26% | 43 | 4 | 90% |
-| dvna | Express · EJS | 149 | 13.2 | 19 | 13 | 5 | 38% | 8 | 0 | 100% |
-| **합계** | | 2551 | 240.9 | 310 | 198 | 99 | **50%** | 400 | 89 | **76%** |
+| juice-shop | Express · TypeScript · Angular | 1491 | 31.2 | 78 | 42 | 12 | 29% | 62 | 7 | 83% |
+| pygoat | Django + Flask | 459 | 10.9 | 52 | 33 | 25 | 76% | 120 | 4 | 97% |
+| vampi | Flask (connexion) | 22 | 5.1 | 9 | 6 | 1 | 17% | 4 | 0 | 100% |
+| vulnerable-python | Flask | 48 | 6.3 | 34 | 28 | 16 | 57% | 30 | 5 | 83% |
+| faultshop | Flask | 37 | 5.4 | 21 | 18 | 16 | 89% | 24 | 0 | 100% |
+| tiredful-api | Django REST Framework | 123 | 41.1 | 6 | 3 | 2 | 67% | 10 | 1 | 90% |
+| vuln-node-express-app | Express | 90 | 7.6 | 32 | 24 | 14 | 58% | 32 | 1 | 97% |
+| dvws-node | Express + SOAP·GraphQL · Svelte | 132 | 9.4 | 59 | 31 | 8 | 26% | 40 | 1 | 97% |
+| dvna | Express · EJS | 149 | 8.7 | 19 | 13 | 5 | 38% | 8 | 0 | 100% |
+| **합계** | | 2551 | 125.7 | 310 | 198 | 99 | **50%** | 330 | 19 | **94%** |
 
 ## 지원하지 않는 언어 앱: 검사 범위가 정직한가
 

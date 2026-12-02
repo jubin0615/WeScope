@@ -1,8 +1,8 @@
 # pygoat 비교 결과
 
-- 커밋 `2aa4cc14f251e4a780e94e200aed6b36a5b15c21` · 검사한 파일 459개 · 걸린 시간 21.9초
+- 커밋 `2aa4cc14f251e4a780e94e200aed6b36a5b15c21` · 검사한 파일 459개 · 걸린 시간 10.9초
 - 정적 탐지 가능 항목 33개 중 25개 찾음 (탐지율 76%); 챌린지·실습 근거 항목만 보면 33개 중 25개
-- We-Scope 발견 127개 = 정답지 일치 37 + 정답지 밖 실제 문제 76 + 오탐 11 + 예제·테스트 코드 3 → 정밀도 91% (예제·테스트까지 오탐으로 치면 89%)
+- We-Scope 발견 120개 = 정답지 일치 37 + 정답지 밖 실제 문제 76 + 오탐 4 + 예제·테스트 코드 3 → 정밀도 97% (예제·테스트까지 오탐으로 치면 94%)
 
 ## 정답지 항목
 
@@ -77,11 +77,6 @@
 | 실제 문제 | config-allowed-hosts | 1 | `dockerized_labs/sensitive_data_exposure/sensitive_data_lab/settings.py:13` | 디버그·약한 비밀키·쿠키 플래그·오류 노출·ALLOWED_HOSTS 등 실제 위험한 설정 |
 | 실제 문제 | inject-xss-template | 1 | `dockerized_labs/ssrf_lab/templates/lab2.html:26` | SSRF로 가져온 응답을 |safe로 그대로 출력 |
 | 실제 문제 | inject-xss-template | 1 | `dockerized_labs/xss_lab/templates/lab1.html:55` | 같은 실습 해설 블록의 {{query|safe}}도 실제로 렌더됨 |
-| 오탐 | authz-no-auth-write | 4 | `dockerized_labs/a9_uckv_lab/app.py:73` | 로그인 폼 처리이거나 사용자 개념이 없는 단일 실습 앱 (DB 쓰기 권한과 무관) |
-| 오탐 | inject-xss-template | 2 | `dockerized_labs/sensitive_data_exposure/templates/login.html:59` | Django 폼 필드 위젯 출력 (이미 안전 처리된 HTML) |
-| 오탐 | secret-hardcoded | 1 | `dockerized_labs/sql_injection_lab/templates/index.html:57` | 안내문의 SQL 주입 예시 문자열 ('anything' OR '1'='1) |
-| 오탐 | inject-xss-template | 1 | `challenge/templates/challenge.html:51` | csrf_token|safe — Django가 만든 토큰 값 |
+| 오탐 | authz-no-auth-write | 3 | `dockerized_labs/a9_uckv_lab/app.py:73` | 로그인 폼 처리이거나 사용자 개념이 없는 단일 실습 앱 (DB 쓰기 권한과 무관) |
 | 오탐 | inject-xss-template | 1 | `dockerized_labs/insecure_design_lab/templates/lab.html:22` | error는 서버가 정한 고정 문구만 들어감 |
-| 오탐 | inject-xss-template | 1 | `dockerized_labs/xss_lab/templates/index.html:114` | 설명문 속 {query|safe} (중괄호 하나) |
-| 오탐 | inject-xss-template | 1 | `introduction/templates/Lab/XSS/xss.html:127` | 설명문 속 {query|safe} (중괄호 하나, Jinja가 해석하지 않음) |
 | 예제·테스트 | secret-hardcoded | 3 | `dockerized_labs/insufficient_logging_lab/templates/lab1.html:58` | 실습 안내문·해설에 적힌 정답 계정·코드 예시 |

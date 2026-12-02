@@ -32,16 +32,18 @@
 
 | 앱 | 파일 | 시간(초) | 정적 탐지 가능 | 찾음 | 탐지율 | 발견 | 오탐 | 정밀도 |
 |---|---|---|---|---|---|---|---|---|
-| Juice Shop | 1,491 | 82.4 | 42 | 12 | 29% | 113 | 58 | 37% |
-| PyGoat | 459 | 21.9 | 33 | 25 | 76% | 127 | 11 | 91% |
-| VAmPI | 22 | 6.3 | 6 | 1 | 17% | 5 | 1 | 75% |
-| vulnerable-python | 48 | 8.4 | 28 | 16 | 57% | 30 | 5 | 83% |
-| FaultShop | 37 | 6.0 | 18 | 16 | 89% | 31 | 7 | 77% |
-| Tiredful API | 123 | 77.7 | 3 | 2 | 67% | 10 | 1 | 90% |
-| vuln-node-express | 90 | 10.5 | 24 | 14 | 58% | 33 | 2 | 94% |
-| dvws-node | 132 | 14.5 | 31 | 8 | 26% | 43 | 4 | 90% |
-| DVNA | 149 | 13.2 | 13 | 5 | 38% | 8 | 0 | 100% |
-| **합계** | 2,551 | 240.9 | **198** | **99** | **50%** | 400 | 89 | **76%** |
+| Juice Shop | 1,491 | 31.2 | 42 | 12 | 29% | 62 | 7 | 83% |
+| PyGoat | 459 | 10.9 | 33 | 25 | 76% | 120 | 4 | 97% |
+| VAmPI | 22 | 5.1 | 6 | 1 | 17% | 4 | 0 | 100% |
+| vulnerable-python | 48 | 6.3 | 28 | 16 | 57% | 30 | 5 | 83% |
+| FaultShop | 37 | 5.4 | 18 | 16 | 89% | 24 | 0 | 100% |
+| Tiredful API | 123 | 41.1 | 3 | 2 | 67% | 10 | 1 | 90% |
+| vuln-node-express | 90 | 7.6 | 24 | 14 | 58% | 32 | 1 | 97% |
+| dvws-node | 132 | 9.4 | 31 | 8 | 26% | 40 | 1 | 97% |
+| DVNA | 149 | 8.7 | 13 | 5 | 38% | 8 | 0 | 100% |
+| **합계** | 2,551 | 125.7 | **198** | **99** | **50%** | 330 | 19 | **94%** |
+
+처음 잰 값(오탐을 고치기 전, PR #18 전)은 발견 400·오탐 89·정밀도 76%였다. 오탐 70개를 없앴고 탐지(99)는 그대로다 — §4.
 
 - 정답지 310개 중 198개가 '정적 탐지 가능', 나머지는 업무 로직(ChatGPT 보완 탐지 대상)·런타임·지원 범위 밖(의존성 SCA 등).
 - **DVWA(PHP 169파일)**: 검사 범위 WS·OWASP 어느 영역도 '검사함 · 미발견'으로 나오지 않았다 — 전부 '부분 점검(규칙이 없는 언어: php)'·'건너뜀'·'수동 확인'. 지원하지 않는 코드를 안전하다고 말하지 않는다. ✓
@@ -64,36 +66,44 @@
 | **JWT 세부** | 3 | dvws·Juice Shop | `algorithms`에 `'none'`, `jku` URL에서 키 받기, 알고리즘 고정 없음 |
 | 그 밖에 규칙 없음 | 29 | | 디렉터리 목록(serve-index) 3, 신뢰할 수 없는 X-Forwarded-For 2, 예측 가능한 난수·세션 id 2, `<script>` 안 `{{ }}` 2, CSV·format·import·ctypes·redis eval 5, XPath·LDAP·XML 주입 3, 프로토타입 오염·CORS Origin 반사·GraphQL introspection·WebSocket Origin·`postMessage(token, '*')` 5, JSONP·`errorhandler()`·traceback 응답 3, express-session 쿠키 옵션·GET 쿼리 비밀번호·.ejs 안 `innerHTML`·Pillow `ImageMath.eval` 4 |
 
-## 4. 오탐 89개의 패턴
+## 4. 오탐: 89개 → 19개
+
+처음 잰 오탐 89개 중 70개를 PR #18에서 고쳤다. 사라진 발견 70개는 하나씩 대조해 모두 오탐으로 판정한 것이었고, 진짜 발견은 빠지지 않았다.
+
+| 고친 패턴 | 없앤 오탐 | 어떻게 |
+|---|---|---|
+| 번역·화면 문구를 비밀값으로 (`"LABEL_PASSWORD": "Password"` 51개 등) | 54 | 번역 폴더(i18n·locale)의 이름 기반 탐지 끔(공급자 형식 키는 그대로), 라틴 밖 문자·마침표 낱말·autocomplete 값, HTML 안내문의 SQL 조건 예시 |
+| 템플릿 `\|safe` 오판 (HTML 주석·설명문·`csrf_token`·Django 폼 필드) | 7 | `{{ }}` 안의 `\|safe`만 |
+| 공개 흐름·함수 안 인증 확인 | 8 | 재설정·복구·회원가입 경로, `session.get("user")`·`user.get("role") != "admin"`·`validateToken`, SELECT만 하는 `.execute(`는 쓰기 아님 |
+| 키를 고르려 JWT 헤더만 읽는 `decode` | 1 | `jwt.decode(...).header`만 제외 |
+
+남은 19개:
 
 | 패턴 | 오탐 수 | 예 |
 |---|---|---|
-| **번역·화면 문구를 비밀값으로** | 54 | Juice Shop i18n JSON `"LABEL_PASSWORD": "Password"` 51, `placeholder="Enter password"`, 응답 메시지 `'Password': 'Updated.'`, 안내문 SQL 예시 |
-| **템플릿 `|safe` 오판** | 8 | HTML 주석 `<!-- ... |safe filter -->` 안의 글자 2, 설명문 속 `{query|safe}` 2, Django 폼 위젯·`csrf_token|safe` 3, 고정 문구 1 |
-| **공개 흐름을 '인증 없는 쓰기'로** | 7 | 회원가입·비밀번호 재설정 요청·확인, 로그인 폼 처리 |
-| **막는 코드를 못 알아봄** | 7 | 허용 목록(dict 조회·호스트 목록) 뒤의 `open`·`urlopen`, 같은 사이트 경로 리다이렉트, 식별자만 허용하는 JSONP callback |
-| **인증 확인을 못 알아봄** | 4 | 함수 첫 줄 `if not session.get('user')`, `session role != 'admin'`, 이름이 `validateToken`인 미들웨어 |
-| 그 밖에 | 9 | 라이브러리 TODO 3, 인증에 쓰지 않는 `jwt.decode` 2, 검증 오류 고정 문구 3, 공개 도서 조회 IDOR 1 |
+| **막는 코드를 못 알아봄** | 7 | 허용 목록(dict 조회·호스트 목록) 뒤의 `open`·`urlopen`, 존재하는 키만 통과하는 파일 읽기 3, 같은 사이트 경로 리다이렉트, 식별자만 허용하는 JSONP callback |
+| 사용자 개념이 없는 실습 앱의 쓰기 라우트 | 3 | PyGoat 단일 실습 앱 (`authz-no-auth-write`) |
+| 라이브러리 TODO | 3 | Juice Shop의 three.js·타입 정의 |
+| 검증 오류 고정 문구 | 3 | `/safe/*`의 파서 오류 문구 (`config-error-exposure`) |
+| 그 밖에 | 3 | 인증에 쓰지 않는 `jwt.decode`(iat만 읽음), 고정 문구 `{{ error\|safe }}`, 공개 도서 조회 IDOR |
 
 ## 5. 검증 중 발견한 We-Scope 자체 버그
 
-1. **PEM 개인키 본문이 가려지지 않음** (Juice Shop에서 발견) — 고쳐서 PR #16으로 올렸다.
+1. **PEM 개인키 본문이 가려지지 않음** (Juice Shop에서 발견) — PR #16에서 고침.
 2. **비밀값 정규식이 아주 긴 한 줄에서 수십 초** — Tiredful API의 `static/rest_framework/js/coreapi-0.1.0.js` 2,040번째 줄(9만 4천 자)에서 `secrets/patterns.py`의 `ASSIGN_QUOTED` 한 번이 **40초**, 그 파일 하나에 63초가 걸렸다 (앱 전체 77.7초 중). 역추적 폭주로 보인다. 번들·벤더 JS가 있는 앱은 모두 영향을 받을 수 있어 "파일 1,000개 60초" 목표를 깨는 원인이 된다.
 
 ## 6. 고칠 순서 (효과 큰 것부터, 이번 정답지 기준 추정)
 
 | # | 개선 | 효과 |
 |---|---|---|
-| 1 | 비밀값 검사에서 i18n·locale JSON 빼기, 값이 화면 문구(공백 있는 자연어·키 이름과 같은 단어)면 버리기 | 오탐 −54 → 정밀도 76% → 약 89% |
-| 2 | `ASSIGN_QUOTED` 역추적 고치기 (또는 한 줄 길이 상한) | 번들 JS 있는 앱 검사 시간 수십 초 단축 |
-| 3 | JS sink 묶음: `node-serialize`, `md5()`, `vm.runInContext`, js-yaml `load`, `needle`, Angular `bypassSecurityTrust*`, EJS `<%- %>` | +20 |
-| 4 | XXE 규칙 (Python·JS 파서 옵션) | +7 (6개 앱) |
-| 5 | NoSQL `$where`·조건 객체 주입 | +5 |
-| 6 | 보안 헤더 검사 (helmet·X-Frame-Options·X-Powered-By, 파일 단위) | +5 |
-| 7 | 인증 판정 보강: 함수 첫 줄 session 확인, `validate*`·`verify*` 미들웨어 이름, 회원가입·재설정·로그인 공개 흐름 | 오탐 −11 |
-| 8 | 다른 파일 컨트롤러 핸들러를 라우트에 잇기 | +3 (connexion은 그다음) |
+| 1 | `ASSIGN_QUOTED` 역추적 고치기 (또는 한 줄 길이 상한) | 번들 JS 있는 앱 검사 시간 수십 초 단축 |
+| 2 | JS sink 묶음: `node-serialize`, `md5()`, `vm.runInContext`, js-yaml `load`, `needle`, Angular `bypassSecurityTrust*`, EJS `<%- %>` | +20 |
+| 3 | XXE 규칙 (Python·JS 파서 옵션) | +7 (6개 앱) |
+| 4 | NoSQL `$where`·조건 객체 주입 | +5 |
+| 5 | 보안 헤더 검사 (helmet·X-Frame-Options·X-Powered-By, 파일 단위) | +5 |
+| 6 | 다른 파일 컨트롤러 핸들러를 라우트에 잇기 | +3 (connexion은 그다음) |
 
-1·3~6만 해도 탐지율 50% → 약 69%(136/198), 정밀도 약 89%로 본다 (다시 돌려 확인해야 함).
+오탐 줄이기(화면 문구·인증 판정)는 PR #18에서 끝났다. 2~5만 해도 탐지율 50% → 약 69%(136/198)로 본다 (다시 돌려 확인해야 함).
 
 ## 7. 한계
 

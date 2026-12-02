@@ -1,14 +1,6 @@
 {
  "findings": [
   {
-   "rule_id": "secret-hardcoded",
-   "severity": "HIGH",
-   "location": {
-    "file": "api_views/users.py",
-    "line": 199
-   }
-  },
-  {
    "rule_id": "config-weak-secret",
    "severity": "HIGH",
    "location": {

@@ -1,8 +1,8 @@
 # vuln-node-express-app 비교 결과
 
-- 커밋 `b977c7407f328da929577745ad509639e26c428a` · 검사한 파일 90개 · 걸린 시간 10.5초
+- 커밋 `b977c7407f328da929577745ad509639e26c428a` · 검사한 파일 90개 · 걸린 시간 7.6초
 - 정적 탐지 가능 항목 24개 중 14개 찾음 (탐지율 58%); 챌린지·실습 근거 항목만 보면 24개 중 14개
-- We-Scope 발견 33개 = 정답지 일치 28 + 정답지 밖 실제 문제 2 + 오탐 2 + 예제·테스트 코드 1 → 정밀도 94% (예제·테스트까지 오탐으로 치면 91%)
+- We-Scope 발견 32개 = 정답지 일치 28 + 정답지 밖 실제 문제 2 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 97% (예제·테스트까지 오탐으로 치면 94%)
 
 ## 정답지 항목
 
@@ -47,6 +47,5 @@
 |---|---|---|---|---|
 | 실제 문제 | authz-idor | 1 | `src/router/routes/user.js:381` | OTP 검증이 경로의 :id 사용자 대상, 세션 사용자 확인 없음 (NE-26과 같은 곳) |
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env·키 파일 패턴 없음 |
-| 오탐 | authz-no-auth-write | 1 | `src/router/routes/user.js:81` | POST /v1/user/ 회원가입은 원래 로그인 전에 쓰는 공개 라우트 |
 | 오탐 | inject-open-redirect | 1 | `src/router/routes/user.js:145` | "/beer?user=..."로 시작하는 같은 사이트 경로 (외부로 못 보냄) |
 | 예제·테스트 | secret-hardcoded | 1 | `populate.sh:33` | 예시 curl의 Bearer 토큰 |
