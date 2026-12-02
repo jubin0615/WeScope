@@ -21,6 +21,11 @@ def main(folder: str, name: str):
     started = time.perf_counter()
     result = run_scan(target)
     elapsed = time.perf_counter() - started
+    # 탐지기가 못 돈 결과(Semgrep 없음·예외)를 그대로 쓰면 놓친 것으로 세어져 탐지율이 틀린다: 결과를 쓰기 전에 멈춘다.
+    # partial(앱의 파일 일부를 해석 못 함)·not_applicable은 앱의 성질이라 그대로 둔다
+    broken = [f"{a.id}: {a.status} {a.note}".strip() for a in result.analyzers if a.status in ("skipped", "failed")]
+    if broken:
+        raise SystemExit(f"{name}: 탐지기가 끝까지 돌지 못해 결과를 쓰지 않아요 — " + "; ".join(broken))
     with collect(target) as ctx:   # 파일 수만 다시 센다 (검사 시간에는 넣지 않는다)
         files, all_files = len(ctx.files), len(ctx.all_files)
     (out / f"{name}.full.json").write_text(result.to_json(), encoding="utf-8")

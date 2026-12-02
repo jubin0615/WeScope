@@ -110,5 +110,6 @@ python -I -X utf8 bench/all.py C:\wescope-bench-apps --fetch
 ```
 
 앱 폴더는 이 저장소 **밖**에 둔다 (스크립트가 막는다). `--fetch`는 없는 앱을 받고 [apps.yml](apps.yml)의 커밋으로 맞춘다. Windows에서는 Juice Shop 경로가 길어 짧은 폴더를 쓴다.
+결과가 틀리지 않게 두 가지를 막는다: 앱 폴더에 고정 커밋과 다른 파일(수정·추가·ignore된 파일)이 있으면 멈추고, 탐지기가 끝까지 돌지 못하면(Semgrep 없음·예외 — `skipped`·`failed`) 그 앱의 결과를 쓰지 않는다.
 결과: `results/<앱>.json`(rule_id·위치·심각도·검사 범위), `<앱>.compare.md`, `SUMMARY.md`. 전체 결과 `<앱>.full.json`은 대상 앱의 비밀값이 들어 있을 수 있어 gitignore.
 한 앱만: `python -I bench/run.py <앱 폴더> <이름>` 다음 `python -I -X utf8 bench/compare.py <이름> [앱 폴더]`.

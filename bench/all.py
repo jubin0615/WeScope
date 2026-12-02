@@ -29,6 +29,13 @@ def head(folder: Path) -> str:
     return subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
+def dirty(folder: Path) -> list[str]:
+    """고친 파일·추가 파일(ignore된 것 포함). 검사는 폴더의 지금 파일을 읽으므로 하나라도 있으면 고정 커밋의 결과가 아니다."""
+    out = subprocess.run(["git", "-C", str(folder), "status", "--porcelain", "--ignored", "--untracked-files=all"],
+                         capture_output=True, text=True, check=True).stdout
+    return out.splitlines()
+
+
 def coverage_row(app):
     """지원하지 않는 언어 앱: 검사 범위가 '검사함 · 미발견'(clean)이면 정직하지 않다."""
     data = json.loads((BENCH / "results" / f"{app['name']}.json").read_text(encoding="utf-8"))
@@ -49,6 +56,9 @@ def main(apps_dir: str, *flags):
         if "--fetch" in flags:
             fetch(app, folder)
         assert head(folder) == app["commit"], f"{app['name']}: 커밋이 apps.yml과 다름 ({head(folder)})"
+        changes = dirty(folder)
+        assert not changes, (f"{app['name']}: 고정 커밋과 다른 파일이 있어요 ({len(changes)}개, 예: {changes[0]}). "
+                             f"`git -C {folder} checkout -- . && git -C {folder} clean -fdx`로 정리하세요")
         print(f"== {app['name']}", flush=True)
         run.main(str(folder), app["name"])
         if app.get("coverage_only"):
