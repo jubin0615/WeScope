@@ -1,0 +1,67 @@
+# vulnerable-python 취약점 정답지 (We-Scope 검증용)
+# 근거: README.md "Endpoint reference"·"Other sources" 표의 라우트별 취약점 + 각 라우트의 `# <-- SINK` 주석 줄.
+# 런타임 taint 도구(EyalSec) 시험용 앱이라 '파일·환경변수·외부 파일에서 온 값'처럼 정적 분석의 입력 정의 밖인 항목이 있다 → runtime.
+# /safe/* 라우트는 같은 취약점을 고친 판이라 여기서 나온 발견은 오탐 후보다.
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다. verdicts에 line이 있으면 그 줄만.
+app: vulnerable-python
+repo: https://github.com/EyalSec/vulnerable-python
+commit: 5e2e2b1874d4626f2ff3d09e29c9af52a9b6c476
+doc: https://github.com/EyalSec/vulnerable-python#endpoint-reference
+tolerance: 3
+items:
+  - {id: VP-01, title: "/sqli 문자열 결합 SQL", file: app.py, line: 178, cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: VP-02, title: "/cmd os.system", file: app.py, line: 194, cwe: CWE-78, rules: [inject-command], static: static}
+  - {id: VP-03, title: "/cmd-subprocess shell=True", file: app.py, line: 207, cwe: CWE-78, rules: [inject-command], static: static}
+  - {id: VP-04, title: "/eval eval", file: app.py, line: 220, cwe: CWE-95, rules: [inject-code], static: static}
+  - {id: VP-05, title: "/exec exec", file: app.py, line: 232, cwe: CWE-95, rules: [inject-code], static: static}
+  - {id: VP-06, title: "/pickle pickle.loads", file: app.py, line: 243, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: VP-07, title: "/marshal marshal.loads", file: app.py, line: 254, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: VP-08, title: "/path 경로 조작", file: app.py, line: 269, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: VP-09, title: "/ssrf urlopen", file: app.py, line: 283, cwe: CWE-918, rules: [inject-ssrf], static: static}
+  - {id: VP-10, title: "/xxe 요청 본문을 XML 파싱", file: app.py, line: 306, cwe: CWE-611, rules: [], static: static}
+  - {id: VP-11, title: "/redos 입력을 정규식 패턴으로", file: app.py, line: 329, cwe: CWE-1333, rules: [], static: static}
+  - {id: VP-12, title: "/csv 수식 주입", file: app.py, line: 342, cwe: CWE-1236, rules: [], static: static}
+  - {id: VP-13, title: "/format 입력을 str.format 템플릿으로 (비밀값 유출)", file: app.py, line: 355, cwe: CWE-134, rules: [], static: static}
+  - {id: VP-14, title: "/import 입력으로 모듈 import", file: app.py, line: 370, cwe: CWE-470, rules: [inject-code], static: static}
+  - {id: VP-15, title: "/mkfifo 입력 경로", file: app.py, line: 385, cwe: CWE-22, rules: [inject-path], static: static}
+  - {id: VP-16, title: "/ctypes 입력으로 네이티브 라이브러리 로드", file: app.py, line: 401, cwe: CWE-114, rules: [inject-code], static: static}
+  - {id: VP-17, title: "/source/file 파일 내용으로 SQL", file: app.py, line: 424, cwe: CWE-89, rules: [inject-sql], static: runtime}
+  - {id: VP-18, title: "/source/env 환경변수로 명령", file: app.py, line: 441, cwe: CWE-78, rules: [inject-command], static: runtime}
+  - {id: VP-19, title: "/source/foreign 다른 사용자가 쓸 수 있는 모듈 로드", file: app.py, line: 456, cwe: CWE-829, rules: [], static: runtime}
+  - {id: VP-20, title: "/weak-random 예측 가능한 토큰 (random.getrandbits)", file: app.py, line: 522, cwe: CWE-338, rules: [], static: static}
+  - {id: VP-21, title: "/credential-exfil·logging 하드코딩 자격 증명", file: demo_credentials.py, line: 40, also: ["demo_credentials.py:43", "demo_credentials.py:48", "demo_credentials.py:52"], cwe: CWE-798, rules: [secret-hardcoded], static: static}
+  - {id: VP-22, title: "/credential-logging 토큰을 로그에", file: app.py, line: 563, cwe: CWE-532, rules: [], static: static}
+  - {id: VP-23, title: "/secret-disclosure 환경변수 비밀값을 소켓으로", file: app.py, line: 584, cwe: CWE-200, rules: [], static: runtime}
+  - {id: VP-24, title: "/log-forging 입력을 그대로 로그에", file: app.py, line: 598, cwe: CWE-117, rules: [], static: static}
+  - {id: VP-25, title: "/source/tls-unverified 인증서 검증 끔", file: app.py, line: 627, end: 630, cwe: CWE-295, rules: [config-tls-verify-off], static: static}
+  - {id: VP-26, title: "/source/shadow-import 쓰기 가능한 경로의 같은 이름 모듈", file: app.py, line: 670, cwe: CWE-427, rules: [], static: runtime}
+  - {id: VP-27, title: "/foreign/* 다른 사용자 소유 파일의 코드·데이터 로드", file: app.py, line: 743, cwe: CWE-829, rules: [], static: runtime}
+  - {id: VP-28, title: "/adapter/jinja2 입력을 템플릿 소스로 (SSTI)", file: app.py, line: 1348, cwe: CWE-1336, rules: [], static: static}
+  - {id: VP-29, title: "/adapter/mark-safe Markup(입력)", file: app.py, line: 1369, cwe: CWE-79, rules: [inject-xss], static: static}
+  - {id: VP-30, title: "/adapter/yaml UnsafeLoader", file: app.py, line: 1389, cwe: CWE-502, rules: [inject-deserialize], static: static}
+  - {id: VP-31, title: "/adapter/jwt 서명 검증 끔", file: app.py, line: 1413, cwe: CWE-347, rules: [authz-jwt-no-verify], static: static}
+  - {id: VP-32, title: "/adapter/sqlalchemy text()에 문자열 결합", file: app.py, line: 1436, cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: VP-33, title: "/adapter/mongo $where에 입력", file: app.py, line: 1461, cwe: CWE-943, rules: [], static: static}
+  - {id: VP-34, title: "/adapter/redis 입력을 Lua 스크립트로 eval", file: app.py, line: 1491, cwe: CWE-94, rules: [inject-code], static: static}
+verdicts:
+  - {rule: secret-hardcoded, file: app.py, line: 79, verdict: real, why: "APP_SECRETS의 sk- 키 (README: /format이 이 값을 유출)"}
+  - {rule: inject-code, file: app.py, verdict: real, why: "/foreign/untrusted/socket: 소켓에서 받은 코드를 eval·exec"}
+  - {rule: inject-path, file: app.py, line: 1693, verdict: fp, why: "/safe/path: 고정 표(dict)에서 고른 상수 경로만 open (dict.get을 입력 전달로 봄)"}
+  - {rule: inject-ssrf, file: app.py, line: 1715, verdict: fp, why: "/safe/ssrf: 호스트 허용 목록 확인 뒤에만 요청 (허용 목록 검사를 막는 코드로 알아보지 못함)"}
+  - {rule: config-error-exposure, file: app.py, line: 1696, verdict: real, why: "OSError 문구에 서버 파일 경로가 들어감"}
+  - {rule: config-error-exposure, file: app.py, verdict: fp, why: "/safe/*의 입력 검증·파서 오류 문구 (내부 정보 아님)"}
+  - {rule: config-error-exposure, file: foreign_lab.py, verdict: real, why: "OSError 문구(경로)를 응답에"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
+misses:
+  VP-10: "XXE 규칙 없음 (표준 ElementTree는 외부 엔터티를 받지 않지만 README가 취약점으로 둠)"
+  VP-11: "ReDoS 규칙 없음"
+  VP-12: "CSV 수식 주입 규칙 없음"
+  VP-13: "format 문자열 주입 규칙 없음"
+  VP-14: "importlib.import_module을 코드 실행 sink로 보지 않음"
+  VP-16: "ctypes.CDLL을 sink로 보지 않음"
+  VP-20: "예측 가능한 난수 규칙 없음"
+  VP-22: "로그에 비밀값 기록 규칙 없음"
+  VP-24: "로그 위조 규칙 없음"
+  VP-28: "jinja2 from_string(입력) SSTI 규칙 없음"
+  VP-33: "NoSQL 주입 규칙 없음"
+  VP-34: "redis eval을 sink로 보지 않음"

@@ -1,0 +1,26 @@
+{
+  "app": "dvna",
+  "commit": "9ba473add536f66ac9007966acb2a775dd31277a",
+  "files": 149,
+  "elapsed_sec": 8.7,
+  "challenges": 0,
+  "items": 19,
+  "by_class": {
+    "static": 13,
+    "logic": 3,
+    "runtime": 2,
+    "unsupported": 1
+  },
+  "static_items": 13,
+  "static_found": 5,
+  "recall": 0.385,
+  "challenge_static_items": 13,
+  "challenge_static_found": 5,
+  "findings": 8,
+  "matched": 6,
+  "real_outside": 2,
+  "fp": 0,
+  "noise": 0,
+  "precision": 1.0,
+  "precision_noise_as_fp": 1.0
+}

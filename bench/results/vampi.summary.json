@@ -1,0 +1,24 @@
+{
+  "app": "vampi",
+  "commit": "f16052dce83f05847133ec98f01c5193a41de7d8",
+  "files": 22,
+  "elapsed_sec": 5.1,
+  "challenges": 0,
+  "items": 9,
+  "by_class": {
+    "static": 6,
+    "logic": 3
+  },
+  "static_items": 6,
+  "static_found": 1,
+  "recall": 0.167,
+  "challenge_static_items": 6,
+  "challenge_static_found": 1,
+  "findings": 4,
+  "matched": 1,
+  "real_outside": 2,
+  "fp": 0,
+  "noise": 1,
+  "precision": 1.0,
+  "precision_noise_as_fp": 0.75
+}

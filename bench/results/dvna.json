@@ -1,0 +1,97 @@
+{
+ "findings": [
+  {
+   "rule_id": "git-hygiene",
+   "severity": "HIGH",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "core/appHandler.js",
+    "line": 11
+   }
+  },
+  {
+   "rule_id": "inject-command",
+   "severity": "HIGH",
+   "location": {
+    "file": "core/appHandler.js",
+    "line": 39
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/app.js",
+    "line": 42
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/app.js",
+    "line": 44
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "server.js",
+    "line": 23
+   }
+  },
+  {
+   "rule_id": "inject-open-redirect",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "core/appHandler.js",
+    "line": 188
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "server.js",
+    "line": 23
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "vulnerable",
+   "A03:2025": "skipped",
+   "A04:2025": "vulnerable",
+   "A05:2025": "vulnerable",
+   "A06:2025": "partial",
+   "A07:2025": "partial",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "partial"
+  },
+  "languages": {
+   "javascript": 12
+  }
+ }
+}
