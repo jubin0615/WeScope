@@ -96,3 +96,12 @@ def test_select_through_execute_is_not_a_write():
 ])
 def test_real_gaps_are_still_found(path, methods, body, rule):
     assert rule in rules(route(path, methods, body))
+
+
+def test_long_minified_line_is_scanned_quickly():
+    """번들 JS의 인라인 base64 소스맵(한 줄 수만 자)에서 비밀값 정규식이 제곱 시간이 걸리던 문제 (한 줄 40초)."""
+    import time
+    line = "//# sourceMappingURL=data:application/json;base64," + "eyJ2ZXJzaW9uIjozLCJz" * 3000 + "\nconst apiToken = 'b8Kd3Wq7Rn2Tf6Ym9Jc4Lx1V';"
+    started = time.perf_counter()
+    assert secret_lines("static/js/bundle.js", line) == [2]
+    assert time.perf_counter() - started < 2
