@@ -28,7 +28,9 @@ HIGH_PRIVILEGE = {"anthropic", "openai", "stripe", "aws", "jwt-service-role", "p
 # 인증정보 이름: 소문자·구분자 제거 후 이 단어로 끝나야 한다 (tokenizer·token_type 같은 이름 제외)
 CREDENTIAL_NAME = re.compile(r"(password|passwd|pwd|secret|token|apikey|accesskey|privatekey|clientsecret"
                              r"|secretkey|authkey)$|^auth$")
-ASSIGN_QUOTED = re.compile(r"""(?P<name>[A-Za-z_][\w.-]*)["']?\s*(?:=|:|=>)\s*["'](?P<value>[^"'\n]{8,})["']""")
+# 이름은 글자 묶음의 처음에서만 시작한다: 중간에서도 시작하면 긴 묶음(번들 JS의 base64 소스맵 4만 자)에서
+# 시작점마다 끝까지 읽어 제곱 시간이 걸린다 (한 줄 40초). this.password·x-api-key는 묶음 전체가 이름이라 그대로 잡힌다
+ASSIGN_QUOTED = re.compile(r"""(?<![\w.-])(?P<name>[A-Za-z_][\w.-]*)["']?\s*(?:=|:|=>)\s*["'](?P<value>[^"'\n]{8,})["']""")
 ASSIGN_BARE = re.compile(r"""(?:^|[\s\-:/])(?P<name>[A-Za-z_][\w.-]*)["']?\s*[:=]\s*(?P<value>[^\s"'#,]{8,})""")
 DOCKER_ENV = re.compile(r"^\s*(?:ENV|ARG)\s+(?P<name>\w+)\s+(?P<value>[^\s=]{8,})\s*$")
 NETRC = re.compile(r"\bpassword\s+(?P<value>\S{4,})")
