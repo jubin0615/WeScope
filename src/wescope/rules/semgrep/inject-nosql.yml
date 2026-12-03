@@ -1,0 +1,37 @@
+# inject-nosql — RULES.md §2. 같은 rule_id의 다른 언어·패턴은 '<rule_id>--<변형>' id를 쓴다.
+rules:
+- id: inject-nosql
+  languages:
+  - regex
+  severity: WARNING
+  message: 위험한 패턴입니다
+  metadata:
+    category: WS-05
+    cwe: CWE-943
+    severity: HIGH
+    confidence: Potential
+    title_ko: 입력값으로 DB 조회 조건을 바꾸거나 코드를 실행할 수 있어요
+    tech_name_ko: NoSQL 인젝션 (MongoDB $where에 문자열 결합)
+    why_ko: $where는 문자열을 자바스크립트로 실행해 조건을 판단해요. 입력값을 이어 붙이면 '|| true'처럼 조건을 바꿔 다른 사람 데이터를 꺼내거나, 오래 도는 코드로 DB를 멈출 수 있어요.
+    fix_ko: "$where 대신 일반 조건 객체({ orderId: id })를 쓰고, 입력값은 문자열·숫자인지 확인한 뒤 넣으세요."
+    avoid_ko: 따옴표만 지우거나 이스케이프해서 $where 문자열에 넣지 마세요.
+    fix_example: |
+      // 수정 전
+      db.orders.find({ $where: `this.orderId === '${id}'` })
+      // 수정 후
+      db.orders.find({ orderId: String(id) })
+    limitations_ko: $where에 고정 문자열이 아닌 값이 들어가는지만 봤어요. 그 값이 외부 입력인지는 확인하지 않았어요.
+  paths:
+    include:
+    - '*.js'
+    - '*.mjs'
+    - '*.cjs'
+    - '*.ts'
+    - '*.py'
+  pattern-either:
+  # JS: $where: `...${x}...` · $where: '...' + x
+  - pattern-regex: |-
+      \$where['"]?\s*:\s*(?:`[^`]*\$\{|(['"])[^'"\n]*\1\s*\+)
+  # Python: {"$where": 변수} · {"$where": f"..."} (고정 문자열이 아닌 값)
+  - pattern-regex: |-
+      ['"]\$where['"]\s*:\s*(?![\s'"`])

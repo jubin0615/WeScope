@@ -1,0 +1,48 @@
+# inject-xxe — RULES.md §2. 같은 rule_id의 다른 언어·패턴은 '<rule_id>--<변형>' id를 쓴다.
+rules:
+- id: inject-xxe
+  languages:
+  - python
+  severity: WARNING
+  message: 위험한 패턴입니다
+  metadata:
+    category: WS-05
+    cwe: CWE-611
+    severity: HIGH
+    confidence: Potential
+    title_ko: XML을 읽다가 서버 파일이 새어 나갈 수 있어요
+    tech_name_ko: XXE (외부 엔터티를 허용한 XML 파서)
+    why_ko: 외부 엔터티를 켠 파서는 XML 안의 <!ENTITY x SYSTEM "file:///etc/passwd"> 같은 선언을 따라가 서버 파일을 읽거나 내부 주소로 요청을 보내요. 엔터티를 겹겹이 쓰면 메모리를 다 써서 서버가 멈춰요.
+    fix_ko: 외부 엔터티·DTD 읽기 옵션을 끄세요. Python은 defusedxml을 쓰고, lxml은 resolve_entities=False, libxmljs는 noent를 빼세요.
+    avoid_ko: 업로드 파일 확장자만 검사하고 파서 옵션은 그대로 두지 마세요.
+    fix_example: |
+      # 수정 전
+      parser.setFeature(feature_external_ges, True)
+      # 수정 후
+      from defusedxml.sax import make_parser
+      parser = make_parser()
+    limitations_ko: 파서 옵션만 봤어요. 파서에 넘기는 XML이 외부에서 오는지는 확인하지 않았어요.
+  pattern-either:
+  - patterns:
+    - pattern: $P.setFeature($F, True)
+    - metavariable-regex:
+        metavariable: $F
+        regex: (feature_external_ges|feature_external_pes)$
+  - pattern: $ET.XMLParser(..., resolve_entities=True, ...)
+  - pattern: XMLParser(..., resolve_entities=True, ...)
+- id: inject-xxe--js
+  languages:
+  - regex
+  severity: WARNING
+  message: 위험한 패턴입니다
+  paths:
+    include:
+    - '*.js'
+    - '*.mjs'
+    - '*.cjs'
+    - '*.ts'
+  # libxmljs parseXml(..., { noent: true }) · libxml2 XML_PARSE_NOENT: 엔터티를 실제 내용으로 바꿔 넣는다.
+  # // 주석 처리한 줄은 제외 (예: //const doc = libxmljs.parseXml(xml, {noent: true}))
+  pattern-either:
+  - pattern-regex: (?m)^(?![ \t]*//)[^\n]*?\bnoent\s*:\s*true\b
+  - pattern-regex: (?m)^(?![ \t]*//)[^\n]*?\bXML_PARSE_NOENT\b

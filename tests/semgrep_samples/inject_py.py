@@ -119,3 +119,23 @@ def read_token(token, key):
     # ok: authz-jwt-no-verify
     jwt.decode(token, key, algorithms=["HS256"])
     return claims
+
+
+def parse_upload(data, where):
+    from xml.sax import make_parser
+    from xml.sax.handler import feature_external_ges
+    from lxml import etree
+    parser = make_parser()
+    # ruleid: inject-xxe
+    parser.setFeature(feature_external_ges, True)
+    # ok: inject-xxe
+    parser.setFeature(feature_external_ges, False)
+    # ruleid: inject-xxe
+    loose = etree.XMLParser(resolve_entities=True)
+    # ok: inject-xxe
+    strict = etree.XMLParser(resolve_entities=False)
+    # ruleid: inject-nosql
+    users = db.users.find({"$where": where})
+    # ok: inject-nosql
+    admins = db.users.find({"$where": "this.role == 'admin'"})
+    return parser, loose, strict, users, admins

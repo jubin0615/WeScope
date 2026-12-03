@@ -116,3 +116,27 @@ const storage = multer.diskStorage({
 });
 
 module.exports = { app, readUser, checkUser, storage };
+
+const serialize = require("node-serialize");
+const libxmljs = require("libxmljs");
+
+function restore(req, res) {
+  // ruleid: inject-deserialize
+  const data = serialize.unserialize(req.body.payload);
+  // ok: inject-deserialize
+  const safe = JSON.parse(req.body.payload);
+  // ruleid: inject-xxe
+  const doc = libxmljs.parseXml(req.body.xml, { noent: true });
+  // ok: inject-xxe
+  //const old = libxmljs.parseXml(req.body.xml, { noent: true });
+  // ok: inject-xxe
+  const plain = libxmljs.parseXml(req.body.xml, { noblanks: true });
+  const id = req.query.id;
+  // ruleid: inject-nosql
+  db.orders.find({ $where: `this.orderId === '${id}'` });
+  // ruleid: inject-nosql
+  db.reviews.find({ $where: 'this.product == ' + id });
+  // ok: inject-nosql
+  db.orders.find({ orderId: String(id) });
+  return res.json({ data, safe, doc, plain });
+}
