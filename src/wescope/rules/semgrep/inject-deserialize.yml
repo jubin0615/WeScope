@@ -33,3 +33,18 @@ rules:
     - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
     - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
     - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+- id: inject-deserialize--js
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: 위험한 패턴입니다
+  # node-serialize는 _$$ND_FUNC$$_ 값을 함수로 되살려 실행한다 (읽는 순간 코드 실행)
+  patterns:
+  - pattern-either:
+    - pattern: require("node-serialize").unserialize(...)
+    - patterns:
+      - pattern-inside: |
+          $S = require("node-serialize");
+          ...
+      - pattern: $S.unserialize(...)

@@ -41,6 +41,10 @@ class SemgrepAnalyzer(Analyzer):
             output = json.loads(proc.stdout)
         except json.JSONDecodeError:
             raise RuntimeError(f"semgrep 실행 실패 (exit {proc.returncode})") from None
+        # 경로 없는 오류 = 규칙 파일을 읽지 못함 (YAML 오류 등). 결과가 0건이어도 '검사함 · 미발견'이 아니다
+        config = [e for e in output.get("errors", []) if not e.get("path") and e.get("level") == "error"]
+        if config:
+            raise RuntimeError("semgrep 규칙을 읽지 못했어요: " + config[0].get("message", "").splitlines()[0])
         hits = []
         for item in output["results"]:
             path = _relative(ctx, item["path"])

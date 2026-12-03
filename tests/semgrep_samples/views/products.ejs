@@ -1,0 +1,6 @@
+<%# ruleid: inject-xss-template %>
+<p>Search: <%- output.searchTerm %></p>
+<%# ok: inject-xss-template %>
+<%- include('partials/header') %>
+<%# ok: inject-xss-template %>
+<p><%= output.name %></p>
