@@ -1,0 +1,83 @@
+{
+ "findings": [
+  {
+   "rule_id": "git-hygiene",
+   "severity": "HIGH",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-infra-config",
+   "severity": "HIGH",
+   "location": {
+    "file": "compose.yml",
+    "line": 34
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "vulnerabilities/cryptography/source/token_library_high.php",
+    "line": 37
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "vulnerabilities/cryptography/source/token_library_impossible.php",
+    "line": 40
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "vulnerabilities/sqli/test.php",
+    "line": 4
+   }
+  },
+  {
+   "rule_id": "secret-data-file",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "database/sqli.db",
+    "line": 0
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "partial",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "partial",
+   "WS-06": "partial",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "partial",
+   "A03:2025": "skipped",
+   "A04:2025": "partial",
+   "A05:2025": "partial",
+   "A06:2025": "partial",
+   "A07:2025": "vulnerable",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "partial"
+  },
+  "languages": {
+   "javascript": 9,
+   "php": 169,
+   "python": 1
+  }
+ }
+}

@@ -1,0 +1,531 @@
+{
+ "findings": [
+  {
+   "rule_id": "secret-credential-file",
+   "severity": "CRITICAL",
+   "location": {
+    "file": "ctf.key",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-credential-file",
+   "severity": "CRITICAL",
+   "location": {
+    "file": "encryptionkeys/premium.key",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "CRITICAL",
+   "location": {
+    "file": "infrastructure/terraform/networking.tf",
+    "line": 171
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "CRITICAL",
+   "location": {
+    "file": "lib/insecurity.ts",
+    "line": 21
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "CRITICAL",
+   "location": {
+    "file": "terraform/networking.tf",
+    "line": 171
+   }
+  },
+  {
+   "rule_id": "git-hygiene",
+   "severity": "HIGH",
+   "location": {
+    "file": ".gitignore",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/accessLogDisclosureChallenge_1_correct.ts",
+    "line": 24
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/accessLogDisclosureChallenge_2.ts",
+    "line": 28
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/accessLogDisclosureChallenge_3.ts",
+    "line": 27
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/accessLogDisclosureChallenge_4.ts",
+    "line": 27
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/dbSchemaChallenge_1.ts",
+    "line": 5
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/dbSchemaChallenge_3.ts",
+    "line": 11
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/directoryListingChallenge_1_correct.ts",
+    "line": 23
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/directoryListingChallenge_2.ts",
+    "line": 27
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/directoryListingChallenge_3.ts",
+    "line": 26
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/directoryListingChallenge_4.ts",
+    "line": 28
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/unionSqlInjectionChallenge_1.ts",
+    "line": 6
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/unionSqlInjectionChallenge_3.ts",
+    "line": 10
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 3
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 31
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 63
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 88
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 107
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 115
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 123
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 141
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 150
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 151
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 239
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 277
+   }
+  },
+  {
+   "rule_id": "secret-hardcoded",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/users.yml",
+    "line": 296
+   }
+  },
+  {
+   "rule_id": "authz-jwt-no-verify",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/authenticatedUsers.ts",
+    "line": 20
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/login.ts",
+    "line": 34
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/profileImageFileUpload.ts",
+    "line": 42
+   }
+  },
+  {
+   "rule_id": "inject-ssrf",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/profileImageUrlUpload.ts",
+    "line": 24
+   }
+  },
+  {
+   "rule_id": "inject-sql",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/search.ts",
+    "line": 23
+   }
+  },
+  {
+   "rule_id": "inject-code",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/userProfile.ts",
+    "line": 65
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/vulnCodeFixes.ts",
+    "line": 83
+   }
+  },
+  {
+   "rule_id": "inject-path",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/vulnCodeSnippet.ts",
+    "line": 90
+   }
+  },
+  {
+   "rule_id": "config-weak-secret",
+   "severity": "HIGH",
+   "location": {
+    "file": "server.ts",
+    "line": 321
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "server.ts",
+    "line": 645
+   }
+  },
+  {
+   "rule_id": "authz-admin-route",
+   "severity": "HIGH",
+   "location": {
+    "file": "server.ts",
+    "line": 646
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/b2bOrder.spec.ts",
+    "line": 6
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/basket.spec.ts",
+    "line": 4
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/chatbot.spec.ts",
+    "line": 8
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/contact.spec.ts",
+    "line": 11
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/dataErasure.spec.ts",
+    "line": 3
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/noSql.spec.ts",
+    "line": 8
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/profile.spec.ts",
+    "line": 3
+   }
+  },
+  {
+   "rule_id": "config-default-credential",
+   "severity": "HIGH",
+   "location": {
+    "file": "test/cypress/e2e/restApi.spec.ts",
+    "line": 4
+   }
+  },
+  {
+   "rule_id": "secret-data-file",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "ftp/coupons_2013.md.bak",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-data-file",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "ftp/package-lock.json.bak",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "secret-data-file",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "ftp/package.json.bak",
+    "line": 0
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "lib/insecurity.ts",
+    "line": 192
+   }
+  },
+  {
+   "rule_id": "config-error-exposure",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "lib/utils.ts",
+    "line": 251
+   }
+  },
+  {
+   "rule_id": "config-cookie-flags",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "routes/updateUserProfile.ts",
+    "line": 42
+   }
+  },
+  {
+   "rule_id": "config-cors-wildcard",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "server.ts",
+    "line": 184
+   }
+  },
+  {
+   "rule_id": "config-cors-wildcard",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "server.ts",
+    "line": 185
+   }
+  },
+  {
+   "rule_id": "config-security-todo",
+   "severity": "INFO",
+   "location": {
+    "file": "frontend/src/assets/private/three.js",
+    "line": 28328
+   }
+  },
+  {
+   "rule_id": "config-security-todo",
+   "severity": "INFO",
+   "location": {
+    "file": "frontend/src/hacking-instructor/challenges/loginJim.ts",
+    "line": 22
+   }
+  },
+  {
+   "rule_id": "config-security-todo",
+   "severity": "INFO",
+   "location": {
+    "file": "server.ts",
+    "line": 28
+   }
+  },
+  {
+   "rule_id": "config-security-todo",
+   "severity": "INFO",
+   "location": {
+    "file": "test/cypress/e2e/basket.spec.ts",
+    "line": 51
+   }
+  }
+ ],
+ "coverage": {
+  "ws": {
+   "WS-01": "vulnerable",
+   "WS-02": "vulnerable",
+   "WS-03": "skipped",
+   "WS-04": "skipped",
+   "WS-05": "vulnerable",
+   "WS-06": "vulnerable",
+   "WS-07": "skipped",
+   "WS-08": "skipped",
+   "WS-09": "skipped",
+   "WS-10": "skipped"
+  },
+  "owasp": {
+   "A01:2025": "vulnerable",
+   "A02:2025": "vulnerable",
+   "A03:2025": "skipped",
+   "A04:2025": "vulnerable",
+   "A05:2025": "vulnerable",
+   "A06:2025": "partial",
+   "A07:2025": "vulnerable",
+   "A08:2025": "partial",
+   "A09:2025": "manual",
+   "A10:2025": "vulnerable"
+  },
+  "languages": {
+   "javascript": 14,
+   "python": 3,
+   "typescript": 664
+  }
+ }
+}

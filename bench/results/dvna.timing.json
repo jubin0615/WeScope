@@ -1,0 +1,33 @@
+{
+  "elapsed_sec": 8.7,
+  "files_scanned": 149,
+  "files_total": 149,
+  "findings": 8,
+  "analyzers": {
+    "secrets": [
+      "ok",
+      1.9,
+      ""
+    ],
+    "semgrep": [
+      "ok",
+      5.8,
+      ""
+    ],
+    "routes": [
+      "ok",
+      0.0,
+      ""
+    ],
+    "config": [
+      "not_applicable",
+      0.0,
+      ""
+    ],
+    "insecure_defaults": [
+      "ok",
+      0.0,
+      ""
+    ]
+  }
+}

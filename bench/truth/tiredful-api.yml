@@ -1,0 +1,27 @@
+# Tiredful API 취약점 정답지 (We-Scope 검증용)
+# 근거: README.md "What is included in Tiredful API?" 6개 범주 + 각 앱(library·exams·blog·trains·health·advertisements)의
+#       index 뷰 docstring("For insecure direct object reference challenge" 등)이 가리키는 API 뷰.
+# README가 "놓친 취약점이 있을 것"이라고 적어 둔 앱이라 정답지 밖 실제 문제가 나올 수 있다.
+# static·rules·일치 판정·verdicts 형식은 juice-shop.yml 머리말과 같다.
+app: tiredful-api
+repo: https://github.com/payatu/Tiredful-API
+commit: 0134124496b3c4f1b969e51a24fd8a059104fb98
+doc: https://github.com/payatu/Tiredful-API#what-is-included-in-tiredful-api
+tolerance: 3
+items:
+  - {id: TA-01, title: "ISBN이 대문자면 traceback을 응답에 (정보 노출)", file: Tiredful-API/library/views.py, line: 33, end: 34, cwe: CWE-209, rules: [config-error-exposure], static: static}
+  - {id: TA-02, title: "성적표를 base64 id만으로 조회 (IDOR)", file: Tiredful-API/exams/views.py, line: 38, end: 50, cwe: CWE-639, rules: [authz-idor], static: static}
+  - {id: TA-03, title: "글 삭제를 누구에게나 허용하고 IsAdmin 요청 헤더를 믿음 (접근 통제)", file: Tiredful-API/blog/views.py, line: 56, end: 58, also: ["Tiredful-API/blog/permissions.py:20"], cwe: CWE-285, rules: [], static: logic}
+  - {id: TA-04, title: "PNR 조회 속도 제한 우회 (Throttling)", file: Tiredful-API/trains/views.py, line: 36, cwe: CWE-307, rules: [], static: logic}
+  - {id: TA-05, title: "건강 기록 조회 SQL 문자열 결합", file: Tiredful-API/health/views.py, line: 46, end: 47, also: ["Tiredful-API/health/views.py:57"], cwe: CWE-89, rules: [inject-sql], static: static}
+  - {id: TA-06, title: "광고 글 저장 시 HTML 검증 없음 (저장형 XSS, 출력하는 화면은 저장소 밖 클라이언트)", file: Tiredful-API/advertisements/views.py, line: 48, end: 53, cwe: CWE-79, rules: [], static: runtime}
+verdicts:
+  - {rule: authz-idor, file: Tiredful-API/library/views.py, verdict: fp, why: "공개 도서 정보를 ISBN으로 조회 (소유자 개념 없음)"}
+  - {rule: secret-hardcoded, file: Tiredful-API/Tiredful_API/settings.py, verdict: real, why: "Django SECRET_KEY 하드코딩"}
+  - {rule: config-debug, verdict: real, why: "DEBUG = True"}
+  - {rule: config-allowed-hosts, verdict: real, why: "ALLOWED_HOSTS = ['*']"}
+  - {rule: config-cookie-flags, verdict: real, why: "SESSION_COOKIE_SECURE·CSRF_COOKIE_SECURE 설정 없음"}
+  - {rule: secret-data-file, verdict: real, why: "커밋된 db.sqlite3 (사용자·토큰 데이터)"}
+  - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
+misses:
+  TA-01: "traceback.format_exception을 Response로 돌려주는 것을 오류 노출로 보지 않음 (str(e)만 봄)"
