@@ -101,6 +101,18 @@ def test_real_gaps_are_still_found(path, methods, body, rule):
     assert rule in rules(route(path, methods, body))
 
 
+@pytest.mark.parametrize("line, weak", [
+    ("password: md5(userPassword)", True),            # npm md5 패키지
+    ("from hashlib import md5; h = md5(pw)", True),
+    ("hashlib.md5(password)", True),
+    ("etag = file.md5(body)", False),                  # 다른 객체의 md5 메서드는 이 패턴으로 보지 않는다
+    ("# predictable token: MD5(username + timestamp)", False),   # 주석의 설명 글자
+])
+def test_weak_hash_call_forms(line, weak):
+    from wescope.analyzers.insecure_defaults import _WEAK_HASH
+    assert bool(_WEAK_HASH.search(line)) is weak
+
+
 def test_long_minified_line_is_scanned_quickly():
     """번들 JS의 인라인 base64 소스맵(한 줄 수만 자)에서 비밀값 정규식이 제곱 시간이 걸리던 문제 (한 줄 40초)."""
     import time

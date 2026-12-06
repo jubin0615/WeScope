@@ -12,6 +12,7 @@ M1_RULES = {
     "inject-sql": "A05:2025", "inject-code": "A05:2025", "inject-command": "A05:2025", "inject-xss": "A05:2025",
     "inject-xss-template": "A05:2025", "inject-path": "A01:2025", "inject-ssrf": "A01:2025",
     "inject-deserialize": "A08:2025", "inject-upload": "A06:2025", "inject-open-redirect": "A01:2025",
+    "inject-xxe": "A02:2025", "inject-nosql": None,   # CWE-943은 OWASP 2025 공식 CWE 목록에 없다
     "config-debug": "A02:2025", "config-allowed-hosts": None, "config-cors-wildcard": "A02:2025",
     "config-cors-credentials": "A02:2025", "config-cookie-flags": "A02:2025", "config-weak-secret": "A04:2025",
     "config-weak-hash": "A04:2025", "config-tls-verify-off": "A07:2025", "config-default-credential": "A07:2025",

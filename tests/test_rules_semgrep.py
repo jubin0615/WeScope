@@ -29,3 +29,15 @@ def test_semgrep_samples():
     assert got & ok == set(), "안전 표본 오탐"
     assert got - expect == set(), "표시하지 않은 발견"
     assert react and react[0].confidence == "Potential"   # 흐름을 보지 못한 React 패턴은 부재 추정
+
+
+@pytest.mark.skipif(not shutil.which("semgrep"), reason="semgrep 미설치")
+def test_broken_rule_file_fails_instead_of_finding_nothing(tmp_path, monkeypatch):
+    """규칙 YAML 하나가 깨지면 semgrep은 규칙 0개로 '발견 0'을 돌려준다. 그걸 '검사함 · 미발견'으로 두지 않는다."""
+    rules = tmp_path / "rules" / "semgrep"
+    rules.mkdir(parents=True)
+    (rules / "bad.yml").write_text("rules:\n- id: bad\n  fix_ko: x({ a: b })c\n", encoding="utf-8")
+    monkeypatch.setattr("wescope.analyzers.semgrep.RULES_DIR", tmp_path / "rules")
+    with collect(Target("folder", str(SAMPLES))) as ctx:
+        with pytest.raises(RuntimeError, match="규칙을 읽지 못했어요"):
+            SemgrepAnalyzer().run(ctx)

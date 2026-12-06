@@ -129,3 +129,19 @@ rules:
   - pattern: '<$T dangerouslySetInnerHTML={{__html: $X}} />'
   - pattern-not: '<$T dangerouslySetInnerHTML={{__html: "..."}} />'
   - pattern-not: '<$T dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} />'
+- id: inject-xss--angular
+  languages:
+  - typescript
+  - javascript
+  severity: WARNING
+  message: 위험한 패턴입니다
+  metadata:
+    variant_confidence: Potential
+  # Angular DomSanitizer의 bypassSecurityTrust*는 자동 이스케이프를 끈다. 고정 문자열이 아니면 후보
+  patterns:
+  - pattern-either:
+    - pattern: $S.bypassSecurityTrustHtml($X)
+    - pattern: $S.bypassSecurityTrustScript($X)
+    - pattern: $S.bypassSecurityTrustUrl($X)
+    - pattern: $S.bypassSecurityTrustResourceUrl($X)
+  - pattern-not: $S.$M("...")

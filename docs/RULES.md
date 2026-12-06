@@ -112,13 +112,15 @@
 | `inject-sql` | 외부 입력·문자열 결합(f-string, `+`, `%`, `.format`, 템플릿 리터럴)이 `execute`·`query`·`raw`·`$queryRawUnsafe`, Django `.extra(where/select/order_by)`·`RawSQL`에 도달 | Py, JS/TS | HIGH | L | CWE-89 | A05 | M1 |
 | `inject-code` | 외부 입력이 `eval`·`exec`·`new Function`·`vm.runInNewContext`에 도달 | Py, JS/TS | HIGH | L | CWE-94 | A05 | M1 |
 | `inject-command` | 외부 입력이 `subprocess(..., shell=True)`·`os.system`·`os.popen`·`child_process.exec`에 도달 | Py, JS/TS | HIGH | L | CWE-78 | A05 | M1 |
-| `inject-xss` | `Markup(입력)`, `render_template_string(입력)`, Django `mark_safe`·`SafeString`·`Template(입력)`·`HttpResponse(입력)`(`text/plain`·JSON 형식 지정은 제외), `innerHTML =`, `document.write`, `dangerouslySetInnerHTML`, `res.send(입력 포함 HTML)` | Py, JS/TS | HIGH | L | CWE-79 | A05 | M1 |
-| `inject-xss-template` | `{{ x\|safe }}`(`{{ }}` 안만 — 주석·설명문 글자, `csrf_token`·Django 폼 필드 제외), `{% autoescape false %}`, `v-html`, `{@html}`, `set:html` | 템플릿 | MEDIUM | P | CWE-79 | A05 | M1 |
+| `inject-xss` | `Markup(입력)`, `render_template_string(입력)`, Django `mark_safe`·`SafeString`·`Template(입력)`·`HttpResponse(입력)`(`text/plain`·JSON 형식 지정은 제외), `innerHTML =`, `document.write`, `dangerouslySetInnerHTML`, `res.send(입력 포함 HTML)`, Angular `bypassSecurityTrustHtml/Script/Url/ResourceUrl(고정 문자열 아님)`(신뢰도 P) | Py, JS/TS | HIGH | L | CWE-79 | A05 | M1 |
+| `inject-xss-template` | `{{ x\|safe }}`(`{{ }}` 안만 — 주석·설명문 글자, `csrf_token`·Django 폼 필드 제외), `{% autoescape false %}`, `v-html`, `{@html}`, `set:html`, EJS `<%- %>`(`<%- include(...) %>` 제외) | 템플릿 | MEDIUM | P | CWE-79 | A05 | M1 |
 | `inject-path` | 입력값으로 `open`·`send_file`·`fs.readFile`·`res.sendFile` 경로 구성 | Py, JS/TS | HIGH | L | CWE-22 | A01 | M1 |
 | `inject-ssrf` | 입력 URL로 `requests`·`httpx`·`urllib`·`fetch`·`axios` 요청 | Py, JS/TS | HIGH | L | CWE-918 | A01 | M1 |
-| `inject-deserialize` | `pickle.loads`, `yaml.load`(안전 로더 미지정), `marshal.loads` | Py | HIGH | P | CWE-502 | A08 | M1 |
+| `inject-deserialize` | `pickle.loads`, `yaml.load`(안전 로더 미지정), `marshal.loads`, JS `node-serialize`의 `unserialize` | Py, JS/TS | HIGH | P | CWE-502 | A08 | M1 |
 | `inject-upload` | 업로드 파일명을 `secure_filename` 없이 저장(Django `request.FILES[..].name`을 `storage.save`에), multer `originalname` 그대로 사용 | Py, JS/TS | MEDIUM | L | CWE-434 | A06 | M1 |
 | `inject-open-redirect` | `redirect(request.args[...])`, Django `HttpResponseRedirect(request.GET[...])`, `res.redirect(req.query.x)`, `window.location = 입력` | Py, JS/TS | MEDIUM | L | CWE-601 | A01 | M1 |
+| `inject-xxe` | 외부 엔터티를 켠 XML 파서: Python `setFeature(feature_external_ges, True)`·lxml `XMLParser(resolve_entities=True)`, JS libxmljs `noent: true`·`XML_PARSE_NOENT` | Py, JS/TS | HIGH | P | CWE-611 | A02 | B10 |
+| `inject-nosql` | MongoDB `$where`에 고정 문자열이 아닌 값(JS 템플릿 리터럴 `${}`·문자열 `+` 결합, Python 변수·f-string) | Py, JS/TS | HIGH | P | CWE-943 | — | B10 |
 | `inject-java-sql-flow` | `@RequestParam`·`getParameter` → JDBC SQL 본문 (파일 간 호출 경로, 기존 구현 이식) | Java | HIGH | L | CWE-89 | A05 | M4 |
 
 **외부 입력 출처(source)**: Flask `request.*`, FastAPI 경로·쿼리·바디 파라미터, Django `request.GET/POST/body/COOKIES/FILES/META/headers`·DRF `request.data/query_params`·view 함수(첫 인자 `request`)의 URL 인자, Express `req.body/query/params/headers`, Next.js `searchParams`·`request.json()`.
@@ -136,7 +138,7 @@
 | `config-cors-credentials` | `*` 또는 요청 Origin 그대로 반사 **+** `supports_credentials=True` / `credentials: true` | HIGH | L | CWE-942 | A02 | M1 |
 | `config-cookie-flags` | 세션·인증 쿠키에 `Secure`·`HttpOnly`·`SameSite` 누락 (`SESSION_COOKIE_SECURE = False`, `res.cookie(..)` 옵션 누락, Django settings 어디에도 `SESSION_COOKIE_SECURE`·`CSRF_COOKIE_SECURE`가 없음 — 기본값 False라 파일 단위 발견) | MEDIUM | L | CWE-614 / 1004 / 1275 | A02 / A02 / A01 | M1 |
 | `config-weak-secret` | `SECRET_KEY`·`JWT_SECRET`·`SESSION_SECRET`가 32자 미만 고정값 또는 `secret`·`changeme`·`dev` 같은 기본값, Django `startproject`의 `django-insecure-` 키 | HIGH | L | CWE-321 | A04 | M1 |
-| `config-weak-hash` | 비밀번호 문맥의 `hashlib.md5`·`sha1`, `crypto.createHash('md5')`, Django `PASSWORD_HASHERS`의 `MD5`·`SHA1`·`Unsalted*`·`Crypt` hasher | MEDIUM | P | CWE-328 | A04 | M1 |
+| `config-weak-hash` | 비밀번호 문맥의 `hashlib.md5`·`sha1`, `crypto.createHash('md5')`, npm `md5(...)`, Django `PASSWORD_HASHERS`의 `MD5`·`SHA1`·`Unsalted*`·`Crypt` hasher | MEDIUM | P | CWE-328 | A04 | M1 |
 | `config-tls-verify-off` | `verify=False`, `rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED=0` | MEDIUM | L | CWE-295 | A07 | M1 |
 | `config-default-credential` | 로그인 비교·시드의 `admin`/`admin`, `admin`/`password`, `root`/`root` | HIGH | L | CWE-1392 | A07 | M1 |
 | `config-error-exposure` | `traceback.format_exc()`·`str(e)`·`err.stack`을 응답으로 반환 | MEDIUM | L | CWE-209 | A10 | M1 |
