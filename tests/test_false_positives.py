@@ -37,6 +37,9 @@ def test_screen_text_is_not_a_secret(path, line):
     ("config.py", "DB_PASSWORD = 'Xr7fQ2mNb9wKp4Ts'"),
     ("src/server.js", "const apiToken = 'b8Kd3Wq7Rn2Tf6Ym9Jc4Lx1V';"),
     ("frontend/src/assets/i18n/en.json", '"OPENAI": "sk-proj-abcdefghijklmnopqrstuvwx12345"'),   # 번역 파일도 공급자 키는 잡는다
+    # 호출·인덱스 뒤의 속성에 넣은 값 (이름은 "." 뒤에서 시작한다)
+    ("src/config.js", 'getConfig().password = "Xr7fQ2mNb9wKp4Ts";'),
+    ("src/clients.js", 'clients[0].apiToken = "b8Kd3Wq7Rn2Tf6Ym9Jc4Lx1V";'),
     # 벤치마크에서 처음 고쳤을 때 놓쳤던 진짜 비밀번호: '!'로 끝남, 라틴 기호(§), 설명문의 'and' 뒤
     ("data/static/users.yml", "    password: 'OhG0dPlease1nsertLiquor!'"),
     ("data/static/users.yml", "    password: '0Y8rMnww$*9VFYE§59-!Fg1L6t&6lB'"),
@@ -96,3 +99,12 @@ def test_select_through_execute_is_not_a_write():
 ])
 def test_real_gaps_are_still_found(path, methods, body, rule):
     assert rule in rules(route(path, methods, body))
+
+
+def test_long_minified_line_is_scanned_quickly():
+    """번들 JS의 인라인 base64 소스맵(한 줄 수만 자)에서 비밀값 정규식이 제곱 시간이 걸리던 문제 (한 줄 40초)."""
+    import time
+    line = "//# sourceMappingURL=data:application/json;base64," + "eyJ2ZXJzaW9uIjozLCJz" * 3000 + "\nconst apiToken = 'b8Kd3Wq7Rn2Tf6Ym9Jc4Lx1V';"
+    started = time.perf_counter()
+    assert secret_lines("static/js/bundle.js", line) == [2]
+    assert time.perf_counter() - started < 2
