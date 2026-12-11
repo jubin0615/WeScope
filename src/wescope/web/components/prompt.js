@@ -3,6 +3,7 @@
 import { groupFix } from "./list.js";
 
 const MAX_PLACES = 10;
+const SESSION_COOKIE_SETTINGS = new Set(["SESSION_COOKIE_SECURE", "SESSION_COOKIE_HTTPONLY"]);
 const VERIFY_PROMPT = {
   verified: "We-Scope 검증됨: 적용·문법·재검사 통과",
   partial: "We-Scope 문법 확인: 재검사로는 확인 못 함",
@@ -12,7 +13,11 @@ const VERIFY_PROMPT = {
 export function place(f) {
   const { file, line, route } = f.location;
   const base = line > 0 ? `${file}:${line}` : file;
-  return route ? `${base} (${route})` : base;
+  const location = route ? `${base} (${route})` : base;
+  if (line > 0 && f.rule_id === "config-cookie-flags" && SESSION_COOKIE_SETTINGS.has(f.extra?.kind)) {
+    return `${location} · ${f.extra.kind}`;
+  }
+  return location;
 }
 
 export function buildPrompt({ repo, result, group }) {

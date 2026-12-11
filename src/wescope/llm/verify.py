@@ -47,7 +47,7 @@ def syntax_error(path: Path) -> str | None:
 def verify(root: Path, diff: str, redactor, group, before, rescan) -> dict:
     """→ {"status": verified|partial|failed, "apply", "syntax", "rescan", "reasons": [...]}.
     group: 고치려는 발견들, before: 이번 검사의 전체 발견,
-    rescan(folder) → (그 폴더의 발견 목록, 원래 검사에서는 끝났는데 이번엔 끝까지 못 돈 탐지기 id 목록)."""
+    rescan(folder)는 발견 목록과 불완전한 탐지기 id 목록, 선택적으로 값이 미확정인 (파일, 쿠키 설정 이름) 집합을 준다."""
     checks = {"status": "failed", "apply": False, "syntax": None, "rescan": None, "reasons": []}
     reasons = checks["reasons"]
     group_files = {f.location.file for f in group}
@@ -92,7 +92,8 @@ def verify(root: Path, diff: str, redactor, group, before, rescan) -> dict:
             return checks
 
         try:
-            after, incomplete = rescan(copy)
+            after, incomplete, *details = rescan(copy)
+            uncertain_settings = details[0] if details else set()
         except Exception as error:   # 재검사가 안 되면 적용·문법까지만 확인된 것
             reasons.append(f"재검사를 하지 못했어요: {type(error).__name__}")
             checks["status"] = "partial"
@@ -111,6 +112,14 @@ def verify(root: Path, diff: str, redactor, group, before, rescan) -> dict:
     if incomplete:     # 탐지기가 끝까지 못 돌았으면 "발견 없음"이 "고쳐짐"을 뜻하지 않는다
         reasons.append("재검사를 끝까지 하지 못했어요: " + ", ".join(incomplete))
     checks["rescan"] = not remaining and not new and not incomplete
+    if rule == "config-cookie-flags":
+        targets = {(f.location.file, f.extra.get("kind")) for f in group if f.location.line > 0}
+        flags = {flag for _, flag in targets}
+        for path, flag in sorted(uncertain_settings):
+            if (path, flag) in targets or (path in created and flag in flags):
+                reasons.append(f"{path}의 {flag} 값을 코드에서 확인할 수 없어요")
+                if checks["rescan"] is True:
+                    checks["rescan"] = None
     checks["status"] = "verified" if checks["rescan"] else "partial"
     if group[0].source == "ai":
         # 정적 재검사는 ChatGPT가 찾은 발견을 원래 못 찾으므로 '사라졌다'가 고쳤다는 뜻이 아니다 (AI.md §3-4).

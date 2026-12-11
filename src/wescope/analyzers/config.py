@@ -4,6 +4,7 @@ import ast
 import re
 
 from wescope.analyzers.base import Analyzer, AnalyzerResult
+from wescope.analyzers.flask_cookies import SESSION_FLAGS, FlaskCookieWrites
 from wescope.analyzers.secrets.patterns import SIGNING_KEY_NAMES, WEAK_SIGNING_VALUES
 from wescope.models.finding import RawHit
 
@@ -51,13 +52,15 @@ class ConfigAnalyzer(Analyzer):
         return "python" in ctx.profile.languages
 
     def run(self, ctx) -> AnalyzerResult:
-        hits, failed, assigned, settings = [], 0, set(), []
+        hits, failed, unknown, assigned, settings = [], 0, 0, set(), []
         for path in ctx.text_files(".py"):
             tree = ctx.python_ast(path)
             if tree is None:
                 failed += 1
                 continue
-            hits += _check(ctx, path, tree)
+            file_hits, file_unknown = _check(ctx, path, tree)
+            hits += file_hits
+            unknown += file_unknown
             names = {_name(t) for node in tree.body if isinstance(node, ast.Assign) for t in node.targets}
             assigned |= names
             if "ROOT_URLCONF" in names:
@@ -67,23 +70,31 @@ class ConfigAnalyzer(Analyzer):
         if settings and missing:
             hits.append(RawHit("config-cookie-flags", min(settings), 0, evidence=f"{', '.join(missing)} 설정 없음 (Django 기본값 False)",
                                extra={"cwe": "CWE-614", "kind": ",".join(missing)}))
+        notes = []
         if failed:
-            return AnalyzerResult(hits, "partial", f"Python 파일 {failed}개를 해석하지 못함")
-        return AnalyzerResult(hits)
+            notes.append(f"Python 파일 {failed}개를 해석하지 못함")
+        if unknown:
+            notes.append(f"Flask 세션 쿠키 설정 {unknown}건은 코드에서 True/False 값을 확정할 수 없음")
+        return AnalyzerResult(hits, "partial" if notes else "ok", ". ".join(notes))
 
 
 def _check(ctx, path, tree):
     lines = ctx.text(path).splitlines()
-    hits = []
+    hits, cookie_locations = [], []
 
     def hit(rule, node, **kw):
-        hits.append(RawHit(rule, path, node.lineno, evidence=lines[node.lineno - 1].strip(), **kw))
+        finding = RawHit(rule, path, node.lineno, evidence=lines[node.lineno - 1].strip(), **kw)
+        hits.append(finding)
+        if rule == "config-cookie-flags":
+            cookie_locations.append((node.lineno, node.col_offset, finding))
 
     module_flags = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                _assignment(ctx, hit, _name(target), node, module_flags)
+                # 기존 settings 이름·속성 대입은 유지하고 매핑 쓰기만 Flask 객체를 확인한다.
+                named_setting = isinstance(target, (ast.Name, ast.Attribute))
+                _assignment(ctx, hit, _name(target), node, module_flags, named_setting=named_setting)
         elif isinstance(node, ast.Call):
             _call(ctx, hit, node)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _SECURITY_FUNC.search(node.name.lower()):
@@ -91,10 +102,26 @@ def _check(ctx, path, tree):
     if module_flags.get("CORS_ALLOW_ALL_ORIGINS"):
         node = module_flags["CORS_ALLOW_ALL_ORIGINS"]
         hit("config-cors-credentials" if module_flags.get("CORS_ALLOW_CREDENTIALS") else "config-cors-wildcard", node)
-    return hits
+    cookies = FlaskCookieWrites()
+    cookies.visit(tree)
+    unknown = 0
+    for name, location, value in cookies.writes:
+        if _const(value) is False:
+            hit("config-cookie-flags", location, extra={"cwe": SESSION_FLAGS[name], "kind": name})
+        elif _const(value) is not True:
+            unknown += 1
+            ctx.uncertain_settings.add((path, name))
+    # Keep the existing fingerprint of the first finding on each line (history and
+    # dismissals). Additional cookie settings on that line need a discriminator.
+    first_kind = {}
+    for line, _, finding in sorted(cookie_locations, key=lambda entry: entry[:2]):
+        kind = finding.extra["kind"]
+        if first_kind.setdefault(line, kind) != kind:
+            finding.extra["identity_suffix"] = kind
+    return hits, unknown
 
 
-def _assignment(ctx, hit, name, node, module_flags):
+def _assignment(ctx, hit, name, node, module_flags, *, named_setting=False):
     value = _const(node.value)
     upper = name.upper()
     if upper == "DEBUG" and value is True:
@@ -105,7 +132,8 @@ def _assignment(ctx, hit, name, node, module_flags):
         module_flags["CORS_ALLOW_ALL_ORIGINS"] = node
     elif upper == "CORS_ALLOW_CREDENTIALS" and value is True:
         module_flags["CORS_ALLOW_CREDENTIALS"] = node
-    elif upper in _COOKIE_SETTINGS and value is _COOKIE_SETTINGS[upper] and isinstance(node.value, ast.Constant):
+    elif (upper in _COOKIE_SETTINGS and (upper not in SESSION_FLAGS or (named_setting and name == upper))
+          and value is _COOKIE_SETTINGS[upper] and isinstance(node.value, ast.Constant)):
         cwe = "CWE-1275" if "SAMESITE" in upper else "CWE-1004" if "HTTPONLY" in upper else "CWE-614"
         hit("config-cookie-flags", node, extra={"cwe": cwe, "kind": upper})
     elif isinstance(value, str):
@@ -129,7 +157,8 @@ def _call(ctx, hit, call):
     elif func == "update":   # app.config.update(DEBUG=True, SECRET_KEY="...")
         for k in call.keywords:
             if k.arg:
-                _assignment(ctx, hit, k.arg, ast.Assign(targets=[], value=k.value, lineno=call.lineno), {})
+                entry = ast.Assign(targets=[], value=k.value, lineno=call.lineno, col_offset=k.col_offset)
+                _assignment(ctx, hit, k.arg, entry, {})
     elif func == "CORS":
         origins = _kw(call, "origins") or _kw(call, "resources")
         if origins is None or _has_star(origins):   # flask-cors 기본값은 전체 허용

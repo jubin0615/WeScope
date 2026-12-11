@@ -78,11 +78,12 @@
   fix_ko: "세션·인증 쿠키에 Secure, HttpOnly, SameSite=Lax(또는 Strict)를 켜세요."
   avoid_ko: "로컬 개발이 불편하다고 운영 설정까지 끄지 마세요."
   fix_example: |
-    # 수정 전
-    resp.set_cookie("session", token)
-    # 수정 후
+    # Flask 세션 쿠키에서 꺼진 속성을 앱 설정에서 켜는 예시
+    app.config["SESSION_COOKIE_SECURE"] = True
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    # 응답에서 쿠키를 직접 설정하는 경우
     resp.set_cookie("session", token, secure=True, httponly=True, samesite="Lax")
-  limitations_ko: "프레임워크 기본값이 다른 곳에서 바뀌었는지는 확인하지 않았어요."
+  limitations_ko: "코드에 적힌 설정을 점검했어요. 다른 곳에서 덮어쓴 값, 배포 환경에서 결정되는 값, 실제 응답 쿠키는 별도 확인이 필요해요."
 
 - id: config-weak-secret
   category: WS-06
