@@ -1,8 +1,9 @@
 // 오른쪽 상세: 머리(심각도·기술 이름·한 줄 설명) + 탭(수정안·설명·위치·판정 정보) + 버튼 (DASHBOARD.md §3-6·§6)
 import { h, sevClass } from "../dom.js";
 import { CHANGE_KO } from "../wording.js";
-import { tags, TAG_CLASS, VERIFY, groupFix } from "./list.js";
+import { tags, TAG_CLASS, verificationLabel, groupFix } from "./list.js";
 import { buildPrompt, place } from "./prompt.js";
+import { chosenFindings, createFixDrafts, sameFixSelection, selectable } from "./fix-selection.js";
 
 const DETAIL_TABS = ["fix", "why", "where", "meta"];
 const CONFIDENCE_KO = {
@@ -17,6 +18,7 @@ const TRIAGE_KO = {
   unclear: "ChatGPT도 판단하지 못했어요",
 };
 let current = "fix";   // 고른 상세 탭은 다른 묶음을 골라도 유지
+const draftsFor = createFixDrafts();
 
 const section = (title, ...body) => h("section", { className: "detail-section" }, h("h3", { textContent: title }), ...body);
 const para = (text) => h("p", { className: "prose", textContent: text });
@@ -41,13 +43,23 @@ function basicFix(f) {
 }
 
 // ChatGPT 수정안이 있으면 검증 상태 → 요약 → diff → 동작 변화 → 코드 밖에서 할 일 → 새 의존성 → 확인 방법 (§6-1)
-function fixTab(f, fix) {
+const CHECK_STATUS = { resolved: "경고 해결", remaining: "경고 남음", unchanged: "기존 경고 유지",
+  changed: "선택 밖 변경", unknown: "확인 불가" };
+
+function fixTab(f, fix, result) {
   if (!fix) return basicFix(f);
-  const [, label, tone] = VERIFY[fix.verification] ?? VERIFY.failed;
-  const reasons = fix.verification === "failed" ? fix.checks?.reasons ?? [] : [];
+  const [, label, tone] = verificationLabel(fix);
+  const reasons = fix.checks?.reasons ?? [];
+  const saved = new Set(fix.selected_fingerprints ?? []);
+  const requested = result.findings.filter((item) => saved.has(item.fingerprint));
+  const rows = fix.checks?.selection ?? [];
   return [
     h("p", { className: `verify ${tone}`, textContent: label }),
-    reasons.length && items(reasons),
+    requested.length > 0 && section("이 수정안을 요청한 위치", items(requested.map(place))),
+    rows.length > 0 && section("사본 정적 재검사", h("ul", { className: "prose-list" },
+      ...rows.map((r) => h("li", { className: r.status === "changed" ? "status-bad" : "",
+        textContent: `${r.selected ? "선택" : "선택 안 함"} · ${r.file}${r.line ? `:${r.line}` : ""}${r.kind ? ` · ${r.kind}` : ""} — ${CHECK_STATUS[r.status] ?? "확인 불가"}` })))),
+    reasons.length > 0 && section("검토할 내용", items(reasons)),
     section("ChatGPT 수정안", para(fix.summary_ko), diffView(fix.diff)),
     fix.behavior_change_ko && section("바뀌는 동작", para(fix.behavior_change_ko)),
     fix.follow_ups?.length && section("코드 밖에서 할 일", items(fix.follow_ups)),
@@ -70,10 +82,15 @@ function triageLine(t) {
   return h("p", { className: t.suggested === "dismiss" ? "notice-blue" : "muted", textContent: text });
 }
 
-function whereTab(group, firstScan) {
+function whereTab(group, firstScan, picker = null) {
+  const chosen = new Set(picker?.chosen().map((f) => f.fingerprint));
   return group.findings.map((f) => h("div", { className: "place" },
     h("p", { className: "place-head" },
-      h("span", { className: "mono", textContent: place(f) }),
+      picker && selectable(f, picker.ignores) ? h("label", { className: "check" },
+        h("input", { type: "checkbox", checked: chosen.has(f.fingerprint), disabled: picker.busy,
+          ariaLabel: `${place(f)} 수정 대상`, onchange: (event) => picker.toggle(f.fingerprint, event.target.checked) }),
+        h("span", { className: "mono", textContent: place(f) }))
+        : h("span", { className: "mono", textContent: place(f) }),
       f.severity !== group.severity && h("span", { className: sevClass(f.severity), textContent: f.severity }),
       !firstScan && f.change === "new" && h("span", { className: "tag tag-new", textContent: "NEW" })),
     f.location.line > 0 ? code(f.evidence) : h("p", { className: "muted", textContent: "파일 전체" }),
@@ -156,8 +173,9 @@ function ignoreForm(unmarked, suggested, onSubmit, onCancel) {
 }
 
 // 버튼 줄. 요청이 실패하면 서버의 detail을 버튼 바로 아래에 보인다. 성공하면 app.js가 상세를 다시 그린다
-function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
+function actionBar({ group, tab, repo, result, ignores, busy, actions, chosen, show }) {
   const fix = groupFix(group);
+  const retry = sameFixSelection(fix, chosen);
   const marked = group.findings.filter((f) => ignores[f.fingerprint]);
   const unmarked = group.findings.filter((f) => !ignores[f.fingerprint]);
   const suggested = group.findings.find((f) => f.triage?.suggested === "dismiss")?.triage;
@@ -180,11 +198,19 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
     return b;
   };
   const open = tab !== "dismissed";
+  const fixRequested = chosen.map((f) => f.fingerprint);
+  const copyPrompt = copyButton("수정 요청 프롬프트 복사", () => buildPrompt({ repo, result,
+    group: { ...group, findings: chosen, fix: retry ? fix : null }, selectedOnly: true }), "btn btn-primary");
+  copyPrompt.disabled = !chosen.length;
   const row = h("div", { className: "detail-actions" },
-    open && copyButton("수정 요청 프롬프트 복사", () => buildPrompt({ repo, result, group }), "btn btn-primary"),
-    open && fix?.diff && copyButton("diff 복사", () => fix.diff),
-    open && unmarked.length > 0 && button(fix ? "다른 수정안" : "수정안 만들기", "btn",
-      (b) => run(b, () => actions.makeFix(group.rule_id, Boolean(fix))), busy),
+    open && button("위치 선택", "btn btn-ghost", () => show("where")),
+    open && copyPrompt,
+    open && fix?.diff && copyButton(retry ? "diff 복사" : "기존 수정안 diff 복사", () => fix.diff),
+    open && button(`선택 ${chosen.length}곳 · ${retry ? "다른 수정안" : "수정안 만들기"}`, "btn",
+      (b) => run(b, () => {
+        show("fix");
+        return actions.makeFix(group.rule_id, retry, fixRequested, result.scan_id);
+      }), busy || !chosen.length),
     open && unmarked.length > 0 && button("오탐이에요", suggested ? "btn btn-suggest" : "btn btn-ghost", (b) => {
       b.hidden = true;
       slot.replaceChildren(ignoreForm(unmarked, suggested,
@@ -222,10 +248,19 @@ export function renderDetail(el, { group, tab, firstScan, names, repo, result, i
   const labels = { fix: "수정안", why: "설명", where: `위치 ${group.findings.length}`, meta: "판정 정보" };
   const body = h("div", { className: "detail-body", role: "tabpanel" });
   const bar = h("nav", { className: "detail-tabs", role: "tablist" });
+  const controls = h("div");
+  const draft = draftsFor(repo.id, result.scan_id, group.rule_id);
+  const chosen = () => chosenFindings(group, ignores, draft);
+  const refreshControls = () => controls.replaceChildren(...actionBar({ group, tab, repo, result, ignores,
+    busy, actions, chosen: chosen(), show }).filter(Boolean));
+  const picker = tab === "dismissed" ? null : { chosen, ignores, busy, toggle: (fingerprint, checked) => {
+    draft.set(fingerprint, checked);
+    refreshControls();
+  } };
   const show = (key) => {
     current = key;
     for (const b of bar.children) b.ariaSelected = String(b.dataset.key === key);
-    body.replaceChildren(...{ fix: () => fixTab(f, fix), why: () => whyTab(f), where: () => whereTab(group, firstScan),
+    body.replaceChildren(...{ fix: () => fixTab(f, fix, result), why: () => whyTab(f), where: () => whereTab(group, firstScan, picker),
       meta: () => metaTab(f, names) }[key]().filter(Boolean));
   };
   bar.append(...DETAIL_TABS.map((key) => {
@@ -235,6 +270,6 @@ export function renderDetail(el, { group, tab, firstScan, names, repo, result, i
     return b;
   }));
   show(current);
-  el.replaceChildren(head, bar, body,
-    ...actionBar({ group, tab, repo, result, ignores, busy, actions }).filter(Boolean));
+  refreshControls();
+  el.replaceChildren(head, bar, body, controls);
 }

@@ -5,12 +5,13 @@ from pathlib import PurePath
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from wescope.llm import client as llm_client
-from wescope.llm.fixer import groups
+from wescope.llm.fixer import requested_group
 from wescope.report.markdown import render
 from wescope.server.api_repos import get_or_404
+from wescope.server.jobs import RepoBusy
 from wescope.store import history, results
 
 router = APIRouter(prefix="/api")
@@ -22,7 +23,9 @@ class ScanIn(BaseModel):
 
 
 class FixIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     retry: bool = False       # [다른 수정안]: 지금 수정안을 채택하지 않고 새로 만든다
+    fingerprints: list[str] = Field(default_factory=list)  # 생략한 기존 클라이언트만 묶음 전체 사용
 
 
 @router.post("/scans", status_code=202)
@@ -66,11 +69,20 @@ def make_fix(scan_id: str, rule_id: str, request: Request, body: FixIn | None = 
     if request.app.state.jobs.busy(result.repo):   # 기다리는 검사가 끝나면 이 검사는 최신이 아니게 되어 수정안이 보이지 않는 결과에 붙는다
         raise HTTPException(409, "검사가 끝난 뒤에 수정안을 만들 수 있어요")
     ignored = history.ignored(result.repo)   # 오탐 표시는 다음 검사부터 결과에 반영되므로 그 전에도 여기서 뺀다
-    if not any(g[0].rule_id == rule_id for g in groups(result.findings, skip=lambda f: f.fingerprint in ignored)):
+    fingerprints = body.fingerprints if body and "fingerprints" in body.model_fields_set else None
+    try:
+        requested_group(result.findings, rule_id, ignored, fingerprints)
+    except KeyError:
         raise HTTPException(404, "이 검사에 그 규칙의 열린 위험 후보가 없어요")
+    except ValueError as error:
+        raise HTTPException(422, str(error))
     if llm_client.connected() is None:
         raise HTTPException(409, "ChatGPT에 연결한 뒤에 수정안을 만들 수 있어요")
-    job = request.app.state.jobs.submit(result.repo, rule_id=rule_id, scan_id=scan_id, retry=bool(body and body.retry))
+    try:
+        job = request.app.state.jobs.submit(result.repo, rule_id=rule_id, scan_id=scan_id,
+                                            retry=bool(body and body.retry), fingerprints=fingerprints)
+    except RepoBusy:
+        raise HTTPException(409, "검사가 끝난 뒤에 수정안을 만들 수 있어요")
     return {"scan_id": job.scan_id}
 
 

@@ -120,8 +120,10 @@ def fix_payload(ctx, group, redactor, *, previous=None, rejected=None) -> tuple[
         "rule": {"rule_id": first.rule_id, "tech_name_ko": first.tech_name_ko, "severity": first.severity,
                  "cwe": first.cwe, "why_ko": first.why_ko, "fix_ko": first.fix_ko, "avoid_ko": first.avoid_ko,
                  "fix_example": first.fix_example},
-        "locations": [{"file": f.location.file, "line": f.location.line, "route": f.location.route,
-                       "evidence": f.evidence} for f in group],
+        "locations": [{"fingerprint": f.fingerprint, "file": f.location.file, "line": f.location.line,
+                       "route": f.location.route, "evidence": f.evidence,
+                       **({"kind": f.extra["kind"]} if f.rule_id == "config-cookie-flags" and f.extra.get("kind")
+                          else {})} for f in group],
         "files": sent,
         "previous_attempt": previous,     # 재요청: {"diff", "failures"}
         "rejected_diff": rejected,        # [다른 수정안]: 사용자가 채택하지 않은 diff

@@ -58,13 +58,19 @@ export const VERIFY = {
   failed: ["✕ 검증 안 됨", "✕ 검증 안 됨 — 참고용이에요", "icon-muted"],
 };
 export const groupFix = (group) => group.fix ?? null;
+export function verificationLabel(fix) {
+  if (fix?.verification === "partial" && fix.checks?.selection?.some((r) => !r.selected && r.status === "changed")) {
+    return ["선택 밖 변경", "검토 필요 · 선택하지 않은 경고도 변경됐어요", "icon-warn"];
+  }
+  return fix ? VERIFY[fix.verification] ?? VERIFY.failed : [];
+}
 const shorten = (text, max = 44) => (text.length > max ? `…${text.slice(-(max - 1))}` : text);
 
 export function renderList(el, { list, tab, selected, firstScan, onSelect }) {
   el.replaceChildren(...list.map((g) => {
     const first = g.findings[0];
     const more = g.findings.length - 1;
-    const [verify, , tone] = VERIFY[groupFix(g)?.verification] ?? [];
+    const [verify, , tone] = verificationLabel(groupFix(g));
     const row = h("button", { type: "button", className: "row", ariaPressed: String(g.rule_id === selected) },
       h("span", { className: sevClass(g.severity), textContent: g.severity }),
       h("span", { className: "row-title", textContent: first.tech_name_ko }),

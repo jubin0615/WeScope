@@ -80,7 +80,7 @@ test("위치 표기: 라우트 > 파일:줄 > 파일", async () => {
 test("상세 위치에서 같은 줄의 세션 쿠키 경고는 설정 이름으로 구분한다", async () => {
   const { place } = await load("components/prompt.js");
   const finding = { rule_id: "config-cookie-flags", location: { file: "app.py", line: 8 } };
-  for (const kind of ["SESSION_COOKIE_SECURE", "SESSION_COOKIE_HTTPONLY"]) {
+  for (const kind of ["SESSION_COOKIE_SECURE", "SESSION_COOKIE_HTTPONLY", "SESSION_COOKIE_SAMESITE"]) {
     assert.equal(place({ ...finding, extra: { kind } }), `app.py:8 · ${kind}`);
   }
   assert.equal(place(finding), "app.py:8");
@@ -178,4 +178,92 @@ test("수정안: 심각도 거르기로 대표 발견이 빠져도 규칙의 수
   const high = groups(result.findings, "all", "HIGH").find((g) => g.rule_id === "secret-env-file");
   assert.deepEqual(high.findings.map((f) => f.severity), ["HIGH"]);                  // 보이는 위치는 거른 그대로
   assert.equal(groupFix(high)?.verification, "verified");
+});
+
+test("수정 대상은 화면에 보이는 열린 경고만 포함하고 새 검사에서 선택을 초기화한다", async () => {
+  const { chosenFindings, createFixDrafts, sameFixSelection } = await load("components/fix-selection.js");
+  const draftsFor = createFixDrafts();
+  const finding = (fingerprint, change = "new", status = "open") => ({ fingerprint, change, status });
+  const group = { findings: [finding("8"), finding("9"), finding("10"), finding("x", "unknown"),
+    finding("d", "new", "dismissed"), finding("f", "fixed"), finding("ignored")] };
+  const ignored = { ignored: {} };
+  const current = draftsFor("repo", "scan1", "cookie");
+  const chosen = (g, draft) => chosenFindings(g, ignored, draft).map((f) => f.fingerprint);
+  assert.deepEqual(chosen(group, current), ["8", "9", "10"]);
+  current.set("9", false);
+  assert.deepEqual(chosen(group, draftsFor("repo", "scan1", "cookie")), ["8", "10"]);
+  assert.deepEqual(chosen({ ...group, findings: group.findings.slice(1) }, current), ["10"]);
+  assert.deepEqual(chosen(group, draftsFor("repo", "scan1", "debug")), ["8", "9", "10"]);
+  const saved = { ...group, fix: { selected_fingerprints: ["10", "8"] } };
+  assert.ok(sameFixSelection(saved.fix, chosenFindings(group, ignored, current)));
+  assert.equal(sameFixSelection(saved.fix, [finding("9")]), false);
+  assert.deepEqual(chosen(saved, draftsFor("other", "scan1", "cookie")), ["8", "10"]);
+  assert.deepEqual(chosen(group, draftsFor("repo", "scan2", "cookie")), ["8", "9", "10"]);
+});
+
+test("위치 탭에서 두 곳을 선택해 요청하고 사본의 선택 밖 변경을 확인한다", async (t) => {
+  const { renderDetail } = await load("components/detail.js");
+  // detail.js가 쓰는 DOM 메서드와 이벤트만 제공해 실제 버튼/체크박스에 연결된 동작을 실행한다.
+  class Element extends EventTarget {
+    constructor(tag) { super(); this.tag = tag; this.children = []; this.dataset = {}; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    all() { return [this, ...this.children.flatMap((c) => c instanceof Element ? c.all() : [])]; }
+    click() { if (!this.disabled) this.dispatchEvent(new Event("click")); }
+  }
+  const original = global.document;
+  t.after(() => { if (original === undefined) delete global.document; else global.document = original; });
+  global.document = { createElement: (tag) => new Element(tag) };
+  const pane = new Element("section");
+  const findings = [[8, "HTTPONLY"], [9, "SAMESITE"], [10, "SECURE"]].map(([line, flag]) => ({
+    fingerprint: `fp-${line}`, rule_id: "config-cookie-flags", severity: "MEDIUM", status: "open", change: "new",
+    location: { file: "app.py", line }, extra: { kind: `SESSION_COOKIE_${flag}` }, evidence: flag,
+  }));
+  const group = { rule_id: "config-cookie-flags", severity: "MEDIUM", findings };
+  const calls = [];
+  const props = { group, tab: "all", firstScan: true, names: {}, repo: { id: "demo" },
+    result: { scan_id: "demo-scan", findings }, actions: { makeFix: (...args) => calls.push(args) } };
+  const button = (label) => pane.all().find((el) => el.tag === "button" && el.textContent === label);
+  const boxes = () => pane.all().filter((el) => el.type === "checkbox");
+  const toggle = (el, value) => { el.checked = value; el.onchange({ target: el }); };
+  renderDetail(pane, props);
+  button("위치 선택").click();
+  assert.deepEqual(boxes().map((b) => b.checked), [true, true, true]);
+  boxes().forEach((b) => toggle(b, false));
+  assert.ok(button("선택 0곳 · 수정안 만들기").disabled);
+  assert.ok(button("수정 요청 프롬프트 복사").disabled);
+  toggle(boxes()[0], true);
+  toggle(boxes()[2], true);
+  renderDetail(pane, props);
+  assert.deepEqual(boxes().map((b) => b.checked), [true, false, true]);
+  button("선택 2곳 · 수정안 만들기").click();
+  assert.deepEqual(calls, [["config-cookie-flags", false, ["fp-8", "fp-10"], "demo-scan"]]);
+
+  group.fix = { selected_fingerprints: ["fp-8", "fp-10"], verification: "partial", diff: "demo diff",
+    checks: { reasons: ["9행의 값도 바뀌었어요"], selection: findings.map((f) => ({
+      file: f.location.file, line: f.location.line, kind: f.extra.kind, selected: f.location.line !== 9,
+      status: f.location.line === 9 ? "changed" : "resolved",
+    })) } };
+  renderDetail(pane, props);
+  const text = pane.all().map((el) => el.textContent).filter(Boolean);
+  assert.ok(text.includes("이 수정안을 요청한 위치"));
+  assert.ok(text.includes("9행의 값도 바뀌었어요"));
+  assert.ok(text.includes("검토 필요 · 선택하지 않은 경고도 변경됐어요"));
+  assert.ok(text.includes("선택 안 함 · app.py:9 · SESSION_COOKIE_SAMESITE — 선택 밖 변경"));
+  assert.ok(text.includes("선택 · app.py:10 · SESSION_COOKIE_SECURE — 경고 해결"));
+  button("선택 2곳 · 다른 수정안").click();
+  assert.deepEqual(calls[1], ["config-cookie-flags", true, ["fp-8", "fp-10"], "demo-scan"]);
+});
+
+test("선택 범위를 벗어난 diff를 수정 요청 프롬프트에 다시 넣지 않는다", async () => {
+  const { buildPrompt } = await load("components/prompt.js");
+  const [f] = fixture("first-scan.json").findings;
+  const group = { severity: "MEDIUM", findings: Array.from({ length: 11 }, (_, i) => ({
+    ...f, location: { file: "conf.py", line: i + 1 } })),
+    fix: { diff: "outside-scope-diff", verification: "partial",
+      checks: { selection: [{ selected: false, status: "changed" }] } } };
+  const text = buildPrompt({ repo: { name: "demo" }, result: {}, group, selectedOnly: true });
+  assert.match(text, /선택하지 않은 경고도 바뀌었어요/);
+  assert.match(text, /conf\.py:11/);
+  assert.doesNotMatch(text, /outside-scope-diff/);
 });

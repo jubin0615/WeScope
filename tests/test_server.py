@@ -11,7 +11,7 @@ from wescope.paths import home
 from wescope.models.scan_result import ScanResult
 from wescope.server.api_scans import job_events
 from wescope.server.app import COOKIE, create_app
-from wescope.server.jobs import Jobs
+from wescope.server.jobs import Jobs, RepoBusy
 
 TICKET = "t" * 43
 PORT = 8765
@@ -155,6 +155,15 @@ def test_sse_sends_done_when_scan_finishes_during_yield():
     assert len(rest) == 1 and rest[0].startswith("event: done") and '"stage": "save"' in rest[0]
 
 
+def test_pending_fix_keeps_first_selection_for_scan_id():
+    jobs = Jobs()
+    first = jobs.submit("repo", rule_id="cookie", scan_id="scan", fingerprints=["http", "secure"])
+    with pytest.raises(RepoBusy):
+        jobs.submit("repo", rule_id="cookie", scan_id="scan", fingerprints=["samesite"])
+    assert jobs.get("scan") is first
+    assert first.fingerprints == ("http", "secure")
+
+
 def test_queue_merges_waiting_requests_and_survives_failures():
     gate, calls = threading.Event(), []
 
@@ -290,3 +299,166 @@ def test_fix_api_attaches_fix_to_latest_scan(client, tmp_path, monkeypatch):
     wait(client, again)
     assert client.get(f"/api/scans/{again}").json()["ai"]["fixes"]["verified"] == 1   # HIGH 묶음 자동 생성
     assert client.post(url).status_code == 409                          # 예전 검사에는 만들지 않는다
+
+
+@pytest.fixture
+def cookie_scan(client, tmp_path, monkeypatch):
+    """FS-21 두 속성 사이에 별개 경고를 두고, 전체 흐름을 실제 정적 분석기로 검사한다."""
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: None)
+    root = tmp_path / "cookie-app"
+    root.mkdir()
+    app = root / "app.py"
+    app.write_text('from flask import Flask\napp = Flask(__name__)\n' + '\n' * 5 +
+                   'app.config["SESSION_COOKIE_HTTPONLY"] = False\n'
+                   'app.config["SESSION_COOKIE_SAMESITE"] = None\n'
+                   'app.config["SESSION_COOKIE_SECURE"] = False\n'
+                   'DEBUG = True\n', encoding="utf-8")
+    repo = client.post("/api/repos", json={"path": str(root)}).json()
+    scan_id = repo["scan_id"]
+    assert wait(client, scan_id)[-1][0] == "done"
+    found = client.get(f"/api/scans/{scan_id}").json()["findings"]
+    flags = {f["location"]["line"]: f["fingerprint"] for f in found if f["rule_id"] == "config-cookie-flags"}
+    assert set(flags) == {8, 9, 10}
+    return app, repo["repo"]["id"], scan_id, flags
+
+
+def test_fix_api_selected_flags_only_and_retry_scope(client, monkeypatch, cookie_scan):
+    from test_llm.fake_chatgpt import FakeChatGPT, answer, replace_lines
+    app, _, scan_id, flags = cookie_scan
+    original = app.read_bytes()
+    url = f"/api/scans/{scan_id}/groups/config-cookie-flags/fix"
+
+    def propose(payload):
+        return answer(replace_lines(payload, "app.py",
+                                    {l["evidence"]: l["evidence"].replace("False", "True")
+                                     for l in payload["locations"]}))
+
+    fake = FakeChatGPT(propose)
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+
+    def request(lines, retry=False):
+        response = client.post(url, json={"fingerprints": [flags[n] for n in lines], "retry": retry})
+        assert response.status_code == 202, response.text
+        event, job = wait(client, scan_id)[-1]
+        assert event == "done", job
+        sent = fake.requests[-1]
+        assert {(l["line"], l["fingerprint"]) for l in sent["locations"]} == {(n, flags[n]) for n in lines}
+        found = client.get(f"/api/scans/{scan_id}").json()["findings"]
+        (fix,) = [f["fix"] for f in found if f["fix"]]
+        assert set(fix["selected_fingerprints"]) == {flags[n] for n in lines}
+        assert fix["verification"] == "verified", fix["checks"]
+        return sent, fix
+
+    sent, fix = request([8, 10])
+    assert {l["kind"] for l in sent["locations"]} == {"SESSION_COOKIE_HTTPONLY", "SESSION_COOKIE_SECURE"}
+    assert sent["rejected_diff"] is None
+    assert all('SAMESITE' not in line for line in fix["diff"].splitlines() if line.startswith(("+", "-")))
+    assert {(row["line"], row["selected"], row["status"]) for row in fix["checks"]["selection"]} == {
+        (8, True, "resolved"), (9, False, "unchanged"), (10, True, "resolved")}
+    sent, _ = request([10, 8], retry=True)
+    assert sent["rejected_diff"] == fix["diff"]
+    sent, _ = request([10], retry=True)
+    assert sent["rejected_diff"] is None
+    assert app.read_bytes() == original
+
+
+def test_fix_api_returns_out_of_selection_edit_to_dashboard(client, monkeypatch, cookie_scan):
+    from test_llm.fake_chatgpt import FakeChatGPT, answer, replace_lines
+    app, _, scan_id, flags = cookie_scan
+    original = app.read_bytes()
+
+    def edits_neighbor(payload):
+        changes = {l["evidence"]: l["evidence"].replace("False", "True") for l in payload["locations"]}
+        changes["SESSION_COOKIE_SAMESITE"] = 'app.config["SESSION_COOKIE_SAMESITE"] = "Lax"'
+        return answer(replace_lines(payload, "app.py", changes))
+
+    fake = FakeChatGPT(edits_neighbor)
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+    url = f"/api/scans/{scan_id}/groups/config-cookie-flags/fix"
+    assert client.post(url, json={"fingerprints": [flags[8], flags[10]]}).status_code == 202
+    assert wait(client, scan_id)[-1][0] == "done"
+    findings = client.get(f"/api/scans/{scan_id}").json()["findings"]
+    (fix,) = [f["fix"] for f in findings if f["fix"]]
+    assert fix["verification"] == "partial"
+    assert {(row["line"], row["selected"], row["status"]) for row in fix["checks"]["selection"]} == {
+        (8, True, "resolved"), (9, False, "changed"), (10, True, "resolved")}
+    assert any("app.py:9" in reason for reason in fix["checks"]["reasons"])
+    assert app.read_bytes() == original
+
+
+def test_fix_api_rejects_invalid_explicit_selections(client, monkeypatch, cookie_scan):
+    from test_llm.fake_chatgpt import FakeChatGPT
+    _, repo_id, scan_id, flags = cookie_scan
+    fake = FakeChatGPT(lambda _: AssertionError("거절한 요청이 모델에 전달됨"))
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+    url = f"/api/scans/{scan_id}/groups/config-cookie-flags/fix"
+    findings = client.get(f"/api/scans/{scan_id}").json()["findings"]
+    debug = next(f["fingerprint"] for f in findings if f["rule_id"] == "config-debug")
+    for bad in (None, [], [flags[8], flags[8]], [flags[8], debug], ["0" * 16]):
+        assert client.post(url, json={"fingerprints": bad}).status_code in {400, 422}, bad
+    assert client.post(f"/api/repos/{repo_id}/ignores", json={"fingerprint": flags[8]}).status_code == 201
+    assert client.post(url, json={"fingerprints": [flags[8], flags[10]]}).status_code in {400, 422}
+    assert not fake.requests
+
+
+def test_fix_api_rejects_stale_and_history_only_selections(client, monkeypatch, cookie_scan):
+    from test_llm.fake_chatgpt import FakeChatGPT
+    app, repo_id, first, flags = cookie_scan
+    src = app.read_text(encoding="utf-8")
+    app.write_text(src.replace('HTTPONLY"] = False', 'HTTPONLY"] = get_flag()')
+                   .replace('SECURE"] = False', 'SECURE"] = True'), encoding="utf-8")
+    current = client.post("/api/scans", json={"repo_id": repo_id}).json()["scan_id"]
+    assert wait(client, current)[-1][0] == "done"
+    findings = client.get(f"/api/scans/{current}").json()["findings"]
+    by_fp = {f["fingerprint"]: f["change"] for f in findings}
+    assert (by_fp[flags[8]], by_fp[flags[10]]) == ("unknown", "fixed")
+    fake = FakeChatGPT(lambda _: AssertionError("이전 경고가 모델에 전달됨"))
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+    route = "/api/scans/{}/groups/config-cookie-flags/fix"
+    assert client.post(route.format(first), json={"fingerprints": [flags[8]]}).status_code == 409
+    for n in (8, 10):
+        assert client.post(route.format(current), json={"fingerprints": [flags[n]]}).status_code in {400, 422}
+    assert not fake.requests
+
+
+def test_selected_fix_with_stale_sibling_file_requires_rescan(client, tmp_path, monkeypatch):
+    from test_llm.fake_chatgpt import FakeChatGPT, answer, replace_lines
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: None)
+    root = tmp_path / "separate-configs"
+    root.mkdir()
+    prelude = 'from flask import Flask\napp = Flask(__name__)\n'
+    setting = 'app.config["SESSION_COOKIE_SECURE"] = False'
+    (root / "app.py").write_text(prelude + setting + "\n# end\n", encoding="utf-8")
+    sibling = root / "other_app.py"
+    sibling.write_text(prelude + 'app.config["SESSION_COOKIE_HTTPONLY"] = False\n', encoding="utf-8")
+    unrelated = root / "debug.py"
+    unrelated.write_text("DEBUG = True\n", encoding="utf-8")
+    repo = client.post("/api/repos", json={"path": str(root)}).json()
+    first = repo["scan_id"]
+    assert wait(client, first)[-1][0] == "done"
+    existing = client.get(f"/api/scans/{first}").json()["findings"]
+    selected = next(f["fingerprint"] for f in existing
+                    if f["rule_id"] == "config-cookie-flags" and f["location"]["file"] == "app.py")
+    assert any(f["rule_id"] == "config-cookie-flags" and f["location"]["file"] == "other_app.py" for f in existing)
+    fake = FakeChatGPT(lambda p: answer(replace_lines(p, "app.py", {setting: setting.replace("False", "True")})))
+    route = "/api/scans/{}/groups/config-cookie-flags/fix"
+
+    sibling.write_text(sibling.read_text(encoding="utf-8").replace("False", "True"), encoding="utf-8")
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+    assert client.post(route.format(first), json={"fingerprints": [selected]}).status_code == 202
+    assert wait(client, first)[-1][0] == "failed"
+    assert not fake.requests
+
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: None)
+    current = client.post("/api/scans", json={"repo_id": repo["repo"]["id"]}).json()["scan_id"]
+    assert wait(client, current)[-1][0] == "done"
+    unrelated.write_text("DEBUG = False\n", encoding="utf-8")
+    monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+    assert client.post(route.format(current), json={"fingerprints": [selected]}).status_code == 202
+    event, job = wait(client, current)[-1]
+    assert event == "done", job
+    assert len(fake.requests) == 1
+    assert [p["fingerprint"] for p in fake.requests[0]["locations"]] == [selected]
+    findings = client.get(f"/api/scans/{current}").json()["findings"]
+    (fix,) = [f["fix"] for f in findings if f["fix"]]
+    assert fix["verification"] == "verified", fix["checks"]

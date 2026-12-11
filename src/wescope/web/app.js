@@ -225,10 +225,13 @@ async function eachIgnore(fingerprints, request) {
 }
 
 // [수정안 만들기]·[다른 수정안]: 같은 scan_id의 SSE로 진행을 보고, 끝나면 결과를 다시 읽는다
-async function makeFix(ruleId, retry) {
+async function makeFix(ruleId, retry, fingerprints, scanId) {
   const repoId = state.repoId;
-  const { scan_id } = await api(`/api/scans/${state.result.scan_id}/groups/${encodeURIComponent(ruleId)}/fix`,
-    { method: "POST", body: { retry } });
+  if (!fingerprints.length || state.result?.scan_id !== scanId || repo()?.last_scan?.id !== scanId) {
+    throw new Error("최근 검사에서 수정할 위치를 다시 선택하세요");
+  }
+  const { scan_id } = await api(`/api/scans/${scanId}/groups/${encodeURIComponent(ruleId)}/fix`,
+    { method: "POST", body: { retry, fingerprints } });
   watch({ scan_id, repo_id: repoId, status: "queued", stage: null, rule_id: ruleId });
   render();
 }

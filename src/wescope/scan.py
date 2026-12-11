@@ -6,6 +6,7 @@ ChatGPT 보완 탐지(심층)는 compare 앞(새 발견도 직전 결과와 비�
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
 import copy
+import hashlib
 import threading
 
 from wescope.analyzers.registry import analyzers
@@ -29,6 +30,22 @@ STAGES = ("collect", "analyze", "organize", "ai", "save")
 
 def _quiet(stage: str, **detail):
     pass
+
+
+def _fix_inputs(ctx, findings):
+    """수정안 검증의 기준 파일만 기록한다. 민감 파일은 내용을 읽지 않고 수집기가 본 상태만 기록한다."""
+    paths = {f.location.file for f in findings if f.change not in {"unknown", "fixed"}}
+    copied, present = set(ctx.files), set(ctx.all_files)
+    inputs = {}
+    for path in sorted(paths):
+        state = (ctx.git_status or {}).get(path, "-")
+        if path in copied:
+            with (ctx.root / path).open("rb") as stream:
+                content = hashlib.file_digest(stream, "sha256").hexdigest()
+        else:
+            content = "metadata" if path in present else "absent"
+        inputs[path] = f"{state}:{content}"
+    return inputs
 
 
 def ai_client(trigger: str):
@@ -88,6 +105,7 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
             # aggregate·compare가 발견을 고치므로 사본으로 만든다
             early = compare(copy.deepcopy(findings), previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
                             unchecked=unchecked)
+            ctx.source["fix_inputs"] = _fix_inputs(ctx, early)
             on_static(aggregate(early, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
                                 repo=target.repo_id, baseline_scan=previous.scan_id if previous else None,
                                 scan_id=scan_id))
@@ -103,6 +121,7 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
             progress("ai")
             summary = run.check_and_fix(findings, ctx, _rescanner(statuses, ctx.source["git"]), progress=progress,
                                         skip=lambda f: f.fingerprint in ignored or f.rule_id in disabled)
+        ctx.source["fix_inputs"] = _fix_inputs(ctx, findings)
         result = aggregate(findings, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
                            repo=target.repo_id, baseline_scan=previous.scan_id if previous else None, scan_id=scan_id)
         result.ai_coverage = run.coverage if run else []
@@ -110,7 +129,7 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
         return result
 
 
-def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress=_quiet) -> ScanResult:
+def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, fingerprints=None, progress=_quiet) -> ScanResult:
     """대시보드의 [수정안 만들기]·[다른 수정안]: 그 검사의 한 묶음에 수정안을 만들어 결과 JSON에 붙여 다시 저장한다.
     지금 파일 기준으로 만든다 (서버가 최신 검사에서만 받는다)."""
     client = llm_client.connected()
@@ -119,19 +138,29 @@ def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress
     repo = history.get_repo(repo_id)
     result = results.load(repo_id, scan_id)
     ignored = history.ignored(repo_id)   # 오탐으로 표시한 위치는 다음 검사 전에도 고치라고 보내지 않는다
-    group = next((g for g in fixer.groups(result.findings, skip=lambda f: f.fingerprint in ignored)
-                  if g[0].rule_id == rule_id), None)
-    if repo is None or group is None:
+    if repo is None or result is None:
         raise KeyError(f"수정할 위험 후보가 없어요: {rule_id}")
+    if history.latest_scan_id(repo_id) != scan_id:
+        raise ValueError("가장 최근 검사에서 다시 선택하세요")
+    group = fixer.requested_group(result.findings, rule_id, ignored, fingerprints)
+    selected = [f.fingerprint for f in group] if fingerprints is not None else None
     # 오탐 표시로 대표 발견이 바뀌었을 수 있다: 이전 수정안은 그 규칙의 어느 발견에 있든 찾아 넘기고, 새 수정안 하나만 남긴다
     same = [f for f in result.findings if f.rule_id == rule_id]
     previous = next((f.fix for f in same if f.fix), None)
-    rejected = previous["diff"] if retry and previous else None
+    rejected = previous["diff"] if retry and previous and previous.get("selected_fingerprints") == selected else None
     progress("ai", task="fix", done=0, total=1)
     with collect(Target(repo["kind"], repo["location"], repo["branch"], tuple(repo["excludes"]))) as ctx:
+        if selected is not None:
+            baseline = result.source.get("fix_inputs", {})
+            # 같은 규칙의 선택하지 않은 경고도 재검사 표의 비교 대상이다.
+            if any(baseline.get(path) != value for path, value in _fix_inputs(ctx, same).items()):
+                raise ValueError("검사 당시의 파일 상태를 확인할 수 없어요. 다시 스캔한 뒤 위치를 선택하세요")
         run_all(ctx, [a for a in analyzers() if a.id == "secrets"])   # 보내기 전에 가릴 비밀값을 다시 찾는다
         rescan = _rescanner(result.analyzers, ctx.source["git"])
-        fix = fixer.make_fix(Session(client), ctx, group, result.findings, rescan, rejected=rejected)
+        fix = fixer.make_fix(Session(client), ctx, group, result.findings, rescan, rejected=rejected,
+                             selected_only=selected is not None)
+    if selected is not None:
+        fix["selected_fingerprints"] = selected
     for f in same:
         f.fix = fix if f is group[0] else None
     progress("save")
