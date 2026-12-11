@@ -1,0 +1,32 @@
+name: WeScope loopback regression tests
+on:
+  push:
+    branches: [ci/session-cookie-ports-df6d7a5]
+permissions:
+  contents: read
+jobs:
+  loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SEMGREP_SEND_METRICS: "off"
+      SEMGREP_ENABLE_VERSION_CHECK: "0"
+      BROWSER: /bin/true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: df6d7a5039ff7f369b5fd7b5fc0383efd4298662
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e '.[dev]'
+      - name: Run six localhost tests on the feature commit
+        run: >-
+          python -m pytest -v
+          tests/test_launcher.py::test_alive_checks_port_and_pid
+          tests/test_launcher.py::test_second_launch_reopens_browser_instead_of_starting
+          tests/test_launcher.py::test_stale_server_json_is_replaced
+          tests/test_launcher.py::test_simultaneous_launches_start_one_server
+          tests/test_hook.py::test_with_server_goes_through_job_queue
+          tests/test_hook.py::test_real_git_commit_triggers_background_scan
