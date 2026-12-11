@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# 테스트 앱의 test_*.py는 정적분석 입력이다.
+collect_ignore = ["fixtures"]
 _MARKER = re.compile(r"\{\{FAKE:(\w+?)(\d*)\}\}")
 _EXPECT = re.compile(r"(?:#|//|<!--)\s*expect:\s*([\w-]+(?:\s*,\s*[\w-]+)*)")
 
@@ -42,7 +44,7 @@ def fake_secret(kind: str, seed: str) -> str:
 def materialize(name: str, dest: Path) -> tuple[Path, set[str]]:
     """fixture를 dest로 복사하고 표식을 가짜 비밀값으로 바꾼다. (경로, 심은 비밀값들)"""
     root = dest / name
-    shutil.copytree(FIXTURES / name, root)
+    shutil.copytree(FIXTURES / name, root, ignore=shutil.ignore_patterns("__pycache__"))
     planted = set()
     for path in root.rglob("*"):
         if path.is_file():

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+import conftest
 from conftest import git, make_git_repo, materialize
 from wescope.collector.context import collect
 from wescope.collector.snapshot import Target
@@ -15,6 +16,18 @@ def tree_hash(root: Path) -> str:
         if path.is_file():
             digest.update(path.relative_to(root).as_posix().encode() + path.read_bytes())
     return digest.hexdigest()
+
+
+def test_fixture_copy_excludes_python_bytecode(tmp_path, monkeypatch):
+    samples = tmp_path / "samples"
+    app = samples / "app"
+    cache = app / "__pycache__"
+    cache.mkdir(parents=True)
+    (cache / "test_sample.pyc").write_bytes(b"\xcb\x0d\x0d\x0a")
+    (app / "test_sample.py").write_text("value = 1\n", encoding="utf-8")
+    monkeypatch.setattr(conftest, "FIXTURES", samples)
+    root, _ = materialize("app", tmp_path / "copy")
+    assert (root / "test_sample.py").is_file() and not (root / "__pycache__").exists()
 
 
 @pytest.mark.parametrize("name", ["secrets_zoo", "vuln_django"])
