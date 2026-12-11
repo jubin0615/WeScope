@@ -36,7 +36,10 @@ def normalize(hits, ctx) -> list[Finding]:
     findings: dict[str, Finding] = {}
     for hit in hits:
         rule = catalog.rule(hit.rule_id)
-        fp = fingerprint(hit.rule_id, hit.file, code_identity(ctx, hit))
+        identity = code_identity(ctx, hit)
+        if suffix := hit.extra.get("identity_suffix"):
+            identity = f"{identity}|{suffix}"
+        fp = fingerprint(hit.rule_id, hit.file, identity)
         if fp in findings:
             continue          # 같은 규칙·같은 코드 → 하나로
         confidence = hit.confidence or rule["confidence"]
