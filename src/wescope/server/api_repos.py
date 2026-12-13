@@ -93,7 +93,9 @@ def remove_repo(repo_id: str, request: Request):
 @router.get("/repos/{repo_id}/settings")
 def get_settings(repo_id: str):
     repo = get_or_404(repo_id)
-    return {"disabled_rules": repo["disabled_rules"], "excludes": repo["excludes"]}
+    # 카탈로그에서 없어진 규칙(예: 삭제된 ai-*)은 빼고 준다: 화면이 그대로 다시 보내면 저장이 400으로 막힌다
+    rules = catalog.rules()
+    return {"disabled_rules": [r for r in repo["disabled_rules"] if r in rules], "excludes": repo["excludes"]}
 
 
 @router.post("/repos/{repo_id}/settings")

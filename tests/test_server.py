@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from conftest import git, materialize
 from wescope.paths import home
+from wescope.store import history
 from wescope.models.scan_result import ScanResult
 from wescope.server.api_scans import job_events
 from wescope.server.app import COOKIE, create_app
@@ -106,7 +107,9 @@ def test_settings_exclude_files_on_next_scan(client, tmp_path):
     assert client.post(f"/api/repos/{repo_id}/settings", json={"disabled_rules": ["no-such-rule"]}).status_code == 400
     for broken in ("foo\\", "!"):   # 해석할 수 없는 패턴은 저장 전에 거절 (저장되면 이후 검사가 모두 실패)
         assert client.post(f"/api/repos/{repo_id}/settings", json={"excludes": [broken]}).status_code == 400
-    saved = client.post(f"/api/repos/{repo_id}/settings", json={"excludes": ["templates/", " "]}).json()
+    history.update_settings(repo_id, disabled_rules=["ai-idor"])   # 예전에 끈, 지금은 없는 규칙
+    assert client.get(f"/api/repos/{repo_id}/settings").json()["disabled_rules"] == []
+    saved = client.post(f"/api/repos/{repo_id}/settings", json={"excludes": ["templates/", " "], "disabled_rules": []}).json()
     assert saved == {"disabled_rules": [], "excludes": ["templates/"]}
     scan_id = client.post("/api/scans", json={"repo_id": repo_id}).json()["scan_id"]
     wait(client, scan_id)
