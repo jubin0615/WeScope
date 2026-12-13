@@ -15,8 +15,8 @@ We-Scope는 **대시보드 하나로 쓰는 로컬 도구**다. 사용자가 터
   대시보드에서                 ┌──────────────────────────────┐
   [다시 스캔] 클릭 ─ API ────▶ │  로컬 서버                    │
                                │  ├─ 작업 큐 (한 번에 1개 스캔) │
-  git commit                   │  └─ 스캔 엔진 호출            │ ── (ChatGPT 연결 시) ───────▶ OpenAI
-  └─ post-commit hook ─ API ─▶ │                              │    위험 코드·관련 파일        Responses API
+  git commit                   │  └─ 스캔 엔진 호출            │ ── ([수정안 만들기]) ───────▶ OpenAI
+  └─ post-commit hook ─ API ─▶ │                              │    고칠 발견이 있는 파일      Responses API
      (로컬 Git 폴더만,          └──────────────┬───────────────┘    (비밀값은 자리표시)      (내 ChatGPT 구독)
       서버가 꺼져 있으면 직접 검사)            │
                                     ~/.wescope/results · history.sqlite
@@ -45,8 +45,8 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 
 | 서버 상태 | 처리 |
 |---|---|
-| 실행 중 | `server.json`의 티켓으로 `POST /api/hook-trigger` → 서버 작업 큐에서 검사 (ChatGPT는 "자동 검사에서 ChatGPT 사용" 동의 시에만) → 열려 있는 대시보드는 목록만 조용히 갱신 (알림 없음) |
-| 꺼져 있음 | `wescope.hook`이 ChatGPT 없이 직접 검사해 결과·이력 저장 → 다음에 `wescope`로 열면 최신 결과가 보임 |
+| 실행 중 | `server.json`의 티켓으로 `POST /api/hook-trigger` → 서버 작업 큐에서 검사 → 열려 있는 대시보드는 목록만 조용히 갱신 (알림 없음) |
+| 꺼져 있음 | `wescope.hook`이 직접 검사해 결과·이력 저장 → 다음에 `wescope`로 열면 최신 결과가 보임 |
 
 자동 검사는 **로컬 Git 폴더 프로젝트에만** 있다. Git이 아닌 폴더와 GitHub 주소 프로젝트는 [다시 스캔]으로 검사한다.
 
@@ -133,16 +133,6 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 └─────────────┬───────────────────────────────┘
               ▼
 ┌─────────────────────────────────────────────┐
-│  5. ChatGPT 검토 (선택, AI.md §4·§5)        │
-│  - 의심 발견 확인: Potential 발견을 주변     │
-│    코드로 확인 → AI 확인 / 오탐 제안          │
-│  - 보완 탐지: 인가·결제·대량 할당·파일 간    │
-│    흐름 등 대상 파일 검토 → 새 발견          │
-│  - 환각 방지: 인용 코드가 실제와 일치하는     │
-│    것만 채택, AI 발견도 4번 정규화를 거침     │
-└─────────────┬───────────────────────────────┘
-              ▼
-┌─────────────────────────────────────────────┐
 │  6. Correlator                              │
 │  - 같은 핸들러·같은 키 값 범위에서 서로 다른 │
 │    종류의 신호가 겹치면 체인 발견 추가       │
@@ -158,9 +148,9 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 └─────────────┬───────────────────────────────┘
               ▼
 ┌─────────────────────────────────────────────┐
-│  8. ChatGPT 수정안 (선택, AI.md §3)          │
-│  - 대상: CRITICAL·HIGH 상위 그룹 (나머지는    │
-│    대시보드에서 요청 시)                      │
+│  8. ChatGPT 수정안 (검사 밖, AI.md §3)       │
+│  - 대시보드의 [수정안 만들기]를 누를 때만     │
+│    그 묶음 하나 (검사 중에는 만들지 않음)     │
 │  - 맥락 수집 → 생성 → 임시 사본에 적용 →     │
 │    문법 검사 → 탐지기 재실행 → 실패 시 1회    │
 │    재요청 → 검증 상태 기록                    │
@@ -169,8 +159,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
               ▼
 ┌─────────────────────────────────────────────┐
 │  9. Aggregator                              │
-│  - 검사 범위: WS 10개·OWASP 10개·ChatGPT     │
-│    검토 범위 상태                             │
+│  - 검사 범위: WS 10개·OWASP 10개 상태        │
 │  - 위험 점수, 심각도별 집계, NEW/FIXED 수     │
 │  - 사용자가 끈 규칙·오탐 표시 반영            │
 │                                             │
@@ -204,16 +193,16 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 Aguantar/vibescan의 `why/fix` 방식을 따른다. 모든 규칙은 한국어 **무엇(title)·왜(why)·어떻게(fix)·수정 예시·한계**를 메타데이터로 갖는다. 그래서 AI 없이도 완결된 보고서가 나온다. AI는 이 기본 설명을 내 코드 기준으로 구체화할 뿐이다.
 
 ### 3-5. 분류는 엔진이 결정
-WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 OWASP를 직접 쓰지 않으므로 둘이 어긋날 수 없다. AI는 분류를 바꿀 수 없다.
+WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 OWASP를 직접 쓰지 않으므로 둘이 어긋날 수 없다.
 
 ### 3-6. 공유 컨텍스트, 한 번만 수집
 파일 목록·텍스트·AST·.gitignore·인벤토리는 `ScanContext`에서 한 번만 만들고 모든 Analyzer가 공유한다. 텍스트와 AST는 처음 요청될 때 읽고 캐시한다.
 
-### 3-7. 정적 분석은 기준선, ChatGPT는 덧붙임
-정적 분석 결과는 ChatGPT가 지우거나 분류를 바꿀 수 없다. ChatGPT는 확인 표시·새 발견·수정안을 **덧붙이고**, 출처(`source`)를 남긴다. ChatGPT를 끄면 정적 분석 결과만 남고, 켜면 그 위에 더해진다. 상세는 [AI.md](AI.md).
+### 3-7. 발견은 정적 분석만, ChatGPT는 수정안만
+발견은 정적 분석만 만든다. ChatGPT는 사용자가 고른 묶음의 수정안만 만들고 발견을 더하거나 지우거나 분류를 바꾸지 않는다. 상세는 [AI.md](AI.md).
 
 ### 3-8. 결정성
-같은 코드면 같은 결과가 나와야 한다. ChatGPT 결과도 코드 해시 기준 캐시로 같은 코드에는 같은 결과를 돌려준다. Analyzer 실행 순서 고정, 발견 정렬 키 고정(심각도 → 파일 → 줄 → 규칙), 지문에 시각·임시 경로를 넣지 않는다.
+같은 코드면 같은 결과가 나와야 한다. ChatGPT 수정안도 코드 해시 기준 캐시로 같은 코드에는 같은 결과를 돌려준다. Analyzer 실행 순서 고정, 발견 정렬 키 고정(심각도 → 파일 → 줄 → 규칙), 지문에 시각·임시 경로를 넣지 않는다.
 
 ---
 
@@ -255,8 +244,8 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `rule_id`, `category` | 규칙, WS 영역 (`WS-05`) |
 | `cwe`, `owasp`, `owasp_ai` | `CWE-89`, `A05:2025`, `["LLM01:2025"]` |
 | `severity`, `confidence` | `CRITICAL`~`INFO`, Likely/Potential |
-| `source` | `engine`(정적 분석) / `ai`(ChatGPT 보완 탐지, B8-3b). AI 발견은 `rule_id` `ai-<vuln_type>`(rules/catalog/ai.yml), 신뢰도 항상 Potential·`confidence_source` `ai`, 심각도는 유형별 상한 이하, `why_ko`·`fix_ko`는 ChatGPT가 그 코드에 맞춰 쓴 문장, `extra`: `vuln_type`·`attack_scenario_ko`·`identity`·`cache_key`(+ 지시문 의심이면 `instruction_suspect: "true"`). 지문은 인용 줄이 아니라 `identity`(감싼 함수의 이름 경로와 def 줄 예: `OrderAPI.get: def get(self, id):`, 없으면 인용 첫 줄)로 만든다: 같은 함수·같은 유형이면 같은 발견. 보완 탐지 응답에 `findings` 목록이 없으면 오류로 보고 그 파일을 검토한 것으로 치지 않는다 |
-| `confidence_source` | 신뢰도 근거: `flow`(흐름 확인) / `absence`(부재 추정) / `ai_confirmed`(ChatGPT 확인) / `ai`(ChatGPT 발견) |
+| `source` | `engine`(정적 분석). 예전 결과에는 ChatGPT 보완 탐지(2026-12-12 삭제)가 만든 `ai` 발견(`rule_id` `ai-<vuln_type>`)이 남아 있을 수 있다. 화면은 `AI` 태그로 보이고, 다음 검사의 비교는 고쳐짐·확인 불가로 싣지 않고 뺀다 |
+| `confidence_source` | 신뢰도 근거: `flow`(흐름 확인) / `absence`(부재 추정). 예전 결과에는 `ai_confirmed`·`ai`도 있다 |
 | `title_ko` | 사람 말 제목 — 결과 중심 ("입력값으로 DB 내용을 마음대로 꺼내거나 지울 수 있어요") |
 | `tech_name_ko` | 기술 이름 ("SQL 인젝션") — 판정 정보·보고서에서 사용 |
 | `why_ko`, `fix_ko`, `avoid_ko`, `fix_example` | 무슨 일이 생길 수 있나·어떻게 고치나·하지 말 것·수정 예시 |
@@ -267,7 +256,6 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `change` | new / existing / fixed / unknown |
 | `introduced_in` | 처음 발견된 커밋 |
 | `status` | open / dismissed(사용자 확정) |
-| `triage` | ChatGPT 의심 확인 (B8-3a, AI.md §4). 확인하지 않은 발견은 `null`. `{"verdict": "confirmed"|"protected"|"unclear", "suggested": "dismiss"|null, "reason_ko", "impact_ko" (confirmed일 때만), "evidence": {"file", "line_start", "line_end"}|null (protected일 때만), "note_ko" (protected를 쓰지 않은 이유)|null, "instruction_suspect": bool, "cache_key"}`. 대상은 HIGH 이상 `confidence_source == "absence"`. confirmed면 `confidence` Likely·`confidence_source` `ai_confirmed`. protected는 근거 줄을 실제 코드와 대조해 맞을 때만이고 **오탐 제안**일 뿐 `status`는 바꾸지 않는다 (오탐 처리는 사용자가 ignores API로). 규칙·분류·심각도는 바꾸지 않는다 |
 | `fix` | 수정안 (그룹 단위, 같은 `rule_id`의 대표(첫) 발견에 붙음): `summary_ko`, `diff`(비밀값은 `«WS_SECRET_n»` 자리표시 그대로), `files`, `behavior_change_ko`, `follow_ups`, `new_dependencies`, `test_hint_ko`, `confidence`, `verification`(`verified` / `partial` / `failed`), `checks`(`apply`·`syntax`·`rescan`: true/false/null, `reasons`: 실패 이유 문장), `attempts`(1~2), `cache_key`, `instruction_suspect`(보낸 코드에 지시문 같은 텍스트가 있었음). 샘플: `tests/fixtures/results/with-fix.json` |
 | `chain`, `related` | 체인 발견일 때 구성 발견 |
 
@@ -283,10 +271,10 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `analyzers` | Analyzer별 status·소요 시간·사유 |
 | `coverage` | WS 10개 상태. JSON에는 코드값(`vulnerable`·`clean`·`partial`·`not_applicable`·`skipped`·`manual`)만 두고 한국어는 보고서·화면이 붙인다 |
 | `owasp_coverage` | OWASP A01~A10 상태 |
-| `ai_coverage` | ChatGPT 검토 범위 (AI.md §9). 보완 탐지(심층)를 하지 않은 검사는 `[]`. B8-3b: CoverageRow 4개 `code` `AI-AUTHZ`(업무 로직 인가)·`AI-PAYMENT`(결제·상태 전이)·`AI-FLOW`(파일 간 흐름)·`AI-LANG`(정적 분석 미지원 언어), `state` `reviewed`(대상 파일을 모두 검토) / `partial`(예산·한도로 일부) / `not_reviewed`(하나도 못 함) / `not_applicable`(그런 코드 없음), `findings`는 검토한 파일(함께 보낸 파일 포함)의 새 AI 발견 수. '검토함'은 '안전함'이 아니다 |
 | `findings` | Finding[] |
 | `summary` | 심각도별 개수, new/fixed 개수, 위험 점수 |
-| `ai` | ChatGPT를 쓰지 않은 검사는 `null`. B8-1: `{"level", "model" (요청 전에 멈췄으면 null), "requests", "cache_hits", "review": {"targets", "found", "merged", "discarded", "remaining"}|null (B8-3b, 심층일 때만), "triage": {"confirmed", "protected", "unclear", "remaining"} (B8-3a), "fixes": {"verified", "partial", "failed"}, "budget_exceeded" (확인·수정안 중 하나라도 예산 초과), "remaining_groups", "error": {"kind": "login"\|"plan"\|"limit"\|"error", "message"} \| null}`. AI 발견·폐기 수는 B8-3에서 추가 |
+
+예전 결과의 `ai`·`ai_coverage`(최상위)·`triage`(발견)는 ChatGPT 분석을 없앤 뒤(2026-12-12) 읽을 때 버린다. 키를 빼기만 해서 `schema_version`은 그대로 1이다.
 
 ---
 
@@ -300,7 +288,6 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | Normalizer | 규칙 메타 결합, OWASP 부여, 지문, 중복 병합 | 탐지 |
 | Correlator | 체인 발견 추가 | 원 발견 삭제 |
 | Comparator | 변화 상태 계산 | 결과 저장 |
-| ChatGPT 검토 | 의심 발견 확인, 보완 탐지(검증 통과분만), 설명 구체화 | 정적 발견 삭제·분류 변경, HIGH 이상 자동 오탐 처리 |
 | ChatGPT 수정안 | 맥락 수집, 수정안 생성, 로컬 검증(적용·문법·재검사), 재요청 | 사용자 코드에 적용 |
 | Aggregator | 범위·점수·요약, 사용자 표시 반영 | 발견 수정 |
 | Reporter | 결과 JSON → Markdown·HTML 보고서 | 판단 |
@@ -315,13 +302,13 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 
 ```
 ~/.wescope/
-├── config.toml          # 전역 설정 (AI 사용, 자동 검사 AI 동의, 테마) — 대시보드 설정에서 편집
+├── config.toml          # 전역 설정 (테마) — 대시보드 설정에서 편집
 ├── server.json          # 실행 중인 서버의 포트·PID·접속 티켓 (권한 600, 종료 시 삭제)
 ├── auth.json            # ChatGPT 등록(client_id)·토큰. Windows는 DPAPI로 암호화(현재 사용자만 풂), 그 밖은 권한 600
 ├── *.lock               # 프로세스 간 잠금: scan(검사 저장)·launch(서버 시작)·auth(토큰 갱신)
 ├── history.sqlite       # 프로젝트·프로젝트별 설정·스캔·발견·오탐 표시 이력
 ├── repos/               # GitHub 주소로 clone한 저장소 (We-Scope 전용, 검사 때 최신으로 맞춤)
-├── ai-cache/            # ChatGPT 결과 캐시 (코드 해시 기준, 비밀값 없음)
+├── ai-cache/            # ChatGPT 수정안 캐시 (코드 해시 기준, 비밀값 없음)
 └── results/
     └── <repo-id>/<scan-id>.json
 ```
@@ -382,7 +369,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `GET /api/repos/{id}/ignores` (B7) | `[{"fingerprint", "reason", "created_at"}, …]` 표시한 순서 | 404 |
 | `POST /api/repos/{id}/ignores` `{"fingerprint", "reason"?}` (B7) | `201` + 위 목록. **다음 검사부터** 그 발견이 `dismissed` (지금 결과 JSON은 바뀌지 않음) | 400 (지문 형식, 이유 500자 초과), 404 (최근 결과에 없는 지문) |
 | `DELETE /api/repos/{id}/ignores/{fingerprint}` (B7) | `204` — 다음 검사부터 다시 `open` | 404 |
-| `GET /api/settings` (B7, B8에서 `ai_*` 추가) | `{"theme": "system"\|"light"\|"dark", "ai_level": "deep"\|"basic"\|"off", "ai_on_hook": bool}` — `~/.wescope/config.toml`. 기본 `system`·`deep`·`false`. `ai_on_hook`이 false면 커밋 자동 검사에서는 ChatGPT를 쓰지 않는다 (AI.md §2) | — |
+| `GET /api/settings` (B7) | `{"theme": "system"\|"light"\|"dark"}` — `~/.wescope/config.toml`. 기본 `system`. 예전의 `ai_level`·`ai_on_hook`은 읽지 않고, 다음 저장 때 사라진다 | — |
 | `POST /api/settings` (B7, 보낸 항목만 바뀜) | 위와 같은 형식 | 400 (허용 값 아님) |
 | `GET /api/auth` (B8) | `{"state": "login"\|"plan"\|"ready", "message"}` — 저장된 토큰만 보고 네트워크는 쓰지 않는다. `plan`은 구독 사용 승인이 없음. 마지막 연결 시도가 실패했으면 그 이유가 `message` | — |
 | `POST /api/auth/login` (B8) | `{"url": "https://auth.openai.com/…"}` — 화면이 새 탭으로 연다. 다시 부르면 앞 시도는 무효 | — |
@@ -391,7 +378,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 
 - **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null}` — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
 - **ScanSummary**: `{"id", "scanned_at", "trigger", "commit_sha", "baseline", "risk_score", "summary"}`
-- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage": "collect"|"analyze"|"organize"|"ai"|"save"|null, "error", "summary", "rule_id", "ai_progress"}` — B8: `stage == "ai"`는 ChatGPT 수정안 단계(연결했을 때만), `ai_progress`는 그때 `{"task": "review"|"triage"|"fix", "done", "total"}`(보완 탐지 → 확인 → 수정안 n/m), 아니면 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
+- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
 - SSE는 0.2초마다 **현재 상태**를 보낸다. 빠른 스캔에서는 중간 단계가 생략될 수 있으니 화면은 마지막으로 받은 `stage`만 보여 준다.
 - 작업 큐는 한 번에 1개만 돈다. 서버를 끄면(Ctrl+C) 돌던 스캔은 끝까지 마치고 대기 작업은 버린다.
 
@@ -418,13 +405,11 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 |---|---|
 | Semgrep 미설치·실행 실패 | `semgrep` Analyzer `skipped`/`failed`, WS-05 "건너뜀(사유)", 나머지 진행. Semgrep은 기본 의존성이라 보통 함께 설치되고, We-Scope를 실행한 Python의 스크립트 폴더 → PATH 순으로 찾는다 |
 | Python 파일 파싱 실패 | 해당 파일만 `partial`, 그 파일의 이전 발견은 fixed가 아닌 `unknown` |
-| ChatGPT 로그인 안 함 / 사용량 초과(429) / 자격 없음(403) | ChatGPT 단계 생략 또는 즉시 중단, `ai.status`에 사유, 정적 결과와 그때까지의 ChatGPT 결과는 유지 |
+| ChatGPT 로그인 안 함 / 사용량 초과(429) / 자격 없음(403) | [수정안 만들기] 작업만 실패(사유는 Job `error`), 검사 결과는 그대로 |
 | ChatGPT 응답 형식 오류 | 해당 요청만 제외, 재시도 1회 |
-| AI 발견 인용 코드 불일치 | 폐기, `ai.discarded`에 집계 |
 | 수정안 적용·문법·재검사 실패 | 실패 이유를 붙여 1회 재요청 → 그래도 실패면 `verification: failed` + 규칙 기본 예시 |
-| 스캔당 ChatGPT 예산 초과 | 남은 작업 건너뜀, ChatGPT 검토 범위에 "일부" 표시 |
 | GitHub fetch 실패 | 이전 결과 유지, 상태 문장에 사유 |
-| 서버 꺼진 상태의 hook | ChatGPT 없이 검사·저장, 다음에 `wescope`로 열 때 최신 결과로 표시 |
+| 서버 꺼진 상태의 hook | 검사·저장, 다음에 `wescope`로 열 때 최신 결과로 표시 |
 | 포트 충돌 | 다른 빈 포트로 시작 (주소는 `server.json`에 기록) |
 | 브라우저 자동 열기 실패 | 터미널에 접속 주소를 표시 |
 | 연속 커밋 | 디바운스, 마지막 커밋만 검사 |
@@ -436,7 +421,6 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | 확장 | 방법 |
 |---|---|
 | 새 탐지기 | `analyzers/`에 Analyzer 추가 + 레지스트리 등록 + `rules/catalog`에 규칙 메타 |
-| 새 AI 보완 탐지 대상 | `llm/review_targets.py`에 대상 선정 규칙 + 검토 관점 + 허용 `vuln_type`(CWE 지정) 추가 |
 | 새 Semgrep 규칙 | `rules/semgrep/*.yml` 추가 (메타: rule_id·category·cwe·한국어 설명) + 취약/안전 표본 |
 | 새 언어 | Analyzer의 `languages`에 추가, 검사 범위가 자동 반영 |
 | 새 보고서 형식 | `report/`에 Reporter 추가 (ScanResult만 입력) + 내려받기 메뉴 항목 |

@@ -6,7 +6,6 @@ const TAB_FILTERS = {
   all: open,
   new: (f) => open(f) && f.change === "new",
   fixed: (f) => f.change === "fixed",
-  ai: (f) => open(f) && (f.source === "ai" || f.confidence_source === "ai_confirmed"),
   dismissed: (f) => f.status === "dismissed",
 };
 export const TABS = Object.keys(TAB_FILTERS);
@@ -44,13 +43,12 @@ export function tags(group, tab, firstScan) {
   const any = (test) => group.findings.some(test);
   return [
     !firstScan && any((f) => f.change === "new") && "NEW",   // 첫 검사는 모두 new라 붙이지 않는다
-    any((f) => f.source === "ai") && "AI",
-    any((f) => f.confidence_source === "ai_confirmed") && "AI 확인",
+    any((f) => f.source === "ai") && "AI",   // 예전 ChatGPT 보완 탐지 결과
     any((f) => f.change === "unknown") && "확인 불가",
   ].filter(Boolean);
 }
 
-export const TAG_CLASS = { NEW: "tag-new", AI: "tag-ai", "AI 확인": "tag-ai" };
+export const TAG_CLASS = { NEW: "tag-new", AI: "tag-ai" };
 // 수정안 검증 상태 (DASHBOARD.md §6-1): [목록 행, 상세 머리, 색]
 export const VERIFY = {
   verified: ["✓ 검증됨", "✓ 검증됨 — 적용·문법·재검사를 통과했어요", "icon-good"],

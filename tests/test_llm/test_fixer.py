@@ -1,4 +1,5 @@
-"""수정안 생성·검증 (AI.md §3): 가짜 ChatGPT로 끝까지. Semgrep은 꺼서 빠르게 (재검사는 Python 탐지기로 충분)."""
+"""수정안 생성·검증 (AI.md §3): 대시보드 [수정안 만들기]와 같은 길(scan.fix_group)로, 가짜 ChatGPT로 끝까지.
+Semgrep은 꺼서 빠르게 (재검사는 Python 탐지기로 충분)."""
 import hashlib
 import json
 import subprocess
@@ -10,7 +11,8 @@ from conftest import materialize
 from fake_chatgpt import FakeChatGPT, answer, replace_lines, sent_lines
 from wescope.collector.snapshot import Target
 from wescope.llm.client import LLMError
-from wescope.scan import run_scan
+from wescope.scan import fix_group, scan_repo
+from wescope.store import history, results
 
 WEAK = 'app.config["SECRET_KEY"] = "dev"'
 FIXED_WEAK = 'app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]'
@@ -41,8 +43,18 @@ def by_rule(rules: dict):
     return respond
 
 
-def fixes(result):
-    return {f.rule_id: f.fix for f in result.findings if f.fix}
+@pytest.fixture
+def make(app, monkeypatch):
+    """make(rule_id, fake) → (수정안, 저장된 결과). 처음 부르면 검사해 저장하고, 그 검사의 묶음에 수정안을 만든다."""
+    root, _ = app
+
+    def run(rule_id, fake, retry=False):
+        monkeypatch.setattr("wescope.llm.client.connected", lambda: fake)
+        repo = history.add_repo(Target("folder", str(root)))
+        scan = results.latest(repo["id"]) or scan_repo(repo["id"])
+        saved = fix_group(repo["id"], scan.scan_id, rule_id, retry=retry)
+        return next(f.fix for f in saved.findings if f.rule_id == rule_id and f.fix), saved
+    return run
 
 
 def weak_secret_fix(payload):
@@ -50,28 +62,24 @@ def weak_secret_fix(payload):
                   follow_ups=["배포 환경에 SECRET_KEY를 등록하세요"])
 
 
-def test_verified_fix_is_attached_and_original_untouched(app):
+def test_verified_fix_is_attached_and_original_untouched(app, make):
     root, _ = app
     before = tree_hash(root)
     fake = FakeChatGPT(by_rule({"config-weak-secret": weak_secret_fix}))
-    result = run_scan(Target("folder", str(root)), ai=fake)
+    fix, result = make("config-weak-secret", fake)
 
-    fix = fixes(result)["config-weak-secret"]
     assert fix["verification"] == "verified" and fix["attempts"] == 1
     assert fix["checks"] == {"apply": True, "syntax": True, "rescan": True, "reasons": []}
     assert list(fix)[-5:] == ["verification", "checks", "attempts", "cache_key", "instruction_suspect"]
     assert fix["follow_ups"] == ["배포 환경에 SECRET_KEY를 등록하세요"]
     first = next(f for f in result.findings if f.rule_id == "config-weak-secret")
     assert first.fix is fix                                  # 묶음의 대표(첫) 발견에 붙는다
-    ai = result.ai
-    assert ai["fixes"]["verified"] == 1 and ai["fixes"]["failed"] == 4
-    assert ai["budget_exceeded"] and ai["remaining_groups"] > 0          # HIGH 묶음이 5개보다 많다
-    assert ai["requests"] == len(fake.requests)
-    assert len([r for r in fake.requests if r["task"] == "fix"]) == 1 + 4 * 2   # 실패한 묶음은 한 번씩 다시 요청
+    assert len(fake.requests) == 1                           # 누른 묶음 하나만, 검사는 ChatGPT를 쓰지 않는다
+    assert results.latest(result.repo).findings == result.findings        # 결과 JSON에 붙여 저장했다
     assert tree_hash(root) == before                                     # 사용자 코드는 고치지 않는다
 
 
-def test_secrets_never_leave_and_placeholders_round_trip(app):
+def test_secrets_never_leave_and_placeholders_round_trip(app, make):
     root, planted = app
 
     def env_fix(payload):
@@ -81,18 +89,16 @@ def test_secrets_never_leave_and_placeholders_round_trip(app):
         return answer(diff)
 
     fake = FakeChatGPT(by_rule({"secret-hardcoded": env_fix}))
-    result = run_scan(Target("folder", str(root)), ai=fake)
+    fix, result = make("secret-hardcoded", fake)
 
     sent = json.dumps(fake.requests, ensure_ascii=False)
     assert planted and not [s for s in planted if s in sent]             # 보낸 요청 어디에도 원문 없음
     assert "«WS_SECRET_1»" in sent
-    fix = fixes(result)["secret-hardcoded"]
     assert fix["verification"] == "verified"                             # 자리표시를 복원해 적용·재검사했다
     assert "«WS_SECRET_" in fix["diff"] and not [s for s in planted if s in result.to_json()]
 
 
-def test_failed_attempt_is_retried_with_reasons(app):
-    root, _ = app
+def test_failed_attempt_is_retried_with_reasons(make):
 
     def respond(payload):
         if payload["rule"]["rule_id"] != "config-weak-secret":
@@ -102,57 +108,52 @@ def test_failed_attempt_is_retried_with_reasons(app):
         return weak_secret_fix(payload)
 
     fake = FakeChatGPT(respond)
-    fix = fixes(run_scan(Target("folder", str(root)), ai=fake))["config-weak-secret"]
+    fix, _ = make("config-weak-secret", fake)
     assert fix["verification"] == "verified" and fix["attempts"] == 2
     retry = [r for r in fake.requests if r["task"] == "fix" and r["rule"]["rule_id"] == "config-weak-secret"][1]
     assert any("문법 오류" in reason for reason in retry["previous_attempt"]["failures"])
 
 
-def test_fix_that_leaves_the_problem_is_partial_and_bad_diffs_fail(app):
-    root, _ = app
+def test_fix_that_leaves_the_problem_is_partial_and_bad_diffs_fail(make):
     rules = {
         # 적용·문법은 되지만 약한 키가 그대로 → 재검사에서 남음
         "config-weak-secret": lambda p: answer(replace_lines(p, "app.py", {WEAK: WEAK + "  # TODO"})),
         # 묶음에 없는 파일을 고침 → 적용 전에 거절
         "config-cors-credentials": lambda p: answer("--- a/models.py\n+++ b/models.py\n@@ -1,1 +1,1 @@\n-x\n+y\n"),
     }
-    result = run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule(rules)))
-    weak, cors = fixes(result)["config-weak-secret"], fixes(result)["config-cors-credentials"]
+    fake = FakeChatGPT(by_rule(rules))
+    (weak, _), (cors, _) = make("config-weak-secret", fake), make("config-cors-credentials", fake)
     assert weak["verification"] == "partial" and weak["attempts"] == 2
     assert weak["checks"]["apply"] and weak["checks"]["syntax"] and weak["checks"]["rescan"] is False
     assert any(r.startswith("문제가 남아 있어요: app.py:") for r in weak["checks"]["reasons"])
     assert cors["verification"] == "failed" and "고칠 대상이 아닌 파일" in cors["checks"]["reasons"][0]
 
 
-def test_fix_touching_several_files_without_git_headers_applies(app):
+def test_fix_touching_several_files_without_git_headers_applies(make):
     """모델은 '--- a/ +++ b/ @@'만 낸다. --recount가 다음 파일 머리줄을 앞 hunk의 삭제 줄로 읽으면 안 된다."""
-    root, _ = app
 
     def respond(p):
         env = "--- /dev/null\n+++ b/.env.example\n@@ -0,0 +1 @@\n+SECRET_KEY=\n"
         return answer(replace_lines(p, "app.py", {WEAK: FIXED_WEAK}) + env)
-    fix = fixes(run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule({"config-weak-secret": respond}))))
-    assert fix["config-weak-secret"]["verification"] == "verified", fix["config-weak-secret"]["checks"]
+    fix, _ = make("config-weak-secret", FakeChatGPT(by_rule({"config-weak-secret": respond})))
+    assert fix["verification"] == "verified", fix["checks"]
 
 
 @pytest.mark.parametrize("extra", [
     "diff --git a/models.py b/models.py\ndeleted file mode 100644\n--- a/models.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n",
     "diff --git a/models.py b/gone.py\nsimilarity index 100%\nrename from models.py\nrename to gone.py\n",
 ])
-def test_deleting_or_renaming_files_is_rejected(app, extra):
-    root, _ = app
+def test_deleting_or_renaming_files_is_rejected(make, extra):
 
     def respond(p):
         return answer(replace_lines(p, "app.py", {WEAK: FIXED_WEAK}) + extra)
-    fix = fixes(run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule({"config-weak-secret": respond}))))
-    weak = fix["config-weak-secret"]
+    weak, _ = make("config-weak-secret", FakeChatGPT(by_rule({"config-weak-secret": respond})))
     assert weak["verification"] == "failed" and "지우거나" in weak["checks"]["reasons"][0]
 
 
-def test_rescan_that_could_not_finish_is_not_verified(app, monkeypatch):
+def test_rescan_that_could_not_finish_is_not_verified(make, monkeypatch):
     """재검사에서 탐지기가 실패하면(예: Semgrep 시간 초과) 발견이 없어도 고쳐졌다고 할 수 없다."""
     from wescope.analyzers.config import ConfigAnalyzer
-    root, _ = app
     real, calls = ConfigAnalyzer.run, []
 
     def dies_after_first_scan(self, ctx):
@@ -162,15 +163,13 @@ def test_rescan_that_could_not_finish_is_not_verified(app, monkeypatch):
         return real(self, ctx)
     monkeypatch.setattr(ConfigAnalyzer, "run", dies_after_first_scan)
     keep_weak = lambda p: answer(replace_lines(p, "app.py", {WEAK: WEAK + "  # ok"}))   # 고치지 않은 수정안
-    weak = fixes(run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule({"config-weak-secret": keep_weak}))))
-    weak = weak["config-weak-secret"]
+    weak, _ = make("config-weak-secret", FakeChatGPT(by_rule({"config-weak-secret": keep_weak})))
     assert weak["verification"] == "partial" and weak["checks"]["rescan"] is False
     assert "재검사를 끝까지 하지 못했어요: config" in weak["checks"]["reasons"]
 
 
-def test_problem_moved_into_a_new_file_is_not_verified(app):
+def test_problem_moved_into_a_new_file_is_not_verified(make):
     """비밀값을 새 settings.py로 옮기기만 한 수정안: 같은 규칙이 새 파일에서 잡히므로 고쳐진 게 아니다."""
-    root, _ = app
 
     def move(p):
         lines = sent_lines(p, "app.py")
@@ -179,8 +178,7 @@ def test_problem_moved_into_a_new_file_is_not_verified(app):
                                              "DATABASE_URL =": "from settings import DATABASE_URL"})
         settings = f"--- /dev/null\n+++ b/settings.py\n@@ -0,0 +1,{len(moved)} @@\n" + "".join(f"+{c}\n" for c in moved)
         return answer(app_py + settings)
-    fix = fixes(run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule({"secret-hardcoded": move}))))
-    secret = fix["secret-hardcoded"]
+    secret, _ = make("secret-hardcoded", FakeChatGPT(by_rule({"secret-hardcoded": move})))
     assert secret["verification"] == "partial"
     assert any(r.startswith("문제가 남아 있어요: settings.py:") for r in secret["checks"]["reasons"])
 
@@ -189,7 +187,7 @@ def test_problem_moved_into_a_new_file_is_not_verified(app):
     ("+# 나중에\n", "partial"),
     ("+.env*\n+*.pem\n+*.key\n+serviceAccountKey*.json\n+*.tfstate\n", "verified"),
 ])
-def test_gitignore_fix_is_rechecked_with_git_context(app, added, expected):
+def test_gitignore_fix_is_rechecked_with_git_context(app, make, added, expected):
     """재검사 사본에는 .git이 없다. Git 저장소였다는 사실을 넘기지 않으면 .gitignore 검사가 아예 돌지 않는다."""
     root, _ = app
     (root / ".gitignore").write_text("__pycache__/\n", newline="\n")
@@ -197,27 +195,21 @@ def test_gitignore_fix_is_rechecked_with_git_context(app, added, expected):
         subprocess.run(["git", *cmd], cwd=root, check=True)
     count = 1 + added.count("\n")
     diff = f"--- a/.gitignore\n+++ b/.gitignore\n@@ -1 +1,{count} @@\n __pycache__/\n{added}"
-    result = run_scan(Target("folder", str(root)), ai=FakeChatGPT(by_rule({"git-hygiene": lambda p: answer(diff)})))
-    fix = fixes(result)["git-hygiene"]
+    fix, _ = make("git-hygiene", FakeChatGPT(by_rule({"git-hygiene": lambda p: answer(diff)})))
     assert fix["verification"] == expected, fix["checks"]
 
 
-def test_same_code_is_answered_from_cache(app):
-    root, _ = app
-    first = FakeChatGPT(by_rule({"config-weak-secret": weak_secret_fix}))
-    one = run_scan(Target("folder", str(root)), ai=first)
+def test_same_code_is_answered_from_cache(make):
+    one, _ = make("config-weak-secret", FakeChatGPT(by_rule({"config-weak-secret": weak_secret_fix})))
     again = FakeChatGPT(lambda p: pytest.fail("같은 코드인데 다시 요청했어요"))
-    two = run_scan(Target("folder", str(root)), ai=again)
-    assert two.ai["requests"] == 0 and two.ai["cache_hits"] == one.ai["requests"]
-    assert fixes(two)["config-weak-secret"]["diff"] == fixes(one)["config-weak-secret"]["diff"]
+    two, _ = make("config-weak-secret", again)
+    assert two["diff"] == one["diff"] and not again.requests
 
 
-def test_usage_limit_stops_ai_but_keeps_static_results(app):
+def test_usage_limit_fails_the_fix_and_keeps_the_saved_result(app, make):
     root, _ = app
-    static = run_scan(Target("folder", str(root)))
-    limit = lambda p: LLMError("ChatGPT 사용량 한도에 도달했어요", "limit")
-    fake = FakeChatGPT(limit, triage=limit, review=limit)
-    result = run_scan(Target("folder", str(root)), ai=fake)
-    assert len(fake.requests) == 1 and result.ai["error"]["kind"] == "limit"
-    assert not fixes(result)
-    assert [f.fingerprint for f in result.findings] == [f.fingerprint for f in static.findings]
+    with pytest.raises(LLMError) as error:
+        make("config-weak-secret", FakeChatGPT(lambda p: LLMError("ChatGPT 사용량 한도에 도달했어요", "limit")))
+    assert error.value.kind == "limit"
+    repo = history.add_repo(Target("folder", str(root)))
+    assert not any(f.fix for f in results.latest(repo["id"]).findings)

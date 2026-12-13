@@ -26,7 +26,7 @@ class RawHit:
     severity: str | None = None
     confidence: str | None = None
     scope: Scope | None = None
-    source: str = "engine"            # engine / ai
+    source: str = "engine"
     extra: dict = field(default_factory=dict)
 
 
@@ -58,14 +58,13 @@ class Finding:
     fingerprint: str
     id: str = ""
     owasp_ai: list[str] = field(default_factory=list)
-    source: str = "engine"
-    confidence_source: str = "flow"   # flow / absence / ai_confirmed / ai
+    source: str = "engine"            # engine (예전 결과에는 ChatGPT 보완 탐지의 ai도 있다)
+    confidence_source: str = "flow"   # flow / absence (예전 결과에는 ai_confirmed / ai도 있다)
     scope: Scope | None = None
     extra: dict = field(default_factory=dict)
     change: str = "new"               # new / existing / fixed / unknown
     introduced_in: str | None = None
     status: str = "open"              # open / dismissed
-    triage: dict | None = None        # M3
     fix: dict | None = None           # M3
     chain: str | None = None          # M3
     related: list[str] = field(default_factory=list)

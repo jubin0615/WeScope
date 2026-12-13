@@ -1,6 +1,5 @@
 """실행 시 결정되는 세션 쿠키 속성은 직전 경고가 해결됐다는 증거가 아니다."""
 from difflib import unified_diff
-from types import SimpleNamespace
 
 import pytest
 
@@ -30,17 +29,13 @@ def test_cookie_history_marks_only_the_uncertain_setting_unknown(tmp_path):
 
     app.write_text(APP + f"app.config.update({SECURE}=get_flag(), {HTTPONLY}=True)\nDEBUG = False\n")
     other.write_text(APP + f"app.config.update({SECURE}=True)\n")
-    early = []
-    after = run_scan(target, previous=before, strict=True, on_static=early.append,
-                     ai=SimpleNamespace(model="unused"), ai_level="basic")
-    assert len(early) == 1
-    for result in (early[0], after):
-        assert {(f.location.file, f.rule_id, f.extra.get("kind")): f.change for f in result.findings} == {
-            ("app.py", "config-cookie-flags", SECURE): "unknown",
-            ("app.py", "config-cookie-flags", HTTPONLY): "fixed",
-            ("app.py", "config-debug", None): "fixed",
-            ("other.py", "config-cookie-flags", SECURE): "fixed",
-        }
+    after = run_scan(target, previous=before, strict=True)
+    assert {(f.location.file, f.rule_id, f.extra.get("kind")): f.change for f in after.findings} == {
+        ("app.py", "config-cookie-flags", SECURE): "unknown",
+        ("app.py", "config-cookie-flags", HTTPONLY): "fixed",
+        ("app.py", "config-debug", None): "fixed",
+        ("other.py", "config-cookie-flags", SECURE): "fixed",
+    }
 
     # 판단 보류였던 속성이 다음 검사에서 명시적으로 켜지면 그때 해결로 표시한다.
     app.write_text(APP + f"app.config.update({SECURE}=True, {HTTPONLY}=True)\n")

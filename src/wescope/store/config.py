@@ -8,8 +8,6 @@ from wescope.paths import home
 # 키 → 허용 값 (첫 값이 기본값)
 CHOICES = {
     "theme": ("system", "light", "dark"),
-    "ai_level": ("deep", "basic", "off"),   # ChatGPT 분석 수준 (AI.md §2). 연결했을 때 기본은 심층
-    "ai_on_hook": (False, True),            # 커밋 자동 검사에서도 ChatGPT 사용 (사용자가 없는 동안 구독을 쓰므로 기본 끔)
 }
 
 

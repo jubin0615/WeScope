@@ -37,7 +37,7 @@ export function renderStart(root, { api, onStarted }) {
         h("li", { className: "yes", textContent: "검사는 이 PC 안에서만 해요. 코드를 밖으로 보내지 않아요." }),
         h("li", { className: "yes", textContent: "원본 폴더는 읽기만 하고 고치지 않아요." }),
         h("li", { textContent: "GitHub 주소는 이 PC로 내려받은 뒤 검사해요." }),
-        h("li", { textContent: "ChatGPT 분석은 나중에 직접 켰을 때만 써요. 보내는 것은 설정 창에서 확인할 수 있어요." })),
+        h("li", { textContent: "ChatGPT는 위험 후보에서 [수정안 만들기]를 누를 때만 써요. 보내는 것은 설정 창에서 확인할 수 있어요." })),
       h("details", { className: "send-details" }, h("summary", { textContent: "자세히" }), sendTable())));
 
   let busy = false;   // 요청 중에는 입력을 고쳐도 버튼을 다시 켜지 않는다 (두 번 등록 방지)

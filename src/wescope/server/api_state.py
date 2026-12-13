@@ -10,8 +10,6 @@ router = APIRouter(prefix="/api")
 
 class SettingsIn(BaseModel):
     theme: str | None = None
-    ai_level: str | None = None
-    ai_on_hook: bool | None = None
 
 
 @router.get("/state")

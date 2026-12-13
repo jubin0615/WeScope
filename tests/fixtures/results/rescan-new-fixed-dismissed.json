@@ -256,7 +256,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -292,7 +291,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -330,7 +328,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -368,7 +365,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -404,7 +400,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -449,7 +444,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "dismissed",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -494,7 +488,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -539,7 +532,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -575,7 +567,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -611,7 +602,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -647,7 +637,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -683,7 +672,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -719,7 +707,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -755,7 +742,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -791,7 +777,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -827,7 +812,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -863,7 +847,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -902,7 +885,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -938,7 +920,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -974,7 +955,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1010,7 +990,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1046,7 +1025,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1082,7 +1060,6 @@
       "change": "existing",
       "introduced_in": null,
       "status": "dismissed",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1118,7 +1095,6 @@
       "change": "fixed",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1139,7 +1115,5 @@
     "skipped_files": 0
   },
   "repo": "home_me_projects_shop-09000739e5fb",
-  "ai": null,
-  "ai_coverage": [],
   "schema_version": 1
 }

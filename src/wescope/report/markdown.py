@@ -18,7 +18,7 @@ def render(result) -> str:
     out = [f"# 보안 진단 보고서 — {name} @ {(result.commit or '커밋 없음')[:7]}", "",
            f"- 진단 일시: {result.scanned_at}",
            f"- 대상: {W.SOURCE_KO[source['kind']]} `{source['location']}`" + (" (Git)" if source.get("git") else ""),
-           f"- 진단 방식: 정적 분석 · ChatGPT 분석 사용 안 함 · {W.TRIGGER_KO[result.trigger]}",
+           f"- 진단 방식: 정적 분석 · {W.TRIGGER_KO[result.trigger]}",
            "", f"> {W.NOT_A_GUARANTEE}", "",
            "## 1. 요약", "",
            "| 위험 점수 | " + " | ".join(SEVERITIES) + " |", "|---" * (len(SEVERITIES) + 1) + "|",
@@ -39,7 +39,7 @@ def render(result) -> str:
     for items in sorted(groups.values(), key=lambda g: (ws_order.index(g[0].category), SEVERITIES.index(g[0].severity))):
         f = items[0]
         owasp = f"OWASP {f.owasp} {owasp_names[f.owasp]}" if f.owasp else "OWASP Top 10 범위 밖"
-        ai = " · AI" if f.source == "ai" else ""     # 화면의 AI 태그 대신 (ChatGPT 보완 탐지로 찾은 발견)
+        ai = " · AI" if f.source == "ai" else ""     # 화면의 AI 태그 대신 (예전 ChatGPT 보완 탐지 결과)
         out += [f"### [{f.severity}] {f.tech_name_ko}{ai} — {len(items)}곳", "",
                 f"- 분류: {f.category} {ws_names[f.category]} · {owasp} · {f.cwe or 'CWE 없음'}", "",
                 f"**무엇이** {f.title_ko}", "", f"**왜 위험한가** {f.why_ko}", "", f"**어떻게 고치나** {f.fix_ko}",

@@ -191,9 +191,9 @@
 
 ---
 
-## 3. ChatGPT 보완 탐지 유형 (M3)
+## 3. ChatGPT 보완 탐지 유형 (삭제됨, 2026-12-12)
 
-정적 분석으로는 패턴이 없어 찾기 어려운 위험을 ChatGPT가 검토해 찾는다 ([AI.md](AI.md) §5). ChatGPT는 아래 `vuln_type` 중에서만 고를 수 있고, 각 유형의 CWE가 정해져 있어 OWASP 코드는 카탈로그에서 자동 계산된다. 결과의 `rule_id`는 `ai-<vuln_type>`, 출처는 `AI`.
+ChatGPT 보완 탐지를 없애면서 이 유형들도 카탈로그(`rules/catalog/ai.yml`)에서 뺐다 ([AI.md](AI.md) §5). 예전 결과에 남은 `ai-<vuln_type>` 발견을 해석할 때와, **정적 규칙으로 옮길 후보**를 고를 때 참고하도록 표만 남긴다.
 
 | vuln_type | 찾는 것 | WS | CWE | 심각도 상한 |
 |---|---|---|---|---|
@@ -215,13 +215,6 @@
 | `llm-excessive-agency` | LLM에 DB 쓰기·명령 실행 같은 과한 도구 권한을 확인 없이 부여 | WS-09 | — (LLM06) | HIGH |
 | `unsupported-lang-injection` | 정적 규칙이 없는 언어(PHP·Ruby·Go 등)의 주입 | WS-05 | CWE-74 | HIGH |
 | `unsupported-lang-authz` | 정적 규칙이 없는 언어의 인가 누락 | WS-02 | CWE-862 | HIGH |
-
-- **채택 조건** (엔진 검사): 파일이 검사 대상에 있음 · 줄 범위가 맞음 · 인용 코드가 실제 코드와 일치 · 유형이 이 표에 있음. 하나라도 어기면 폐기.
-- **심각도**: ChatGPT가 제안한 값을 쓰되 위 상한을 넘지 못한다.
-- **신뢰도**: 기본 Potential. 입력이 들어오는 지점부터 위험 지점까지를 인용 코드로 보여 주면 Likely.
-- **설명**: 공격 시나리오(`attack_scenario_ko`), `why_ko`, `fix_ko`는 ChatGPT가 쓰고, `tech_name_ko`·`limitations_ko`는 유형별 고정 문구를 쓴다 ("ChatGPT가 코드를 읽고 판단했어요. 실행해 확인한 결과는 아니에요").
-- 같은 위치·같은 CWE의 정적 분석 발견이 있으면 새 발견을 만들지 않고 그 발견에 "ChatGPT도 같은 문제를 지적" 근거를 붙인다.
-- 벤치 앱에 유형별 취약·안전 표본을 두고 정밀도를 잰다.
 
 ---
 

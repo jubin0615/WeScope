@@ -4,7 +4,6 @@
 shortcut: 다른 파일의 연관 정의(import 그래프 1단계)는 아직 보내지 않는다. 수정안이 다른 파일을 몰라 틀리면 추가
 """
 import ast
-from pathlib import PurePosixPath
 
 from wescope.llm.guards import map_strings, suspicious
 
@@ -48,36 +47,6 @@ def span(ctx, path: str, line: int) -> tuple[int, int]:
     if node is None:
         return line - _AROUND, line + _AROUND
     return min([node.lineno, *(d.lineno for d in node.decorator_list)]), node.end_lineno
-
-
-def enclosing_def(ctx, path: str, line: int) -> str | None:
-    """line을 감싸는 가장 안쪽 함수의 이름 경로 + def 줄 코드 (Python만). 예: "OrderAPI.get: def get(self, id):".
-    같은 함수 안의 발견을 알아보는 열쇠로 쓴다. 이름 경로가 있어 다른 클래스의 같은 이름 메서드와 섞이지 않는다."""
-    node, names = _innermost(ctx, path, line)
-    lines = (ctx.text(path) or "").splitlines()
-    if node is None or node.lineno > len(lines):
-        return None
-    return f"{'.'.join(names)}: {lines[node.lineno - 1].strip()}"
-
-
-def local_imports(ctx, path: str) -> dict[str, dict[str, str]]:
-    """Python 파일이 `from 모듈 import 이름`으로 가져오는 이 프로젝트 파일 → {쓰는 이름: 원래 이름}.
-    상대 import(.)는 그 패키지 안만. 절대 import는 루트 기준(패키지로 실행)과 같은 폴더(파일을 직접 실행)가
-    실행 방식에 따라 갈린다: 한쪽에만 있으면 그것, 둘 다 있으면 어느 쪽인지 모르므로 넣지 않는다
-    (엉뚱한 파일을 맥락으로 보내면 판정이 틀린다. 모르면 빼는 게 낫다).
-    shortcut: `from 모듈 import` 한 단계만. `import 모듈`·패키지 __init__·JS/TS import는 따라가지 않는다."""
-    tree = ctx.python_ast(path) if path.endswith(".py") else None
-    here = PurePosixPath(path).parent
-    found: dict[str, dict[str, str]] = {}
-    for node in getattr(tree, "body", []):
-        if not isinstance(node, ast.ImportFrom) or not node.module or node.level > 1:
-            continue
-        module = node.module.replace(".", "/") + ".py"
-        sibling = (here / module).as_posix()
-        at = {c for c in ([sibling] if node.level else [module, sibling]) if c in ctx.files}
-        if len(at) == 1:
-            found.setdefault(at.pop(), {}).update({a.asname or a.name: a.name for a in node.names})
-    return found
 
 
 def excerpt(ctx, path: str, lines: list[str], hit_lines: list[int]) -> str:

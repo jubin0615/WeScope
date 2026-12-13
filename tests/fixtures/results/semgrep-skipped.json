@@ -264,7 +264,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -309,7 +308,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -354,7 +352,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -399,7 +396,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -435,7 +431,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -471,7 +466,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -507,7 +501,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -543,7 +536,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -564,7 +556,5 @@
     "skipped_files": 0
   },
   "repo": "home_me_projects_api_server-30c5fa98bb1e",
-  "ai": null,
-  "ai_coverage": [],
   "schema_version": 1
 }
