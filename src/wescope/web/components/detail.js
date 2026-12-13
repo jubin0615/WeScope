@@ -8,13 +8,8 @@ const DETAIL_TABS = ["fix", "why", "where", "meta"];
 const CONFIDENCE_KO = {
   flow: "흐름을 직접 확인했어요",
   absence: "보호 코드가 없어 보인다는 추정이에요",
-  ai_confirmed: "ChatGPT가 주변 코드로 확인했어요",
-  ai: "ChatGPT가 찾았어요",
-};
-const TRIAGE_KO = {
-  confirmed: "ChatGPT가 주변 코드로 확인했어요",
-  protected: "ChatGPT가 보호 코드를 찾았어요",
-  unclear: "ChatGPT도 판단하지 못했어요",
+  ai_confirmed: "ChatGPT가 주변 코드로 확인했어요",   // 예전 결과
+  ai: "ChatGPT가 찾았어요",                           // 예전 결과
 };
 let current = "fix";   // 고른 상세 탭은 다른 묶음을 골라도 유지
 
@@ -62,14 +57,6 @@ function whyTab(f) {
     f.limitations_ko && section("이 발견이 증명하지 않는 것", para(f.limitations_ko))];
 }
 
-const evidenceAt = (ev) => `${ev.file}:${ev.line_start}${ev.line_end > ev.line_start ? `-${ev.line_end}` : ""}`;
-
-// ChatGPT 의심 확인은 발견(위치)마다 따로다: 묶음의 첫 발견만이 아니라 위치마다 판정·근거를 보인다
-function triageLine(t) {
-  const text = [TRIAGE_KO[t.verdict], t.reason_ko].filter(Boolean).join(" — ") + (t.evidence ? ` (근거: ${evidenceAt(t.evidence)})` : "");
-  return h("p", { className: t.suggested === "dismiss" ? "notice-blue" : "muted", textContent: text });
-}
-
 function whereTab(group, firstScan) {
   return group.findings.map((f) => h("div", { className: "place" },
     h("p", { className: "place-head" },
@@ -77,13 +64,10 @@ function whereTab(group, firstScan) {
       f.severity !== group.severity && h("span", { className: sevClass(f.severity), textContent: f.severity }),
       !firstScan && f.change === "new" && h("span", { className: "tag tag-new", textContent: "NEW" })),
     f.location.line > 0 ? code(f.evidence) : h("p", { className: "muted", textContent: "파일 전체" }),
-    f.change === "unknown" && h("p", { className: "muted", textContent: CHANGE_KO.unknown }),
-    f.triage && triageLine(f.triage)));
+    f.change === "unknown" && h("p", { className: "muted", textContent: CHANGE_KO.unknown })));
 }
 
 function metaTab(f, names) {
-  const t = f.triage;
-  const ev = t?.evidence;
   const rows = [
     ["WS 영역", `${f.category} ${names.ws[f.category] ?? ""}`],
     ["OWASP", f.owasp ? `${f.owasp} ${names.owasp[f.owasp] ?? ""}` : "OWASP Top 10 범위 밖"],
@@ -92,11 +76,6 @@ function metaTab(f, names) {
     ["신뢰도", `${f.confidence} — ${CONFIDENCE_KO[f.confidence_source] ?? ""}`],
     f.source === "ai" && ["AI 발견", "ChatGPT가 찾은 위험 후보예요. 정적 분석으로는 확인하지 못했어요."],
     f.extra?.attack_scenario_ko && ["공격 시나리오", f.extra.attack_scenario_ko],
-    f.extra?.ai_also_ko && ["ChatGPT", f.extra.ai_also_ko],
-    t && ["ChatGPT 확인", [TRIAGE_KO[t.verdict], t.reason_ko].filter(Boolean).join(" — ")],
-    t?.impact_ko && ["영향", t.impact_ko],
-    ev && ["근거 위치", evidenceAt(ev)],
-    t?.note_ko && ["참고", t.note_ko],
     f.introduced_in && ["처음 발견", f.introduced_in.slice(0, 7)],
     ["규칙 ID", f.rule_id],
   ].filter(Boolean);
@@ -131,12 +110,10 @@ function ignoreNotice(group, tab, marked, ignores) {
     h("br"), `이유: ${reason || "적지 않음"}`);
 }
 
-function ignoreForm(unmarked, suggested, onSubmit, onCancel) {
-  const reason = h("textarea", { rows: 2, maxLength: 500, placeholder: "예: 상위 미들웨어에서 관리자 확인을 해요",
-    value: suggested?.reason_ko ?? "" });
+function ignoreForm(unmarked, onSubmit, onCancel) {
+  const reason = h("textarea", { rows: 2, maxLength: 500, placeholder: "예: 상위 미들웨어에서 관리자 확인을 해요" });
   const picks = unmarked.length > 1 ? unmarked.map((f) => {
-    // ChatGPT가 오탐을 제안한 묶음이면 제안한 위치만 미리 고른다 (나머지는 실제 취약점일 수 있음)
-    const box = h("input", { type: "checkbox", checked: !suggested || f.triage?.suggested === "dismiss" });
+    const box = h("input", { type: "checkbox", checked: true });
     box.dataset.fingerprint = f.fingerprint;
     return h("label", { className: "check" }, box, h("span", { className: "mono", textContent: place(f) }));
   }) : [];
@@ -160,7 +137,6 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
   const fix = groupFix(group);
   const marked = group.findings.filter((f) => ignores[f.fingerprint]);
   const unmarked = group.findings.filter((f) => !ignores[f.fingerprint]);
-  const suggested = group.findings.find((f) => f.triage?.suggested === "dismiss")?.triage;
   const error = h("p", { className: "error", hidden: true });
   const slot = h("div");
   const run = async (button, work) => {
@@ -185,9 +161,9 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
     open && fix?.diff && copyButton("diff 복사", () => fix.diff),
     open && unmarked.length > 0 && button(fix ? "다른 수정안" : "수정안 만들기", "btn",
       (b) => run(b, () => actions.makeFix(group.rule_id, Boolean(fix))), busy),
-    open && unmarked.length > 0 && button("오탐이에요", suggested ? "btn btn-suggest" : "btn btn-ghost", (b) => {
+    open && unmarked.length > 0 && button("오탐이에요", "btn btn-ghost", (b) => {
       b.hidden = true;
-      slot.replaceChildren(ignoreForm(unmarked, suggested,
+      slot.replaceChildren(ignoreForm(unmarked,
         (fingerprints, reason, submit) => run(submit, () => actions.ignore(fingerprints, reason)),
         () => { slot.replaceChildren(); b.hidden = false; }));
       slot.scrollIntoView({ block: "nearest" });   // 상세 맨 아래에 펼쳐져 화면 밖에 생기므로
@@ -199,8 +175,7 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
 export function renderDetail(el, { group, tab, firstScan, names, repo, result, ignores = {}, busy = false, actions }) {
   const f = group.findings[0];
   const fix = groupFix(group);
-  const suspect = fix?.instruction_suspect || group.findings.some((x) => x.triage?.instruction_suspect);
-  const suggested = tab !== "dismissed" && group.findings.some((x) => x.triage?.suggested === "dismiss");
+  const suspect = fix?.instruction_suspect;
   const head = h("header", { className: "detail-head" },
     h("p", { className: "detail-tags" },
       h("span", { className: sevClass(group.severity), textContent: group.severity }),
@@ -209,9 +184,7 @@ export function renderDetail(el, { group, tab, firstScan, names, repo, result, i
       group.findings.length > 1 && h("span", { className: "row-count", textContent: `${group.findings.length}곳` })),
     h("h2", { className: "detail-title", textContent: f.tech_name_ko }),
     h("p", { className: "muted", textContent: f.title_ko }),
-    suspect && h("p", { className: "notice-amber", textContent: "주의: 지시문 같은 텍스트가 있는 파일이에요" }),
-    suggested && h("p", { className: "notice-blue",
-      textContent: "ChatGPT가 보호 코드를 찾았어요. 위치 탭에서 어느 위치인지와 근거를 확인하고, 맞으면 [오탐이에요]로 표시하세요." }));
+    suspect && h("p", { className: "notice-amber", textContent: "주의: 지시문 같은 텍스트가 있는 파일이에요" }));
 
   if (tab === "fixed") {
     el.replaceChildren(head, h("p", { className: "notice-green", textContent: "직전 검사에 있었고 이번 검사에서 사라졌어요" }),

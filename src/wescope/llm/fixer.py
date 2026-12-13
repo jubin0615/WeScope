@@ -6,10 +6,8 @@ from wescope.llm.context import fix_payload
 from wescope.llm.guards import Redactor, map_strings
 from wescope.llm.verify import verify
 
-EFFORT = "high"              # 추론 강도 (AI.md §7: 수정안·보완 탐지는 높게)
+EFFORT = "high"              # 추론 강도 (AI.md §7)
 PROMPT_VERSION = "fix-2"     # fix-2: 이번 rule의 줄만 고친다 (실제 응답에서 다른 묶음의 비밀값 줄까지 고쳤다)
-AUTO_SEVERITIES = ("CRITICAL", "HIGH")
-AUTO_GROUPS = 5                       # 검사 중 자동으로 만드는 묶음 수 (스캔당 예산, AI.md §7)
 MAX_DIFF = 100_000
 _RANK = {"failed": 0, "partial": 1, "verified": 2}
 _FIELDS = {"summary_ko": str, "diff": str, "files": list, "behavior_change_ko": str, "follow_ups": list,

@@ -17,11 +17,10 @@ class Job:
     repo_id: str
     trigger: str
     status: str = "queued"            # queued / running / done / failed
-    stage: str | None = None          # collect / analyze / organize / ai / save
+    stage: str | None = None          # 검사: collect / analyze / organize / save, 수정안: fix / save
     error: str | None = None
     summary: dict | None = None
     rule_id: str | None = None        # 수정안 작업이면 그 묶음의 규칙
-    ai_progress: dict | None = None   # stage == "ai"일 때 {"task": triage|fix, "done", "total"} (확인·수정안 n/m)
     retry: bool = False               # [다른 수정안]
     version: int = 0                  # 바뀔 때마다 1 증가 (SSE가 변화를 알아챈다)
 
@@ -95,8 +94,8 @@ class Jobs:
                 job = self._pending.pop(next(iter(self._pending)))
                 self.current = job
             self._update(job, status="running")
-            def progress(stage, **detail):
-                self._update(job, stage=stage, ai_progress=detail or None)
+            def progress(stage):
+                self._update(job, stage=stage)
             try:
                 if job.rule_id:
                     result = self._fix(job.repo_id, job.scan_id, job.rule_id, retry=job.retry, progress=progress)

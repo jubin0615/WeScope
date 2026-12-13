@@ -234,13 +234,10 @@ def test_hook_needs_local_git_folder_and_global_settings(client, tmp_path):
     for path in ("/api/repos/nope/history", "/api/repos/nope/ignores"):
         assert client.get(path).status_code == 404
 
-    defaults = {"theme": "system", "ai_level": "deep", "ai_on_hook": False}
-    assert client.get("/api/settings").json() == defaults
+    assert client.get("/api/settings").json() == {"theme": "system"}
     assert client.post("/api/settings", json={"theme": "blue"}).status_code == 400
-    assert client.post("/api/settings", json={"ai_level": "max"}).status_code == 400
-    assert client.post("/api/settings", json={"theme": "dark"}).json() == {**defaults, "theme": "dark"}
-    assert client.post("/api/settings", json={"ai_on_hook": True}).json() == {**defaults, "theme": "dark",
-                                                                               "ai_on_hook": True}   # 보낸 항목만 바뀐다
+    assert client.post("/api/settings", json={"theme": "dark"}).json() == {"theme": "dark"}
+    assert client.post("/api/settings", json={"ai_level": "deep"}).json() == {"theme": "dark"}   # 없앤 설정은 버린다
     assert 'theme = "dark"' in (home() / "config.toml").read_text(encoding="utf-8")
 
 
@@ -284,9 +281,9 @@ def test_fix_api_attaches_fix_to_latest_scan(client, tmp_path, monkeypatch):
     now = [f for f in client.get(f"/api/scans/{first}").json()["findings"] if f["rule_id"] == "secret-hardcoded"]
     assert [f["fingerprint"] for f in now if f["fix"]] == [secrets[1]["fingerprint"]]
 
-    again = client.post("/api/scans", json={"repo_id": added["repo"]["id"]}).json()["scan_id"]   # AI 연결 후 검사
+    again = client.post("/api/scans", json={"repo_id": added["repo"]["id"]}).json()["scan_id"]
     busy = client.post(f"/api/scans/{first}/groups/config-cors-credentials/fix")   # 검사가 끝나면 first는 최신이 아니게 된다
     assert busy.status_code == 409 and "검사가 끝난 뒤" in busy.json()["detail"]
     wait(client, again)
-    assert client.get(f"/api/scans/{again}").json()["ai"]["fixes"]["verified"] == 1   # HIGH 묶음 자동 생성
+    assert not any(f["fix"] for f in client.get(f"/api/scans/{again}").json()["findings"])   # 검사는 수정안을 만들지 않는다
     assert client.post(url).status_code == 409                          # 예전 검사에는 만들지 않는다

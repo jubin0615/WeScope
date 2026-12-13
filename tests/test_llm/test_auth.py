@@ -215,17 +215,13 @@ class Stalls(io.BytesIO):
 
 
 @pytest.mark.parametrize("broken", [lambda body: Stalls(), lambda body: Response(200, b"data: {not json\n")])
-def test_broken_response_stops_ai_but_keeps_the_scan(server, openai, monkeypatch, tmp_path, broken):
-    """읽는 도중의 네트워크·형식 오류도 LLMError로: AI 단계만 멈추고 정적 결과는 남는다."""
-    from conftest import materialize
-    from wescope.collector.snapshot import Target
-    from wescope.scan import run_scan
-    monkeypatch.setattr("wescope.analyzers.semgrep.find_semgrep", lambda: None)
+def test_broken_response_is_an_llm_error(server, openai, broken):
+    """읽는 도중의 네트워크·형식 오류도 LLMError(error)로: 수정안 하나만 실패하고 서버 작업은 계속된다."""
     log_in(server, openai)
     openai.responses = broken
-    root, _ = materialize("vuln_flask", tmp_path)
-    result = run_scan(Target("folder", str(root)), ai=connected())
-    assert result.findings and result.ai["error"]["kind"] == "error" and result.ai["fixes"]["failed"] == 0
+    with pytest.raises(LLMError) as error:
+        connected().ask("지시", {"task": "fix"}, "low")
+    assert error.value.kind == "error"
 
 
 def test_stream_must_complete_and_be_a_json_object():

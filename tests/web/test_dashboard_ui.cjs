@@ -48,7 +48,7 @@ test("탭: FIXED·오탐은 전체에서 빠지고 각 탭에만", async () => {
   assert.deepEqual(ids("dismissed").sort(), ["F-006", "F-023"]);
   assert.deepEqual(ids("new"), ["F-016"]);
   for (const id of ["F-024", "F-006", "F-023"]) assert.ok(!ids("all").includes(id), id);
-  assert.equal(tabCounts(result.findings).ai, 0);
+  assert.deepEqual(Object.keys(tabCounts(result.findings)), ["all", "new", "fixed", "dismissed"]);
 });
 
 test("요약 숫자와 전체 탭이 같은 발견을 센다 (샘플 6개)", async () => {
@@ -142,23 +142,23 @@ test("프롬프트: 수정안이 있으면 검증 상태와 diff·코드 밖에�
   assert.match(none, /\n수정 방법: /);
 });
 
-test("목록: 수정안 검증 상태와 AI 탭 (ChatGPT가 찾음 · 확인함)", async () => {
+test("목록: 수정안 검증 상태, 예전 결과의 AI 발견 태그", async () => {
   const { groups, groupFix, VERIFY, tags } = await load("components/list.js");
   const { findings } = fixture("with-fix.json");
   const all = groups(findings, "all");
   assert.equal(VERIFY[groupFix(all.find((g) => g.rule_id === "config-weak-secret")).verification][0], "✓ 검증됨");
   assert.equal(groupFix(all.find((g) => g.rule_id === "inject-sql")), null);
-  assert.deepEqual(groups(findings, "ai").map((g) => g.rule_id), ["ai-price-tampering", "authz-idor"]);
-  assert.deepEqual(tags(all[0], "all", true), ["AI"]);
+  assert.deepEqual(tags(all[0], "all", true), ["AI"]);   // with-fix.json에 남긴 예전 ChatGPT 보완 탐지 발견
 });
 
-test("진행 표시: ChatGPT 단계와 진행 수", async () => {
-  const { progressLabel, STAGES } = await load("components/topbar.js");
-  assert.deepEqual(STAGES.map(([k]) => k), ["collect", "analyze", "organize", "ai", "save"]);
+test("진행 표시: 검사 단계와 수정안 단계", async () => {
+  const { progressLabel, STAGES, FIX_STAGES } = await load("components/topbar.js");
+  assert.deepEqual(STAGES.map(([k]) => k), ["collect", "analyze", "organize", "save"]);
+  assert.deepEqual(FIX_STAGES.map(([k]) => k), ["fix", "save"]);
   assert.equal(progressLabel({ status: "queued", stage: null }), "대기 중…");
-  assert.equal(progressLabel({ status: "running", stage: "analyze", ai_progress: null }), "정적 분석 중…");
-  assert.equal(progressLabel({ status: "running", stage: "ai", ai_progress: { task: "fix", done: 3, total: 5 } }), "ChatGPT 분석 중… 수정안 3/5");
-  assert.equal(progressLabel({ status: "running", stage: "ai", ai_progress: null }), "ChatGPT 분석 중…");
+  assert.equal(progressLabel({ status: "running", stage: "analyze" }), "정적 분석 중…");
+  assert.equal(progressLabel({ status: "running", stage: "fix", rule_id: "inject-sql" }), "ChatGPT 수정안 중…");
+  assert.equal(progressLabel({ status: "running", stage: "save", rule_id: "inject-sql" }), "저장 중…");
 });
 
 test("diff 줄 색과 설정 창 제외 패턴 정리", async () => {

@@ -7,10 +7,11 @@ def compare(current, previous, partial_files, commit, excluded=(), unchecked=lam
 
     excluded: 이번에 제외 패턴으로 뺀 파일·'폴더/'. 그 안의 이전 발견은 고친 게 아니라 검사 범위에서 뺀 것이므로
     fixed로 싣지 않고 결과에서 뺀다.
-    unchecked(이전 발견): 이번에 그 발견을 찾는 검사를 하지 않았으면 True. 사라졌어도 고친 게 아니라 확인 불가(unknown)다
-    (예: ChatGPT 보완 탐지로 찾은 발견인데 이번엔 AI를 쓰지 않았거나 그 파일을 검토하지 못함).
+    unchecked(이전 발견): 이번에 그 발견을 확인할 수 없었으면 True. 사라졌어도 고친 게 아니라 확인 불가(unknown)다
+    (예: 쿠키 설정 값이 이번엔 실행할 때 정해져 코드로 판단할 수 없음).
+    예전 ChatGPT 보완 탐지 발견(source "ai")은 이제 찾지 않으므로 고쳐짐·확인 불가로도 싣지 않고 뺀다.
     """
-    before = {f.fingerprint: f for f in (previous.findings if previous else []) if f.change != "fixed"}
+    before = {f.fingerprint: f for f in (previous.findings if previous else []) if f.change != "fixed" and f.source != "ai"}
     now = {f.fingerprint for f in current}
     for f in current:
         prev = before.get(f.fingerprint)

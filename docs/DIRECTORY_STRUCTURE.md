@@ -17,7 +17,7 @@ WeScope/
 │   ├── PRD.md                    # 무엇을 왜 만드는가
 │   ├── ARCHITECTURE.md           # 구조와 데이터 모델
 │   ├── HOW_IT_WORKS.md           # 단계별 동작 (코드 수준)
-│   ├── AI.md                     # ChatGPT 분석 (보완 탐지·수정안 생성·검증)
+│   ├── AI.md                     # ChatGPT 수정안 생성·검증
 │   ├── DASHBOARD.md              # 대시보드 화면 설계
 │   ├── RULES.md                  # 탐지 규칙 카탈로그 (WS·CWE·OWASP)
 │   ├── DIRECTORY_STRUCTURE.md    # 이 문서
@@ -119,23 +119,20 @@ WeScope/
 │       │       ├── config-cors.yml        # JS 쪽 CORS·쿠키·오류 노출
 │       │       └── llm-flows.yml          # (M3) llm-prompt-injection · llm-output-sink
 │       │
-│       ├── llm/                  # ChatGPT 분석 (M3) — AI.md 기준
+│       ├── llm/                  # ChatGPT 수정안 — AI.md 기준 (검사에는 쓰지 않음)
 │       │   ├── __init__.py
 │       │   ├── auth.py           # Sign in with ChatGPT, 토큰 저장·갱신
-│       │   ├── client.py         # Responses API 호출, JSON 스키마 응답, 429·403 처리, 동시 요청 제한
-│       │   ├── guards.py         # 보내기 전(민감 파일 제외·비밀값 자리표시·지시문 표시), 받은 뒤(분류 불변·하향 제한)
-│       │   ├── context.py        # 맥락 수집: 수정안용·확인용·보완 탐지용 패키지
-│       │   ├── review_targets.py # 보완 탐지 대상 선정 (인증·인가·결제·대량 할당·파일 간 흐름·LLM·미지원 언어)
-│       │   ├── review.py         # 의심 발견 확인 + 보완 탐지 + 환각 방지 검증
+│       │   ├── chatgpt.py        # Responses API 호출 (SSE 스트림), 429·403 처리
+│       │   ├── client.py         # 클라이언트 인터페이스(ask)·LLMError, 로그인했으면 클라이언트를 돌려줌
+│       │   ├── cache.py          # ~/.wescope/ai-cache (코드 해시 기준), 요청 수·캐시 적중 집계
+│       │   ├── context.py        # 수정안용 맥락 수집 (파일 전체 또는 발견을 둘러싼 함수 발췌)
+│       │   ├── guards.py         # 비밀값 자리표시·지시문 표시, diff 머리줄·경로 검사
 │       │   ├── fixer.py          # 수정안 생성, 실패 시 재요청
-│       │   ├── verify.py         # 임시 사본 적용 · 문법 검사 · 탐지기 재실행 → verified / partial / failed
-│       │   ├── prompts.py        # 작업별 지시문·응답 스키마 (프롬프트 버전 관리)
-│       │   ├── budget.py         # 스캔당 요청 상한·우선순위
-│       │   └── cache.py          # ~/.wescope/ai-cache (코드 해시 기준)
+│       │   └── verify.py         # 임시 사본 적용 · 문법 검사 · 탐지기 재실행 → verified / partial / failed
 │       │
 │       ├── models/
 │       │   ├── __init__.py
-│       │   ├── finding.py        # Severity, Confidence, Location, Triage, Finding
+│       │   ├── finding.py        # Severity, Confidence, Location, Finding
 │       │   └── scan_result.py    # ScanResult, CoverageRow, AnalyzerStatus, JSON 입출력
 │       │
 │       ├── store/
@@ -221,7 +218,6 @@ WeScope/
 │       ├── vuln_express/         # 같은 취약점의 Express 앱
 │       ├── vuln_django/          # 같은 취약점의 Django 앱 (urls.py·함수/클래스 view·제네릭 뷰·DRF ViewSet·settings)
 │       ├── vuln_next/            # (M3~) Next.js + Supabase + LLM 라우트
-│       ├── vuln_logic/           # (M3) 정적 분석으로 못 찾는 취약점: IDOR·대량 할당·금액 변조·파일 간 SQL 흐름 (AI 보완 탐지 측정용)
 │       ├── results/              # 샘플 결과 JSON (대시보드 트랙이 엔진 없이 화면 개발)
 │       ├── secrets_zoo/          # 비밀값 노출 경로 모음 (.env, 키 파일, CI, Docker …)
 │       └── expected/             # fixture별 기대 rule_id·위치 목록

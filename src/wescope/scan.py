@@ -1,42 +1,31 @@
 """run_scan(): 파이프라인 조립. 서버 작업 큐·hook·테스트가 모두 이 함수를 부른다.
 
 엔진은 저장소(store)·설정 파일을 모른다. 직전 결과·오탐 지문·꺼 둔 규칙은 scan_repo()가 store에서 읽어 넘긴다.
-ChatGPT 보완 탐지(심층)는 compare 앞(새 발견도 직전 결과와 비교), 의심 확인 → 수정안은 compare 뒤·aggregate 앞
-(ARCHITECTURE §2의 5·8번). 체인(6번)은 B8-4.
+검사에는 ChatGPT를 쓰지 않는다. 수정안은 사용자가 대시보드에서 누를 때만 fix_group()이 만든다.
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
-import copy
 import threading
 
 from wescope.analyzers.registry import analyzers
 from wescope.collector.context import collect
 from wescope.collector.snapshot import Target
-from wescope.engine.aggregate import aggregate, new_scan_id
+from wescope.engine.aggregate import aggregate
 from wescope.engine.compare import compare
-from wescope.engine.normalize import normalize, sort_key
+from wescope.engine.normalize import normalize
 from wescope.engine.runner import run_all
-from wescope.llm import analyze, fixer, review
+from wescope.llm import fixer
 from wescope.llm import client as llm_client
 from wescope.llm.cache import Session
 from wescope.llm.client import LLMError
 from wescope.models.scan_result import ScanResult
-from wescope.store import config, history, results
+from wescope.store import history, results
 from wescope.store.lock import scan_lock
 
-# 진행 단계 (대시보드 상태 문장 자리에 표시): 파일 수집 → 정적 분석 → 정리 → ChatGPT 분석(연결했을 때) → 저장
-STAGES = ("collect", "analyze", "organize", "ai", "save")
+# 진행 단계 (대시보드 상태 문장 자리에 표시). 검사: collect → analyze → organize → save, 수정안: fix → save
 
 
-def _quiet(stage: str, **detail):
+def _quiet(stage: str):
     pass
-
-
-def ai_client(trigger: str):
-    """이번 검사에 쓸 ChatGPT. 설정에서 껐거나, 커밋 자동 검사인데 동의하지 않았거나, 로그인 전이면 None."""
-    settings = config.load()
-    if settings["ai_level"] == "off" or (trigger == "hook" and not settings["ai_on_hook"]):
-        return None
-    return llm_client.connected()
 
 
 def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, progress=_quiet) -> ScanResult:
@@ -45,69 +34,33 @@ def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, pro
     if repo is None:
         raise KeyError(f"연결되지 않은 저장소: {repo_id}")
     target = Target(repo["kind"], repo["location"], repo["branch"], tuple(repo["excludes"]))
-    def save(result):
-        results.save(result)
-        history.record_scan(result)
-
-    # ChatGPT를 쓰면 정적 결과를 먼저 저장한다: 대시보드가 ai 단계에서 바로 보여 주고, 끝나면(done) 같은 id로 덮어쓴 것을 다시 읽는다.
-    # 서버 작업(progress를 넘김)일 때만: 서버 없이 도는 커밋 자동 검사는 끝을 알릴 작업이 없어, 그사이 연 화면이 같은 id의
-    # 정적 결과에 머문다 (state의 latest_scan이 바뀌지 않음)
-    tracked = progress is not _quiet
     with scan_lock():
         result = run_scan(target, previous=results.latest(repo_id), ignored=history.ignored(repo_id),
                           disabled=frozenset(repo["disabled_rules"]), trigger=trigger, strict=strict,
-                          scan_id=scan_id, progress=progress, ai=ai_client(trigger),
-                          ai_level=config.load()["ai_level"], on_static=save if tracked else None)
+                          scan_id=scan_id, progress=progress)
         progress("save")
-        save(result)
+        results.save(result)
+        history.record_scan(result)
     return result
 
 
 def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=frozenset(), disabled=frozenset(),
-             trigger="manual", strict=False, scan_id=None, progress=_quiet, ai=None, ai_level="deep",
-             on_static=None) -> ScanResult:
-    """저장 없이 검사만 한다 (테스트·수정안 검증용). ai가 있으면 의심 발견을 확인하고 CRITICAL·HIGH 묶음에 수정안을 붙인다.
-    on_static(결과): ai가 있을 때 ChatGPT 분석 전에 정적 검사만의 결과(같은 scan_id)로 한 번 부른다."""
+             trigger="manual", strict=False, scan_id=None, progress=_quiet) -> ScanResult:
+    """저장 없이 검사만 한다 (테스트·수정안 검증용)."""
     progress("collect")
     with collect(target) as ctx:
         progress("analyze")
         hits, statuses = run_all(ctx, analyzers(), strict=strict)
         progress("organize")
         findings = normalize(hits, ctx)
-        run = analyze.Run(ai, ai_level) if ai is not None else None
 
-        def unchecked(old):
-            if old.source == "ai":
-                return run is None or not run.saw(old.location.file, old.location.line)
+        def unchecked(old):   # 값이 실행할 때 정해지는 쿠키 설정은 사라져도 고쳐짐이 아니라 확인 불가
             return (old.rule_id == "config-cookie-flags" and old.location.line > 0
                     and (old.location.file, old.extra.get("kind")) in ctx.uncertain_settings)
 
-        if run is not None and on_static is not None:
-            scan_id = scan_id or new_scan_id()      # 먼저 넘기는 결과와 최종 결과가 같은 id여야 덮어쓴다
-            # ChatGPT 분석은 수 분 걸린다: 정적 결과를 먼저 넘겨 화면에 띄운다. 직전 AI 발견은 아직 확인 전이라 unknown.
-            # aggregate·compare가 발견을 고치므로 사본으로 만든다
-            early = compare(copy.deepcopy(findings), previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
-                            unchecked=unchecked)
-            on_static(aggregate(early, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
-                                repo=target.repo_id, baseline_scan=previous.scan_id if previous else None,
-                                scan_id=scan_id))
-        if run is not None:
-            progress("ai")
-            ai_hits = run.review(findings, ctx, progress=progress)
-            findings = sorted(findings + review.adopt(normalize(ai_hits, ctx)), key=sort_key)
-        # 직전 AI 발견은 이번에 그 줄을 모델에 보냈을 때만 고쳐짐·그대로를 판단한다. 아니면 확인 불가
-        findings = compare(findings, previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
-                           unchecked=unchecked)
-        summary = None
-        if run is not None:
-            progress("ai")
-            summary = run.check_and_fix(findings, ctx, _rescanner(statuses, ctx.source["git"]), progress=progress,
-                                        skip=lambda f: f.fingerprint in ignored or f.rule_id in disabled)
-        result = aggregate(findings, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
-                           repo=target.repo_id, baseline_scan=previous.scan_id if previous else None, scan_id=scan_id)
-        result.ai_coverage = run.coverage if run else []
-        result.ai = summary
-        return result
+        findings = compare(findings, previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded, unchecked=unchecked)
+        return aggregate(findings, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
+                         repo=target.repo_id, baseline_scan=previous.scan_id if previous else None, scan_id=scan_id)
 
 
 def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress=_quiet) -> ScanResult:
@@ -127,7 +80,7 @@ def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress
     same = [f for f in result.findings if f.rule_id == rule_id]
     previous = next((f.fix for f in same if f.fix), None)
     rejected = previous["diff"] if retry and previous else None
-    progress("ai", task="fix", done=0, total=1)
+    progress("fix")
     with collect(Target(repo["kind"], repo["location"], repo["branch"], tuple(repo["excludes"]))) as ctx:
         run_all(ctx, [a for a in analyzers() if a.id == "secrets"])   # 보내기 전에 가릴 비밀값을 다시 찾는다
         rescan = _rescanner(result.analyzers, ctx.source["git"])

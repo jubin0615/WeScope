@@ -39,8 +39,6 @@ class ScanResult:
     findings: list[Finding]
     summary: dict
     repo: str | None = None
-    ai: dict | None = None
-    ai_coverage: list[CoverageRow] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION
 
     def to_json(self) -> str:
@@ -51,14 +49,17 @@ class ScanResult:
         data = json.loads(text)
         if data.get("schema_version") != SCHEMA_VERSION:
             raise ValueError(f"지원하지 않는 결과 형식: {data.get('schema_version')}")
+        for key in ("ai", "ai_coverage"):           # 예전 ChatGPT 분석 결과 (지금은 만들지 않음)
+            data.pop(key, None)
         data["analyzers"] = [AnalyzerStatus(**a) for a in data["analyzers"]]
-        for key in ("coverage", "owasp_coverage", "ai_coverage"):
+        for key in ("coverage", "owasp_coverage"):
             data[key] = [CoverageRow(**row) for row in data[key]]
         data["findings"] = [_finding(f) for f in data["findings"]]
         return cls(**data)
 
 
 def _finding(data: dict) -> Finding:
+    data.pop("triage", None)                        # 예전 ChatGPT 의심 확인 결과
     data["location"] = Location(**data["location"])
     if data["scope"]:
         scope = data["scope"]

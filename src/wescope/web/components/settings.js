@@ -2,18 +2,13 @@
 import { h } from "../dom.js";
 
 const TABS = [["project", "이 프로젝트"], ["chatgpt", "ChatGPT"], ["screen", "화면"], ["data", "데이터"]];
-const AI_LEVELS = [
-  ["deep", "심층", "기본 + 정적 분석이 놓치는 업무 로직·결제·파일 간 흐름 검토"],
-  ["basic", "기본", "의심 발견 확인 + 수정안 (CRITICAL·HIGH 자동, 나머지는 요청할 때)"],
-  ["off", "끔", "정적 분석만 (규칙의 기본 설명·수정 예시)"],
-];
 const THEMES = [["system", "시스템 설정 따라가기"], ["light", "라이트"], ["dark", "다크"]];
 // AI.md §8 — 바꿀 때는 그 표도 함께
 const SENT = [
-  ["발견이 있는 함수와 관련 정의", "저장소 전체"],
-  ["보완 탐지 대상으로 고른 파일 (인증·결제·인가 등)", ".env·키·인증 파일"],
-  ["파일 경로 목록, 프레임워크·라이브러리 이름과 버전", "탐지된 비밀값 (자리표시로 대체)"],
-  ["정적 분석 결과 요약", "We-Scope 이력·다른 프로젝트 정보"],
+  ["고칠 발견이 있는 파일 (작으면 전체, 크면 발견을 둘러싼 함수)", "저장소 전체"],
+  ["package.json·requirements.txt 같은 의존성 목록", ".env·키·인증 파일"],
+  ["그 규칙의 설명과 발견 위치", "탐지된 비밀값 (자리표시로 대체)"],
+  ["", "We-Scope 이력·다른 프로젝트 정보"],
 ];
 
 // 한 줄에 패턴 하나. 빈 줄은 버린다 (서버도 같은 정리를 한다)
@@ -21,7 +16,7 @@ export const parseLines = (text) => text.split(/\r?\n/).map((line) => line.trim(
 
 export function sendTable() {
   return h("table", { className: "coverage send-table" },
-    h("thead", {}, h("tr", {}, h("th", { textContent: "보냄 (AI 분석을 켰을 때)" }), h("th", { textContent: "보내지 않음" }))),
+    h("thead", {}, h("tr", {}, h("th", { textContent: "보냄 ([수정안 만들기]를 눌렀을 때)" }), h("th", { textContent: "보내지 않음" }))),
     h("tbody", {}, ...SENT.map(([yes, no]) => h("tr", {}, h("td", { textContent: yes }), h("td", { textContent: no })))));
 }
 
@@ -112,18 +107,9 @@ function projectPanel({ api, repo, rules, onRepo }) {
     ...(hook ?? []));
 }
 
-function chatgptPanel({ api, auth, settings, onAuth, onSettings, connectChatGPT }) {
+function chatgptPanel({ api, auth, onAuth, connectChatGPT }) {
   const panel = h("section");
   const note = feedback();
-  const change = async (body, revert) => {
-    note.clear();
-    try {
-      onSettings(await api("/api/settings", { method: "POST", body }));
-    } catch (err) {
-      revert();
-      note.fail(err);
-    }
-  };
   const status = (current) => {
     const ready = current?.state === "ready";
     const button = ready
@@ -145,17 +131,9 @@ function chatgptPanel({ api, auth, settings, onAuth, onSettings, connectChatGPT 
       button);
     return line;
   };
-  const hookBox = h("input", { type: "checkbox", checked: settings.ai_on_hook });
-  hookBox.addEventListener("change", () => change({ ai_on_hook: hookBox.checked }, () => { hookBox.checked = !hookBox.checked; }));
   panel.append(
     h("h3", { textContent: "로그인" }), status(auth),
-    h("h3", { textContent: "분석 수준" }),
-    radios("ai_level", AI_LEVELS, settings.ai_level, (level) => {
-      const before = settings.ai_level;
-      change({ ai_level: level }, () => { panel.querySelector(`input[value="${before}"]`).checked = true; });
-    }),
-    h("label", { className: "check" }, hookBox,
-      h("span", { textContent: "커밋 자동 검사에서도 ChatGPT 사용 (자리에 없는 동안 구독 사용량을 써요)" })),
+    h("p", { className: "muted small", textContent: "검사는 ChatGPT 없이 이 PC에서만 해요. ChatGPT는 위험 후보에서 [수정안 만들기]를 누를 때만 써요." }),
     note,
     h("h3", { textContent: "어디로 무엇을 보내나요" }), sendTable(),
     h("p", { className: "muted small", textContent: "ChatGPT로는 위 표의 왼쪽만 보내요. 결과는 이 PC에만 저장해요." }));

@@ -261,7 +261,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -297,7 +296,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": {
         "summary_ko": "하드코딩된 Flask SECRET_KEY를 환경변수에서 읽도록 바꿨어요.",
         "diff": "--- a/app.py\n+++ b/app.py\n@@ -17,3 +17,3 @@\n # expect: config-weak-secret\n-app.config[\"SECRET_KEY\"] = \"dev\"\n+app.config[\"SECRET_KEY\"] = os.environ[\"SECRET_KEY\"]\n # expect: config-cors-credentials\n",
@@ -360,7 +358,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -398,7 +395,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -436,7 +432,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -474,7 +469,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -519,16 +513,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": {
-        "verdict": "confirmed",
-        "suggested": null,
-        "reason_ko": "get_order는 로그인만 확인하고 주문의 user_id가 현재 사용자인지 보지 않아요. 다른 파일에서도 소유자 확인을 찾지 못했어요.",
-        "impact_ko": "로그인한 사용자가 주소의 주문 번호만 바꿔 다른 사람의 주문 정보를 볼 수 있어요.",
-        "evidence": null,
-        "note_ko": null,
-        "instruction_suspect": false,
-        "cache_key": "4b1f0e9c2d7a6b5e8f3c1a0d9e8b7c6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c"
-      },
       "fix": null,
       "chain": null,
       "related": []
@@ -573,20 +557,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": {
-        "verdict": "protected",
-        "suggested": "dismiss",
-        "reason_ko": "Blueprint 전체에 before_request로 관리자 확인이 걸려 있어 이 라우트도 관리자만 호출할 수 있어요.",
-        "impact_ko": "",
-        "evidence": {
-          "file": "app/admin/__init__.py",
-          "line_start": 12,
-          "line_end": 15
-        },
-        "note_ko": null,
-        "instruction_suspect": false,
-        "cache_key": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b"
-      },
       "fix": null,
       "chain": null,
       "related": []
@@ -631,16 +601,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": {
-        "verdict": "unclear",
-        "suggested": null,
-        "reason_ko": "앱 생성 코드가 보낸 파일에 없어 전역 인증 미들웨어가 있는지 판단할 수 없어요.",
-        "impact_ko": "",
-        "evidence": null,
-        "note_ko": null,
-        "instruction_suspect": false,
-        "cache_key": "1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d"
-      },
       "fix": null,
       "chain": null,
       "related": []
@@ -676,7 +636,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": {
         "summary_ko": "subprocess 호출을 인자 목록 방식으로 바꿨어요.",
         "diff": "--- a/app.py\n+++ b/app.py\n@@ -68,3 +68,3 @@\n",
@@ -733,7 +692,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -769,7 +727,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -805,7 +762,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -841,7 +797,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -877,7 +832,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -913,7 +867,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -949,7 +902,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -988,7 +940,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1024,7 +975,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1060,7 +1010,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1096,7 +1045,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1132,7 +1080,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1168,7 +1115,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1204,7 +1150,6 @@
       "change": "new",
       "introduced_in": null,
       "status": "open",
-      "triage": null,
       "fix": null,
       "chain": null,
       "related": []
@@ -1225,58 +1170,5 @@
     "skipped_files": 0
   },
   "repo": "home_me_projects_shop-09000739e5fb",
-  "ai": {
-    "level": "deep",
-    "model": "gpt-5",
-    "requests": 16,
-    "cache_hits": 0,
-    "review": {
-      "targets": 4,
-      "found": 1,
-      "merged": 1,
-      "discarded": 1,
-      "remaining": 0
-    },
-    "triage": {
-      "confirmed": 1,
-      "protected": 1,
-      "unclear": 1,
-      "remaining": 0
-    },
-    "fixes": {
-      "verified": 1,
-      "partial": 0,
-      "failed": 4
-    },
-    "budget_exceeded": true,
-    "remaining_groups": 7,
-    "error": null
-  },
-  "ai_coverage": [
-    {
-      "code": "AI-AUTHZ",
-      "state": "reviewed",
-      "findings": 0,
-      "notes": []
-    },
-    {
-      "code": "AI-PAYMENT",
-      "state": "reviewed",
-      "findings": 1,
-      "notes": []
-    },
-    {
-      "code": "AI-FLOW",
-      "state": "not_applicable",
-      "findings": 0,
-      "notes": []
-    },
-    {
-      "code": "AI-LANG",
-      "state": "not_applicable",
-      "findings": 0,
-      "notes": []
-    }
-  ],
   "schema_version": 1
 }
