@@ -75,12 +75,19 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
         progress("organize")
         findings = normalize(hits, ctx)
         run = analyze.Run(ai, ai_level) if ai is not None else None
+
+        def unchecked(old):
+            if old.source == "ai":
+                return run is None or not run.saw(old.location.file, old.location.line)
+            return (old.rule_id == "config-cookie-flags" and old.location.line > 0
+                    and (old.location.file, old.extra.get("kind")) in ctx.uncertain_settings)
+
         if run is not None and on_static is not None:
             scan_id = scan_id or new_scan_id()      # 먼저 넘기는 결과와 최종 결과가 같은 id여야 덮어쓴다
             # ChatGPT 분석은 수 분 걸린다: 정적 결과를 먼저 넘겨 화면에 띄운다. 직전 AI 발견은 아직 확인 전이라 unknown.
             # aggregate·compare가 발견을 고치므로 사본으로 만든다
             early = compare(copy.deepcopy(findings), previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
-                            unchecked=lambda old: old.source == "ai")
+                            unchecked=unchecked)
             on_static(aggregate(early, statuses, ctx, ignored=ignored, disabled=disabled, trigger=trigger,
                                 repo=target.repo_id, baseline_scan=previous.scan_id if previous else None,
                                 scan_id=scan_id))
@@ -89,9 +96,8 @@ def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=froz
             ai_hits = run.review(findings, ctx, progress=progress)
             findings = sorted(findings + review.adopt(normalize(ai_hits, ctx)), key=sort_key)
         # 직전 AI 발견은 이번에 그 줄을 모델에 보냈을 때만 고쳐짐·그대로를 판단한다. 아니면 확인 불가
-        saw = run.saw if run else (lambda path, line: False)
         findings = compare(findings, previous, ctx.partial_files, ctx.source.get("commit"), ctx.excluded,
-                           unchecked=lambda old: old.source == "ai" and not saw(old.location.file, old.location.line))
+                           unchecked=unchecked)
         summary = None
         if run is not None:
             progress("ai")
@@ -136,7 +142,7 @@ def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress
 
 def _rescanner(statuses, git: bool):
     """수정안을 적용한 사본을 같은 탐지기로 다시 검사하는 함수 (llm.verify가 부른다).
-    원래 검사에서 끝까지 돈(ok) 탐지기가 이번에 실패·일부만 돌면 그 id를 함께 돌려준다.
+    끝까지 돈(ok) 탐지기가 이번에 실패·일부만 돌면 그 id를 돌려준다. 값이 미확정인 쿠키 설정도 별도로 넘긴다.
     git: 원래 대상이 Git 저장소였는지. 사본에는 .git이 없어 넘기지 않으면 .gitignore 검사가 아예 돌지 않는다.
     shortcut: 하위 폴더 연결이면 루트 쪽 .gitignore를 사본에서 볼 수 없어 이미 막은 패턴도 빠졌다고 보고 partial이 될 수 있다."""
     finished = {s.id for s in statuses if s.status == "ok"}
@@ -146,5 +152,6 @@ def _rescanner(statuses, git: bool):
         with one_at_a_time, collect(Target("folder", str(folder))) as ctx:
             ctx.source["git"] = git
             hits, after = run_all(ctx, analyzers())
-            return normalize(hits, ctx), sorted(s.id for s in after if s.id in finished and s.status != "ok")
+            incomplete = sorted(s.id for s in after if s.id in finished and s.status != "ok")
+            return normalize(hits, ctx), incomplete, ctx.uncertain_settings
     return rescan

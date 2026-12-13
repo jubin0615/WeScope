@@ -46,6 +46,7 @@ class ScanContext:
     secrets: SecretRegistry = field(default_factory=SecretRegistry)
     profile: AppProfile = field(default_factory=AppProfile)
     partial_files: set[str] = field(default_factory=set)
+    uncertain_settings: set[tuple[str, str]] = field(default_factory=set)  # 파일과 정적으로 판단할 수 없는 쿠키 설정 이름
     _texts: dict = field(default_factory=dict, repr=False)
     _asts: dict = field(default_factory=dict, repr=False)
 

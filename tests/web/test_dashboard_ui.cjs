@@ -77,6 +77,18 @@ test("위치 표기: 라우트 > 파일:줄 > 파일", async () => {
   assert.equal(where({ location: { file: ".env", line: 0, route: null } }), ".env");
 });
 
+test("상세 위치에서 같은 줄의 세션 쿠키 경고는 설정 이름으로 구분한다", async () => {
+  const { place } = await load("components/prompt.js");
+  const finding = { rule_id: "config-cookie-flags", location: { file: "app.py", line: 8 } };
+  for (const kind of ["SESSION_COOKIE_SECURE", "SESSION_COOKIE_HTTPONLY"]) {
+    assert.equal(place({ ...finding, extra: { kind } }), `app.py:8 · ${kind}`);
+  }
+  assert.equal(place(finding), "app.py:8");
+  assert.equal(place({ ...finding, extra: { kind: "<임의의 값>" } }), "app.py:8");
+  assert.equal(place({ ...finding, rule_id: "another-rule", extra: { kind: "SESSION_COOKIE_SECURE" } }), "app.py:8");
+  assert.equal(place({ ...finding, location: { file: "settings.py", line: 0 }, extra: { kind: "SESSION_COOKIE_SECURE" } }), "settings.py");
+});
+
 test("상태 문장 시각: 방금 · n분 전 · n시간 전 · 날짜", async () => {
   const { relTime } = await load("components/topbar.js");
   const now = new Date(2026, 10, 25, 15, 0).getTime();
