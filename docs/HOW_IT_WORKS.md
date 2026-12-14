@@ -273,18 +273,25 @@ for node in ast.walk(tree):
 
 적용되지 않는 영역은 검사 범위에서 "해당 없음"으로 표시된다.
 
-### 라우트 접두어 — 지금의 한계
+### 라우트 접두어
 
-라우트 경로는 데코레이터·등록 호출에 적힌 문자열 그대로다. 접두어는 **Django `include()`만** 합친다.
+라우트 경로에는 등록할 때 붙는 접두어까지 합친다. 저장소 전체를 본 뒤에 붙이므로 Blueprint·router를 다른 파일에서 만들어 import해 등록해도 이어진다.
 
-| 프레임워크 | 접두어가 붙는 곳 | 지금 |
+| 프레임워크 | 접두어가 붙는 곳 | 합치는 방식 |
 |---|---|---|
-| Django | `path("api/", include("app.urls"))` | ✅ 합침 |
-| Flask | `Blueprint(..., url_prefix="/api")`, `app.register_blueprint(bp, url_prefix="/api")` | ❌ `@bp.route("/users")`가 `/users`로 남음 |
-| FastAPI | `APIRouter(prefix=...)`, `app.include_router(r, prefix=...)` | ❌ |
-| Express | `app.use("/api", router)` | ❌ |
+| Django | `path("api/", include("app.urls"))`, `include(router.urls)` | include를 따라 이어 붙임 |
+| Flask | `Blueprint(..., url_prefix="/api")`, `app.register_blueprint(bp, url_prefix="/v1")`, 중첩 Blueprint | 등록할 때 준 `url_prefix`가 Blueprint 것을 덮는다 (Flask 동작과 같게) |
+| FastAPI | `APIRouter(prefix="/items")`, `app.include_router(r, prefix="/api")` | include 접두어 + router 접두어 (`/api/items/...`) |
+| Express | `app.use("/api", router)`, `app.use("/api", require("./routes/api"))`, `import r from "./routes/r"` | mount 경로를 이어 붙임. require한 파일에 router가 하나일 때만 |
 
-코드 검사(인가 누락 등)는 경로 문자열의 앞부분을 거의 쓰지 않아 영향이 작다. 하지만 🛠 로그 ↔ 코드 연결은 실제 URL(`/api/users/3`)로 라우트를 찾아야 해서, 연결 기능보다 먼저 이 접두어를 합친다. 접두어를 끝내 알 수 없으면(변수·다른 파일의 동적 등록) 그 라우트에 `prefix_unknown`을 표시하고 경로 끝부분으로만 맞춘다.
+판정(인가 누락 등)도 접두어를 합친 실제 경로로 한다. 그래서 `url_prefix="/admin"` Blueprint 안의 `@bp.route("/users")`도 관리자 경로로 본다.
+
+접두어를 정할 수 없으면 경로는 아는 데까지만 붙이고 `prefix_unknown: true`로 표시한다. 🛠 로그 ↔ 코드 연결은 이런 라우트를 경로 끝부분으로만 맞춘다.
+
+- 접두어를 변수·식으로 줌 (`url_prefix=PREFIX`)
+- 같은 Blueprint·router를 서로 다른 접두어로 여러 번 등록
+- 등록하는 곳을 찾지 못함 (팩토리 함수가 만든 app, `module.exports = (app) => { app.get(...) }`처럼 인자로 받은 app, 루프로 등록)
+- Express: `const { router } = require(...)` 같은 구조 분해, router가 여럿인 파일을 require
 
 ---
 
@@ -815,7 +822,7 @@ def link(alert, site):
     else:
         scan = history.latest(site.repo_id)
         alert.version_match = False if deploy.commit else None   # 모르면 모른다고
-    route = match_route(alert.path, scan.routes)       # 접두어 포함 경로, 경로 변수(<id>, :id, {id}) 허용
+    route = match_route(alert.path, scan.profile["routes"])      # 접두어 포함 경로, 경로 변수(<id>, :id, {id}) 허용
     alert.scan_id, alert.deploy_commit, alert.route = scan.id, deploy.commit, route
     alert.related = [f.fingerprint for f in scan.findings if f.in_handler(route) and relates(alert.rule, f.rule_id)]
 ```

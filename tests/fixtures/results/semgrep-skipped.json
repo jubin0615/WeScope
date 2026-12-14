@@ -16,7 +16,121 @@
     "frameworks": [
       "express"
     ],
-    "manifests": []
+    "manifests": [],
+    "routes": [
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/orders/:id",
+        "file": "server.js",
+        "line": 19,
+        "span": [
+          19,
+          22
+        ],
+        "function": "GET /api/orders/:id",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/admin/users/:id",
+        "file": "server.js",
+        "line": 25,
+        "span": [
+          25,
+          28
+        ],
+        "function": "DELETE /admin/users/:id",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/posts",
+        "file": "server.js",
+        "line": 31,
+        "span": [
+          31,
+          34
+        ],
+        "function": "POST /api/posts",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/search",
+        "file": "server.js",
+        "line": 36,
+        "span": [
+          36,
+          40
+        ],
+        "function": "GET /api/search",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/ping",
+        "file": "server.js",
+        "line": 42,
+        "span": [
+          42,
+          45
+        ],
+        "function": "GET /api/ping",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/welcome",
+        "file": "server.js",
+        "line": 47,
+        "span": [
+          47,
+          50
+        ],
+        "function": "GET /welcome",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/me",
+        "file": "server.js",
+        "line": 52,
+        "span": [
+          52,
+          56
+        ],
+        "function": "GET /me",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/login",
+        "file": "server.js",
+        "line": 58,
+        "span": [
+          58,
+          69
+        ],
+        "function": "POST /login",
+        "prefix_unknown": false
+      }
+    ]
   },
   "analyzers": [
     {

@@ -48,6 +48,7 @@ class ScanContext:
     partial_files: set[str] = field(default_factory=set)
     uncertain_settings: set[tuple[str, str]] = field(default_factory=set)  # 파일과 정적으로 판단할 수 없는 쿠키 설정 이름
     rule_languages: dict[str, dict[str, set[str]]] = field(default_factory=dict)  # 검사기 id → 규칙 → 언어 (run_all이 채움)
+    routes: list = field(default_factory=list)   # 라우트 목록 (routes 검사기가 채움, 결과 JSON의 routes)
     _texts: dict = field(default_factory=dict, repr=False)
     _asts: dict = field(default_factory=dict, repr=False)
 

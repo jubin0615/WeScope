@@ -40,5 +40,11 @@ def aggregate(findings, statuses, ctx, *, ignored=frozenset(), disabled=frozense
     return ScanResult(
         scan_id=scan_id or new_scan_id(), scanned_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         trigger=trigger, source=ctx.source, commit=ctx.source.get("commit"), baseline_scan=baseline_scan,
-        profile=asdict(ctx.profile), analyzers=statuses, coverage=ws_rows,
+        profile=_profile(ctx), analyzers=statuses, coverage=ws_rows,
         owasp_coverage=coverage.owasp_coverage(current, statuses, ctx.profile, ctx.rule_languages), findings=findings, summary=summary, repo=repo)
+
+
+def _profile(ctx) -> dict:
+    """앱 프로파일 + 라우트 목록 (알림 경로를 코드 위치로 잇는 데 쓴다). routes가 없는 예전 결과는 라우트를 모으지 않은 것."""
+    routes = sorted((r.to_result() for r in ctx.routes), key=lambda r: (r["file"], r["line"], r["path"], r["methods"]))
+    return {**asdict(ctx.profile), "routes": routes}

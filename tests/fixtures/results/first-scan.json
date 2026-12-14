@@ -16,7 +16,149 @@
     "frameworks": [
       "flask"
     ],
-    "manifests": []
+    "manifests": [],
+    "routes": [
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/search",
+        "file": "app.py",
+        "line": 32,
+        "span": [
+          33,
+          37
+        ],
+        "function": "search",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/orders/<int:order_id>",
+        "file": "app.py",
+        "line": 41,
+        "span": [
+          43,
+          45
+        ],
+        "function": "get_order",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/admin/users/<int:user_id>",
+        "file": "app.py",
+        "line": 49,
+        "span": [
+          51,
+          54
+        ],
+        "function": "delete_user",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/comments",
+        "file": "app.py",
+        "line": 58,
+        "span": [
+          59,
+          62
+        ],
+        "function": "add_comment",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/ping",
+        "file": "app.py",
+        "line": 65,
+        "span": [
+          66,
+          69
+        ],
+        "function": "ping",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/files",
+        "file": "app.py",
+        "line": 72,
+        "span": [
+          73,
+          75
+        ],
+        "function": "files",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/preview",
+        "file": "app.py",
+        "line": 78,
+        "span": [
+          79,
+          81
+        ],
+        "function": "preview",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/import",
+        "file": "app.py",
+        "line": 84,
+        "span": [
+          86,
+          89
+        ],
+        "function": "import_data",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/login",
+        "file": "app.py",
+        "line": 92,
+        "span": [
+          93,
+          105
+        ],
+        "function": "login",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/next",
+        "file": "app.py",
+        "line": 108,
+        "span": [
+          109,
+          111
+        ],
+        "function": "go_next",
+        "prefix_unknown": false
+      }
+    ]
   },
   "analyzers": [
     {

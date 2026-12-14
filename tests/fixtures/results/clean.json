@@ -18,7 +18,810 @@
       "express",
       "flask"
     ],
-    "manifests": []
+    "manifests": [],
+    "routes": [
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/search",
+        "file": "app.py",
+        "line": 30,
+        "span": [
+          31,
+          34
+        ],
+        "function": "search",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/orders/<int:order_id>",
+        "file": "app.py",
+        "line": 37,
+        "span": [
+          39,
+          41
+        ],
+        "function": "get_order",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/admin/users/<int:user_id>",
+        "file": "app.py",
+        "line": 44,
+        "span": [
+          47,
+          50
+        ],
+        "function": "delete_user",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/comments",
+        "file": "app.py",
+        "line": 53,
+        "span": [
+          55,
+          58
+        ],
+        "function": "add_comment",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/ping",
+        "file": "app.py",
+        "line": 61,
+        "span": [
+          62,
+          64
+        ],
+        "function": "ping",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/files",
+        "file": "app.py",
+        "line": 67,
+        "span": [
+          68,
+          69
+        ],
+        "function": "files",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/preview",
+        "file": "app.py",
+        "line": 72,
+        "span": [
+          73,
+          74
+        ],
+        "function": "preview",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/login",
+        "file": "app.py",
+        "line": 77,
+        "span": [
+          78,
+          84
+        ],
+        "function": "login",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/next",
+        "file": "app.py",
+        "line": 87,
+        "span": [
+          88,
+          89
+        ],
+        "function": "go_next",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/orders/:id",
+        "file": "server.js",
+        "line": 27,
+        "span": [
+          27,
+          30
+        ],
+        "function": "GET /api/orders/:id",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/admin/users/:id",
+        "file": "server.js",
+        "line": 32,
+        "span": [
+          32,
+          35
+        ],
+        "function": "DELETE /admin/users/:id",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/posts",
+        "file": "server.js",
+        "line": 37,
+        "span": [
+          37,
+          40
+        ],
+        "function": "POST /api/posts",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/search",
+        "file": "server.js",
+        "line": 42,
+        "span": [
+          42,
+          45
+        ],
+        "function": "GET /api/search",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/ping",
+        "file": "server.js",
+        "line": 47,
+        "span": [
+          47,
+          49
+        ],
+        "function": "GET /api/ping",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/welcome",
+        "file": "server.js",
+        "line": 51,
+        "span": [
+          51,
+          53
+        ],
+        "function": "GET /welcome",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/me",
+        "file": "server.js",
+        "line": 55,
+        "span": [
+          55,
+          57
+        ],
+        "function": "GET /me",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/login",
+        "file": "server.js",
+        "line": 59,
+        "span": [
+          59,
+          65
+        ],
+        "function": "POST /login",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/shop/api/orders/<int:pk>/",
+        "file": "shop/api.py",
+        "line": 14,
+        "span": [
+          14,
+          16
+        ],
+        "function": "OrderAPI.delete",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/shop/manage/staff/<int:pk>/",
+        "file": "shop/api.py",
+        "line": 22,
+        "span": [
+          22,
+          24
+        ],
+        "function": "StaffUserAPI.delete",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/orders/<int:pk>/note/",
+        "file": "shop/api.py",
+        "line": 27,
+        "span": [
+          27,
+          31
+        ],
+        "function": "order_note",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/orders/<int:pk>/view/",
+        "file": "shop/generic.py",
+        "line": 13,
+        "span": [
+          13,
+          17
+        ],
+        "function": "OrderDetailView.retrieve",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/comments/<int:pk>/delete/",
+        "file": "shop/generic.py",
+        "line": 20,
+        "span": [
+          20,
+          25
+        ],
+        "function": "CommentDeleteView.destroy",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/shop/api/v2/orders/<int:pk>/",
+        "file": "shop/generic.py",
+        "line": 28,
+        "span": [
+          28,
+          32
+        ],
+        "function": "OrderUpdateAPI.destroy",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/v2/orders/<int:pk>/",
+        "file": "shop/generic.py",
+        "line": 28,
+        "span": [
+          28,
+          32
+        ],
+        "function": "OrderUpdateAPI.retrieve",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PATCH"
+        ],
+        "path": "/shop/api/v2/orders/<int:pk>/",
+        "file": "shop/generic.py",
+        "line": 28,
+        "span": [
+          28,
+          32
+        ],
+        "function": "OrderUpdateAPI.partial_update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PUT"
+        ],
+        "path": "/shop/api/v2/orders/<int:pk>/",
+        "file": "shop/generic.py",
+        "line": 28,
+        "span": [
+          28,
+          32
+        ],
+        "function": "OrderUpdateAPI.update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/orders/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.list",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/api/orders/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.create",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/shop/api/orders/<pk>/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.destroy",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/orders/<pk>/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.retrieve",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PATCH"
+        ],
+        "path": "/shop/api/orders/<pk>/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.partial_update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PUT"
+        ],
+        "path": "/shop/api/orders/<pk>/",
+        "file": "shop/generic.py",
+        "line": 35,
+        "span": [
+          35,
+          38
+        ],
+        "function": "OrderViewSet.update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/manage/users/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.list",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/api/manage/users/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.create",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "DELETE"
+        ],
+        "path": "/shop/api/manage/users/<pk>/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.destroy",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/api/manage/users/<pk>/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.retrieve",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PATCH"
+        ],
+        "path": "/shop/api/manage/users/<pk>/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.partial_update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "PUT"
+        ],
+        "path": "/shop/api/manage/users/<pk>/",
+        "file": "shop/generic.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "UserViewSet.update",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/api/comment-import/bulk/",
+        "file": "shop/generic.py",
+        "line": 48,
+        "span": [
+          48,
+          51
+        ],
+        "function": "CommentImportViewSet.bulk",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/search/",
+        "file": "shop/views.py",
+        "line": 28,
+        "span": [
+          28,
+          33
+        ],
+        "function": "search",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/products/<slug:slug>/",
+        "file": "shop/views.py",
+        "line": 36,
+        "span": [
+          36,
+          38
+        ],
+        "function": "product",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/cheap/",
+        "file": "shop/views.py",
+        "line": 41,
+        "span": [
+          41,
+          43
+        ],
+        "function": "cheap",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/hello/",
+        "file": "shop/views.py",
+        "line": 46,
+        "span": [
+          46,
+          48
+        ],
+        "function": "greet",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "path": "/shop/bio/",
+        "file": "shop/views.py",
+        "line": 51,
+        "span": [
+          51,
+          52
+        ],
+        "function": "bio",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "path": "/shop/ping/",
+        "file": "shop/views.py",
+        "line": 55,
+        "span": [
+          55,
+          58
+        ],
+        "function": "ping",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/files/",
+        "file": "shop/views.py",
+        "line": 61,
+        "span": [
+          61,
+          64
+        ],
+        "function": "read_file",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/preview/",
+        "file": "shop/views.py",
+        "line": 67,
+        "span": [
+          67,
+          69
+        ],
+        "function": "preview",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/next/",
+        "file": "shop/views.py",
+        "line": 72,
+        "span": [
+          72,
+          76
+        ],
+        "function": "go_next",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/cart/",
+        "file": "shop/views.py",
+        "line": 79,
+        "span": [
+          79,
+          81
+        ],
+        "function": "load_cart",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "path": "/shop/upload/",
+        "file": "shop/views.py",
+        "line": 84,
+        "span": [
+          84,
+          88
+        ],
+        "function": "upload",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/orders/(?P<pk>\\d+)/",
+        "file": "shop/views.py",
+        "line": 91,
+        "span": [
+          91,
+          94
+        ],
+        "function": "order_detail",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/comments/",
+        "file": "shop/views.py",
+        "line": 97,
+        "span": [
+          97,
+          101
+        ],
+        "function": "add_comment",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/manage/staff/",
+        "file": "shop/views.py",
+        "line": 104,
+        "span": [
+          104,
+          106
+        ],
+        "function": "staff_list",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "GET"
+        ],
+        "path": "/shop/staff/",
+        "file": "shop/views.py",
+        "line": 104,
+        "span": [
+          104,
+          106
+        ],
+        "function": "staff_list",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/account/email/",
+        "file": "shop/views.py",
+        "line": 109,
+        "span": [
+          109,
+          114
+        ],
+        "function": "change_email",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/webhooks/stripe/",
+        "file": "shop/views.py",
+        "line": 117,
+        "span": [
+          117,
+          120
+        ],
+        "function": "stripe_webhook",
+        "prefix_unknown": false
+      },
+      {
+        "methods": [
+          "POST"
+        ],
+        "path": "/shop/manage/users/<int:pk>/",
+        "file": "shop/views.py",
+        "line": 126,
+        "span": [
+          126,
+          128
+        ],
+        "function": "UserDeleteView.post",
+        "prefix_unknown": false
+      }
+    ]
   },
   "analyzers": [
     {
