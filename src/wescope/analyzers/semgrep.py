@@ -7,9 +7,13 @@ import os
 import shutil
 import subprocess
 import sysconfig
+from functools import cache
 from pathlib import Path
 
+import yaml
+
 from wescope.analyzers.base import Analyzer, AnalyzerResult, ToolMissing
+from wescope.collector.inventory import LANGUAGES
 from wescope.models.finding import RawHit
 from wescope.paths import RULES_DIR
 
@@ -25,6 +29,9 @@ class SemgrepAnalyzer(Analyzer):
 
     def applies(self, ctx):
         return any(lang in ctx.profile.languages for lang in self.languages)
+
+    def rule_languages(self):
+        return {r: langs or set(self.languages) for r, langs in _rule_languages().items()}
 
     def run(self, ctx) -> AnalyzerResult:
         exe = find_semgrep()
@@ -60,6 +67,24 @@ class SemgrepAnalyzer(Analyzer):
         if broken:
             return AnalyzerResult(hits, "partial", f"파일 {len(broken)}개를 해석하지 못함")
         return AnalyzerResult(hits)
+
+
+@cache
+def _rule_languages() -> dict[str, set[str]]:
+    """rules/semgrep의 규칙 → 언어 (`inject-xss--dom`은 inject-xss).
+
+    regex 규칙은 paths.include 확장자로 언어를 정한다. 템플릿(.html 등)만 보면 빈 집합 → 검사기 언어로 본다.
+    """
+    found: dict[str, set[str]] = {}
+    for path in (RULES_DIR / "semgrep").glob("*.yml"):
+        for rule in yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]:
+            if "regex" in rule["languages"] or "generic" in rule["languages"]:
+                exts = {Path(p).suffix for p in rule.get("paths", {}).get("include", [])}
+                langs = {LANGUAGES[e] for e in exts if e in LANGUAGES}
+            else:
+                langs = {"javascript" if lang == "js" else "typescript" if lang == "ts" else lang for lang in rule["languages"]}
+            found.setdefault(rule["id"].split("--")[0], set()).update(langs)
+    return found
 
 
 def find_semgrep() -> str | None:

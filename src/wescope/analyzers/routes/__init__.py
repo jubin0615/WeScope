@@ -46,6 +46,7 @@ class RoutesAnalyzer(Analyzer):
     id = "routes"
     categories = ("WS-02",)
     languages = frozenset({"python", "javascript", "typescript"})
+    rule_ids = frozenset({"authz-admin-route", "authz-idor", "authz-no-auth-write", "authz-csrf-exempt"})
 
     def applies(self, ctx):
         return bool(FRAMEWORKS & set(ctx.profile.frameworks))

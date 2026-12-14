@@ -47,6 +47,8 @@ class ConfigAnalyzer(Analyzer):
     id = "config"
     categories = ("WS-06",)
     languages = frozenset({"python"})
+    rule_ids = frozenset({"config-debug", "config-cors-wildcard", "config-cors-credentials", "config-cookie-flags",
+                          "config-weak-secret", "config-fail-open", "config-swallowed-exception"})
 
     def applies(self, ctx):
         return "python" in ctx.profile.languages

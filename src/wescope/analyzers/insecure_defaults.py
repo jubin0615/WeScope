@@ -26,6 +26,8 @@ class InsecureDefaultsAnalyzer(Analyzer):
     id = "insecure_defaults"
     categories = ("WS-06",)
     languages = frozenset({"python", "javascript", "typescript"})
+    rule_ids = frozenset({"config-tls-verify-off", "config-default-credential", "config-fail-open", "config-weak-hash",
+                          "config-error-exposure"})
 
     def applies(self, ctx):
         return any(lang in ctx.profile.languages for lang in self.languages)

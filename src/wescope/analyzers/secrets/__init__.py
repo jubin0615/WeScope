@@ -19,6 +19,9 @@ class SecretsAnalyzer(Analyzer):
     id = "secrets"
     categories = ("WS-01",)
     languages = frozenset({"*"})
+    rule_ids = frozenset({"git-hygiene", "secret-client-bundle", "secret-credential-file", "secret-data-file",
+                          "secret-dev-tool", "secret-doc", "secret-env-file", "secret-frontend-env", "secret-hardcoded",
+                          "secret-infra-config"})
 
     def run(self, ctx) -> AnalyzerResult:
         hits = self._sensitive_files(ctx) + self._git_hygiene(ctx)

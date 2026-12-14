@@ -599,20 +599,20 @@ def verify.run(diff, group, ctx) -> Verification:
 ### 검사 범위
 
 ```python
-def owasp_coverage(findings, statuses, profile):
+def owasp_coverage(findings, statuses, profile, rule_languages):
     rows = []
     for item in OWASP_TOP10:                               # A01 ~ A10
         mine = [r for r in RULES if classify(r.cwe) == item.code]   # CWE로 이 카테고리에 속한 규칙
-        related = [s for s in statuses if set(s.categories) & {r.category for r in mine}]
+        # 실제로 돈 규칙: 그 규칙을 내는 검사기(Analyzer.rule_ids)가 ok·partial로 끝났고 규칙 언어가 프로젝트에 있음
+        ran = rules_that_ran(mine, statuses, rule_languages, profile.languages)
         count = open_findings(findings, owasp=item.code)
         if count:                       state = "취약 후보"
         elif item.code == "A09:2025":   state = "수동 확인 필요"     # 정적 분석이 닿지 않음
         elif not mine:                  state = "건너뜀"            # 이 버전에 규칙 없음
-        elif all(s.status == "not_applicable" for s in related): state = "해당 없음"
-        elif all(s.status in ("skipped", "failed") for s in related): state = "건너뜀"
+        elif not ran:                   state = "건너뜀" if 관련 검사기 실패·미설치 else "해당 없음"
         else:
             state = "부분 점검"         # 카테고리의 CWE 중 일부만 보므로 '검사함 · 미발견'이라 하지 않는다
-            notes.append(f"이 분류의 CWE {len(item.cwes)}개 중 {len(cwes(mine))}개만 확인해요: …")
+            notes.append(f"이 분류의 CWE {len(item.cwes)}개 중 {len(cwes(ran))}개만 확인해요: …")
         rows.append(CoverageRow(item.code, state, count, notes))
     return rows
 ```
