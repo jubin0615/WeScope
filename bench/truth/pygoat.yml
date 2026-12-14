@@ -70,7 +70,7 @@ items:
   - {id: PG-40, title: "script 태그만 지우고 |safe로 출력", file: dockerized_labs/xss_lab/templates/lab2.html, line: 24, also: ["dockerized_labs/xss_lab/app.py:65"], cwe: CWE-79, rules: [inject-xss-template], static: static, challenges: [xss_lab]}
   - {id: PG-41, title: "입력을 script 태그 안에 출력", file: dockerized_labs/xss_lab/templates/lab3.html, line: 28, cwe: CWE-79, rules: [inject-xss-template], static: static, challenges: [xss_lab]}
   # xxe_lab
-  - {id: PG-42, title: "XML 파서 외부 엔티티 허용", file: dockerized_labs/xxe_lab/app.py, line: 58, cwe: CWE-611, rules: [], static: static, challenges: [xxe_lab]}
+  - {id: PG-42, title: "XML 파서 외부 엔티티 허용", file: dockerized_labs/xxe_lab/app.py, line: 58, cwe: CWE-611, rules: [inject-xxe], static: static, challenges: [xxe_lab]}
   # 공급망 실습 3개 (패키지 설치·변조를 흉내 냄)
   - {id: PG-43, title: "의존성 혼동·악성 패키지 흉내", file: dockerized_labs/dependency_attack_lab/app.py, line: 0, rules: [], static: unsupported, challenges: [dependency_attack_lab]}
   - {id: PG-44, title: "패키지 주입 흉내", file: dockerized_labs/package_injection_lab/app.py, line: 0, rules: [], static: unsupported, challenges: [package_injection_lab]}
@@ -108,5 +108,4 @@ misses:
   PG-33: "규칙 없음 — <script> 안 {{ 변수 }}(JS 문맥 이스케이프) 패턴은 |safe가 없어 안 봄"
   PG-38: "규칙 없음 — 입력을 템플릿 소스에 넣는 SSTI (파일을 거쳐 render_template)"
   PG-41: "규칙 없음 — <script> 안 {{ 변수 }}(JS 문맥 이스케이프) 패턴은 |safe가 없어 안 봄"
-  PG-42: "규칙 없음 — XXE(feature_external_ges True) 규칙이 없음"
   PG-48: "규칙 없음 — 보안 헤더(X-Frame-Options) 설정 검사 없음"

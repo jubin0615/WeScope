@@ -73,6 +73,22 @@
    }
   },
   {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/controllers/notes.js",
+    "line": 164
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/controllers/notes.js",
+    "line": 189
+   }
+  },
+  {
    "rule_id": "inject-sql",
    "severity": "HIGH",
    "location": {
@@ -86,6 +102,14 @@
    "location": {
     "file": "src/controllers/passphrase.js",
     "line": 59
+   }
+  },
+  {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/controllers/passphrase.js",
+    "line": 96
    }
   },
   {
@@ -334,7 +358,7 @@
    "A05:2025": "vulnerable",
    "A06:2025": "partial",
    "A07:2025": "vulnerable",
-   "A08:2025": "partial",
+   "A08:2025": "vulnerable",
    "A09:2025": "manual",
    "A10:2025": "vulnerable"
   },

@@ -1,8 +1,8 @@
 # pygoat 비교 결과
 
-- 커밋 `2aa4cc14f251e4a780e94e200aed6b36a5b15c21` · 검사한 파일 459개 · 걸린 시간 10.9초
-- 정적 탐지 가능 항목 33개 중 25개 찾음 (탐지율 76%); 챌린지·실습 근거 항목만 보면 33개 중 25개
-- We-Scope 발견 119개 = 정답지 일치 37 + 정답지 밖 실제 문제 75 + 오탐 4 + 예제·테스트 코드 3 → 정밀도 97% (예제·테스트까지 오탐으로 치면 94%)
+- 커밋 `2aa4cc14f251e4a780e94e200aed6b36a5b15c21` · 검사한 파일 459개 · 걸린 시간 11.4초
+- 정적 탐지 가능 항목 33개 중 26개 찾음 (탐지율 79%); 챌린지·실습 근거 항목만 보면 33개 중 26개
+- We-Scope 발견 120개 = 정답지 일치 38 + 정답지 밖 실제 문제 75 + 오탐 4 + 예제·테스트 코드 3 → 정밀도 97% (예제·테스트까지 오탐으로 치면 94%)
 
 ## 정답지 항목
 
@@ -32,6 +32,7 @@
 | PG-37 | /internal을 위조 가능한 X-Forwarded-For로만 막음 | `dockerized_labs/ssrf_lab/app.py:47` | CWE-348 | - | 정적 탐지 가능 | 찾음 | authz-admin-route app.py:53 |
 | PG-39 | 검색어를 |safe로 출력 | `dockerized_labs/xss_lab/templates/lab1.html:30` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss-template lab1.html:30 |
 | PG-40 | script 태그만 지우고 |safe로 출력 | `dockerized_labs/xss_lab/templates/lab2.html:24` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss-template lab2.html:24 |
+| PG-42 | XML 파서 외부 엔티티 허용 | `dockerized_labs/xxe_lab/app.py:58` | CWE-611 | A02:2025 | 정적 탐지 가능 | 찾음 | inject-xxe app.py:58 |
 | PG-52 | 템플릿 JS 주석에 관리자 비밀번호 | `dockerized_labs/sensitive_data_exposure/templates/profile.html:228` | CWE-798 | A07:2025 | 정적 탐지 가능 | 찾음 | secret-hardcoded profile.html:228 |
 | PG-02 | 사용자 수식을 Pillow ImageMath.eval | `dockerized_labs/a9_uckv_lab/app.py:94` | CWE-95 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — PIL.ImageMath.eval을 코드 실행 sink로 보지 않음 |
 | PG-20 | 비교문에 하드코딩한 비밀번호 P@$$w0rd | `dockerized_labs/crypto_failure_lab/app.py:88` | CWE-798 | A07:2025 | 정적 탐지 가능 | 놓침 | 비교문(==)의 문자열은 비밀값으로 보지 않음 (대입만 봄) |
@@ -39,7 +40,6 @@
 | PG-33 | username을 script 안 JS 문자열에 출력 | `dockerized_labs/software_integrity_lab/templates/lab2.html:43` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — <script> 안 {{ 변수 }}(JS 문맥 이스케이프) 패턴은 |safe가 없어 안 봄 |
 | PG-38 | 제목·본문을 Jinja 템플릿 소스에 넣어 저장 후 렌더 (SSTI) | `dockerized_labs/template_injection_lab/app.py:25` | CWE-1336 | - | 정적 탐지 가능 | 놓침 | 규칙 없음 — 입력을 템플릿 소스에 넣는 SSTI (파일을 거쳐 render_template) |
 | PG-41 | 입력을 script 태그 안에 출력 | `dockerized_labs/xss_lab/templates/lab3.html:28` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — <script> 안 {{ 변수 }}(JS 문맥 이스케이프) 패턴은 |safe가 없어 안 봄 |
-| PG-42 | XML 파서 외부 엔티티 허용 | `dockerized_labs/xxe_lab/app.py:58` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — XXE(feature_external_ges True) 규칙이 없음 |
 | PG-48 | X-Frame-Options ALLOWALL (클릭재킹) | `challenge/labs/security_headers_lab/app.py:55` | CWE-1021 | A06:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — 보안 헤더(X-Frame-Options) 설정 검사 없음 |
 | PG-03 | OTP 확인이 쿠키의 email을 믿음 | `dockerized_labs/auth_failure_lab/app.py:119` | CWE-565 | A08:2025 | 업무 로직 | 업무 로직 |  |
 | PG-04 | 로그인 시도 횟수 제한 없음 | `dockerized_labs/auth_failure_lab/app.py:131` | CWE-307 | A07:2025 | 업무 로직 | 업무 로직 |  |

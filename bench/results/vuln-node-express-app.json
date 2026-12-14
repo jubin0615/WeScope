@@ -57,6 +57,14 @@
    }
   },
   {
+   "rule_id": "inject-xxe",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/admin.js",
+    "line": 93
+   }
+  },
+  {
    "rule_id": "inject-path",
    "severity": "HIGH",
    "location": {
@@ -78,6 +86,14 @@
    "location": {
     "file": "src/router/routes/system.js",
     "line": 17
+   }
+  },
+  {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "src/router/routes/system.js",
+    "line": 64
    }
   },
   {
@@ -201,6 +217,22 @@
    }
   },
   {
+   "rule_id": "config-weak-hash",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/router/routes/frontend.js",
+    "line": 86
+   }
+  },
+  {
+   "rule_id": "config-weak-hash",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/router/routes/frontend.js",
+    "line": 125
+   }
+  },
+  {
    "rule_id": "inject-open-redirect",
    "severity": "MEDIUM",
    "location": {
@@ -214,6 +246,14 @@
    "location": {
     "file": "src/router/routes/user.js",
     "line": 145
+   }
+  },
+  {
+   "rule_id": "config-weak-hash",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "src/router/routes/user.js",
+    "line": 248
    }
   },
   {
@@ -272,13 +312,13 @@
   },
   "owasp": {
    "A01:2025": "vulnerable",
-   "A02:2025": "partial",
+   "A02:2025": "vulnerable",
    "A03:2025": "skipped",
    "A04:2025": "vulnerable",
    "A05:2025": "vulnerable",
    "A06:2025": "partial",
    "A07:2025": "vulnerable",
-   "A08:2025": "partial",
+   "A08:2025": "vulnerable",
    "A09:2025": "manual",
    "A10:2025": "partial"
   },

@@ -25,6 +25,22 @@
    }
   },
   {
+   "rule_id": "inject-deserialize",
+   "severity": "HIGH",
+   "location": {
+    "file": "core/appHandler.js",
+    "line": 218
+   }
+  },
+  {
+   "rule_id": "inject-xxe",
+   "severity": "HIGH",
+   "location": {
+    "file": "core/appHandler.js",
+    "line": 235
+   }
+  },
+  {
    "rule_id": "authz-admin-route",
    "severity": "HIGH",
    "location": {
@@ -57,11 +73,67 @@
    }
   },
   {
+   "rule_id": "config-weak-hash",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "core/authHandler.js",
+    "line": 78
+   }
+  },
+  {
    "rule_id": "config-cookie-flags",
    "severity": "MEDIUM",
    "location": {
     "file": "server.js",
     "line": 23
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 20
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 49
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 50
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 51
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 52
+   }
+  },
+  {
+   "rule_id": "inject-xss-template",
+   "severity": "MEDIUM",
+   "location": {
+    "file": "views/app/products.ejs",
+    "line": 53
    }
   }
  ],
@@ -86,7 +158,7 @@
    "A05:2025": "vulnerable",
    "A06:2025": "partial",
    "A07:2025": "partial",
-   "A08:2025": "partial",
+   "A08:2025": "vulnerable",
    "A09:2025": "manual",
    "A10:2025": "partial"
   },

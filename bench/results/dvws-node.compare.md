@@ -1,26 +1,26 @@
 # dvws-node 비교 결과
 
-- 커밋 `4221c04f132960a0ccca4bf5aa5f3a9f53172778` · 검사한 파일 132개 · 걸린 시간 9.4초
-- 정적 탐지 가능 항목 31개 중 8개 찾음 (탐지율 26%); 챌린지·실습 근거 항목만 보면 31개 중 8개
-- We-Scope 발견 39개 = 정답지 일치 18 + 정답지 밖 실제 문제 19 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 97% (예제·테스트까지 오탐으로 치면 95%)
+- 커밋 `4221c04f132960a0ccca4bf5aa5f3a9f53172778` · 검사한 파일 132개 · 걸린 시간 7.3초
+- 정적 탐지 가능 항목 31개 중 10개 찾음 (탐지율 32%); 챌린지·실습 근거 항목만 보면 31개 중 10개
+- We-Scope 발견 42개 = 정답지 일치 21 + 정답지 밖 실제 문제 19 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 98% (예제·테스트까지 오탐으로 치면 95%)
 
 ## 정답지 항목
 
 | id | 취약점 | 위치 | CWE | OWASP 2025 | 구분 | 결과 | 근거·이유 |
 |---|---|---|---|---|---|---|---|
 | DV-01 | passphrase SQL 문자열 결합 (GET·POST) | `src/controllers/passphrase.js:45` | CWE-89 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-sql passphrase.js:45, inject-sql passphrase.js:59 |
+| DV-02 | 노트 검색 MongoDB $where에 입력 | `src/controllers/notes.js:164` | CWE-943 | - | 정적 탐지 가능 | 찾음 | inject-nosql notes.js:164, inject-nosql notes.js:189 |
 | DV-03 | sysinfo :command를 exec | `src/controllers/notes.js:69` | CWE-78 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-command notes.js:69 |
+| DV-07 | export 요청을 node-serialize unserialize (RCE) | `src/controllers/passphrase.js:96` | CWE-502 | A08:2025 | 정적 탐지 가능 | 찾음 | inject-deserialize passphrase.js:96 |
 | DV-10 | /api/download 경로 조작 | `src/controllers/files.js:94` | CWE-22 | A01:2025 | 정적 탐지 가능 | 찾음 | inject-path files.js:94 |
 | DV-17 | JWT 비밀키가 'access' (.env 커밋) | `.env` | CWE-521 | A07:2025 | 정적 탐지 가능 | 찾음 | secret-env-file .env:0 |
 | DV-20 | logout :redirect 오픈 리다이렉트 | `src/controllers/users.js:138` | CWE-601 | A01:2025 | 정적 탐지 가능 | 찾음 | inject-open-redirect users.js:138 |
 | DV-21 | Svelte {@html}로 응답·노트 본문 출력 (XSS) | `frontend/src/routes/(app)/search/+page.svelte:94` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss-template +page.svelte:104, inject-xss-template +page.svelte:105, inject-xss-template +page.svelte:106, inject-xss-template +page.svelte:118, inject-xss-template +page.svelte:124, inject-xss-template +page.svelte:147, inject-xss-template +page.svelte:71, inject-xss-template +page.svelte:94, inject-xss-template UnsafeHTML.svelte:14 |
 | DV-44 | greeter name을 new Function 템플릿으로 (SSTI) | `src/routes/notes.js:25` | CWE-94 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-code notes.js:25 |
 | DV-46 | 월간 명세서 period로 다른 고객 파일 읽기 | `src/controllers/integrations.js:129` | CWE-22 | A01:2025 | 정적 탐지 가능 | 찾음 | inject-path integrations.js:139 |
-| DV-02 | 노트 검색 MongoDB $where에 입력 | `src/controllers/notes.js:164` | CWE-943 | - | 정적 탐지 가능 | 놓침 | 규칙 없음 |
-| DV-04 | SOAP 요청 XML 외부 엔터티 해석 (XXE) | `src/utils/vulnerable-xml.js:76` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 |
+| DV-04 | SOAP 요청 XML 외부 엔터티 해석 (XXE) | `src/utils/vulnerable-xml.js:76` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — 앱이 직접 만든 엔터티 확장 함수(external이면 file: URL을 읽음)라 inject-xxe가 보는 파서 옵션이 없음 |
 | DV-05 | 노트 XML 가져오기 엔터티 확장 (XML Bomb) | `src/controllers/notes.js:201` | CWE-776 | A02:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 |
 | DV-06 | XML-RPC 인자 URL로 needle.get (SSRF) | `src/services/xml-rpc/server.js:29` | CWE-918 | A01:2025 | 정적 탐지 가능 | 놓침 | needle.get을 SSRF sink로 보지 않음, XML-RPC 메서드 인자를 입력으로 보지 않음 |
-| DV-07 | export 요청을 node-serialize unserialize (RCE) | `src/controllers/passphrase.js:96` | CWE-502 | A08:2025 | 정적 탐지 가능 | 놓침 | node-serialize unserialize를 역직렬화 sink로 보지 않음 |
 | DV-08 | release 경로 인자를 XPath 식에 결합 | `src/controllers/notes.js:80` | CWE-643 | A05:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 |
 | DV-09 | LDAP 필터에 user 입력 결합 | `src/controllers/users.js:656` | CWE-90 | A05:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 |
 | DV-12 | 프로필 bio를 XML 내보내기 템플릿에 그대로 (XML Injection) | `src/controllers/users.js:307` | CWE-91 | A05:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 |

@@ -19,11 +19,11 @@ items:
      challenges: [loginAdminChallenge, loginBenderChallenge, loginJimChallenge, ephemeralAccountantChallenge, ghostLoginChallenge]}
   - {id: JS-02, title: "상품 검색 SQL 문자열 결합", file: routes/search.ts, line: 23, cwe: CWE-89, rules: [inject-sql], static: static,
      challenges: [unionSqlInjectionChallenge, dbSchemaChallenge, christmasSpecialChallenge]}
-  - {id: JS-03, title: "리뷰 조회 MongoDB $where에 입력 결합", file: routes/showProductReviews.ts, line: 36, cwe: CWE-943, rules: [], static: static,
+  - {id: JS-03, title: "리뷰 조회 MongoDB $where에 입력 결합", file: routes/showProductReviews.ts, line: 36, cwe: CWE-943, rules: [inject-nosql], static: static,
      challenges: [noSqlCommandChallenge]}
-  - {id: JS-04, title: "주문 추적 MongoDB $where에 입력 결합", file: routes/trackOrder.ts, line: 18, cwe: CWE-943, rules: [], static: static,
+  - {id: JS-04, title: "주문 추적 MongoDB $where에 입력 결합", file: routes/trackOrder.ts, line: 18, cwe: CWE-943, rules: [inject-nosql], static: static,
      challenges: [noSqlOrdersChallenge]}
-  - {id: JS-05, title: "리뷰 수정 조건에 req.body.id 그대로 (연산자 주입·multi)", file: routes/updateProductReviews.ts, line: 18, end: 20, cwe: CWE-943, rules: [], static: static,
+  - {id: JS-05, title: "리뷰 수정 조건에 req.body.id 그대로 (연산자 주입·multi)", file: routes/updateProductReviews.ts, line: 18, end: 20, cwe: CWE-943, rules: [inject-nosql], static: static,
      challenges: [noSqlReviewsChallenge]}
   - {id: JS-06, title: "사용자 이름 #{...}를 eval", file: routes/userProfile.ts, line: 65, cwe: CWE-94, rules: [inject-code], static: static,
      challenges: [sstiChallenge]}
@@ -31,7 +31,7 @@ items:
      challenges: [rceChallenge, rceOccupyChallenge]}
   - {id: JS-41, title: "업로드한 YAML을 js-yaml 3.x load (메모리 폭탄)", file: routes/fileUpload.ts, line: 114, cwe: CWE-776, rules: [inject-deserialize], static: static,
      challenges: [yamlBombChallenge]}
-  - {id: JS-17, title: "XML 파서 XML_PARSE_NOENT·DTDLOAD (XXE)", file: lib/xml.ts, line: 35, cwe: CWE-611, rules: [], static: static,
+  - {id: JS-17, title: "XML 파서 XML_PARSE_NOENT·DTDLOAD (XXE)", file: lib/xml.ts, line: 35, cwe: CWE-611, rules: [inject-xxe], static: static,
      challenges: [xxeFileDisclosureChallenge, xxeDosChallenge]}
   # ---- XSS ----
   - {id: JS-08, title: "검색어를 bypassSecurityTrustHtml (DOM XSS)", file: frontend/src/app/search-result/search-result.component.ts, line: 146, cwe: CWE-79, rules: [inject-xss], static: static,
@@ -170,22 +170,16 @@ verdicts:
   - {rule: config-cookie-flags, verdict: real, why: "토큰 쿠키에 httpOnly·secure·sameSite 없음"}
   - {rule: config-error-exposure, file: lib/utils.ts, verdict: real, why: "getErrorMessage가 error.message를 여러 API 응답에 그대로 보냄"}
   - {rule: config-cors-wildcard, verdict: real, why: "모든 출처 CORS 허용"}
+  - {rule: inject-xss, file: frontend/src/app/data-export/data-export.component.ts, verdict: fp, why: "서버가 만든 CAPTCHA SVG(data.image)를 bypassSecurityTrustHtml, 사용자 입력이 아님"}
+  - {rule: inject-xss, file: frontend/src/app/score-board/score-board.component.ts, verdict: fp, why: "챌린지 설명은 앱의 challenges.yml 고정 데이터(일부러 HTML), 사용자 입력이 아님"}
+  - {rule: inject-nosql, file: routes/chat.ts, verdict: fp, why: "$where에 넣는 값이 Number(id)로 바뀐 숫자라 주입 불가"}
 
 # 놓친 이유 (규칙·코드를 직접 보고 확인). 비어 있으면 compare.py가 "규칙 없음"/"규칙은 있지만 못 찾음"으로 채운다.
 misses:
-  JS-03: "규칙 없음 — NoSQL($where) 주입 sink가 없음"
-  JS-04: "규칙 없음 — NoSQL($where) 주입 sink가 없음"
-  JS-05: "규칙 없음 — MongoDB 조건 객체에 입력을 그대로 넣는 패턴 없음"
+  JS-05: "규칙은 있지만 못 찾음 — inject-nosql은 $where만 보고, 조건 객체에 req.body를 그대로 넣는 패턴은 없음"
   JS-07: "sink 없음(vm.runInContext는 목록에 없음) + source 미인식(({ body }) 구조 분해)"
-  JS-08: "sink 없음 — Angular bypassSecurityTrustHtml을 XSS sink로 보지 않음"
-  JS-09: "sink 없음 — Angular bypassSecurityTrustHtml"
-  JS-10: "sink 없음 — Angular bypassSecurityTrustHtml"
-  JS-11: "sink 없음 — Angular bypassSecurityTrustHtml (헤더 저장과 출력이 다른 파일)"
-  JS-12: "sink 없음 — Angular bypassSecurityTrustHtml"
-  JS-13: "sink 없음 — Angular bypassSecurityTrustHtml"
   JS-15: "source 미인식 — zip 항목 이름(entry.path)을 외부 입력으로 보지 않음"
   JS-16: "sink 없음 — res.render 옵션에 req.body를 펼치는 패턴"
-  JS-17: "규칙 없음 — XXE(외부 엔티티 허용 파서 옵션) 규칙이 없음"
   JS-18: "source 미인식 — ({ query }: Request) 구조 분해라 req.query로 보지 않음"
   JS-19: "규칙 없음 — 디렉터리 목록(serve-index) 노출 규칙이 없음"
   JS-20: "규칙 없음 — 디렉터리 목록(serve-index) 노출 규칙이 없음"

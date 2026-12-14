@@ -1,17 +1,17 @@
 {
-  "elapsed_sec": 31.2,
+  "elapsed_sec": 35.3,
   "files_scanned": 1491,
   "files_total": 1496,
-  "findings": 62,
+  "findings": 80,
   "analyzers": {
     "secrets": [
       "ok",
-      9.6,
+      10.8,
       ""
     ],
     "semgrep": [
       "partial",
-      12.1,
+      12.2,
       "파일 22개를 해석하지 못함"
     ],
     "routes": [
@@ -26,7 +26,7 @@
     ],
     "insecure_defaults": [
       "ok",
-      0.3,
+      0.4,
       ""
     ]
   }

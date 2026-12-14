@@ -11,7 +11,7 @@ tolerance: 3
 items:
   # ---- 주입 ----
   - {id: DV-01, title: "passphrase SQL 문자열 결합 (GET·POST)", file: src/controllers/passphrase.js, line: 45, also: ["src/controllers/passphrase.js:59"], cwe: CWE-89, rules: [inject-sql], static: static}
-  - {id: DV-02, title: "노트 검색 MongoDB $where에 입력", file: src/controllers/notes.js, line: 164, also: ["src/controllers/notes.js:189"], cwe: CWE-943, rules: [], static: static}
+  - {id: DV-02, title: "노트 검색 MongoDB $where에 입력", file: src/controllers/notes.js, line: 164, also: ["src/controllers/notes.js:189"], cwe: CWE-943, rules: [inject-nosql], static: static}
   - {id: DV-03, title: "sysinfo :command를 exec", file: src/controllers/notes.js, line: 69, cwe: CWE-78, rules: [inject-command], static: static}
   - {id: DV-04, title: "SOAP 요청 XML 외부 엔터티 해석 (XXE)", file: src/utils/vulnerable-xml.js, line: 76, cwe: CWE-611, rules: [], static: static}
   - {id: DV-05, title: "노트 XML 가져오기 엔터티 확장 (XML Bomb)", file: src/controllers/notes.js, line: 201, cwe: CWE-776, rules: [], static: static}
@@ -85,8 +85,8 @@ verdicts:
   - {rule: config-error-exposure, verdict: real, why: "err.message·err 객체를 응답에"}
   - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env 패턴 없음 (.env가 커밋됨)"}
 misses:
+  DV-04: "규칙 없음 — 앱이 직접 만든 엔터티 확장 함수(external이면 file: URL을 읽음)라 inject-xxe가 보는 파서 옵션이 없음"
   DV-06: "needle.get을 SSRF sink로 보지 않음, XML-RPC 메서드 인자를 입력으로 보지 않음"
-  DV-07: "node-serialize unserialize를 역직렬화 sink로 보지 않음"
   DV-15: "router.route(...).get(validateToken, controller.read_a_note) — 다른 파일 컨트롤러 핸들러를 IDOR 판정에 잇지 못함"
   DV-16: "jwt.verify의 algorithms 옵션에 'none'이 든 것을 검사하지 않음"
   DV-34: "GraphQL resolver 인자를 입력으로 보지 않음"

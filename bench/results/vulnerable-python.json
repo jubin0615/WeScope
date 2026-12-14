@@ -145,6 +145,22 @@
    }
   },
   {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1461
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "app.py",
+    "line": 1467
+   }
+  },
+  {
    "rule_id": "inject-path",
    "severity": "HIGH",
    "location": {

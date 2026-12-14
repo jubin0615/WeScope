@@ -1,8 +1,8 @@
 # juice-shop 비교 결과
 
-- 커밋 `c9f99228d9d56afb5f5ca7925376292f7fa44b13` · 검사한 파일 1491개 · 걸린 시간 31.2초
-- 정적 탐지 가능 항목 42개 중 12개 찾음 (탐지율 29%); 챌린지·실습 근거 항목만 보면 40개 중 11개
-- We-Scope 발견 58개 = 정답지 일치 25 + 정답지 밖 실제 문제 9 + 오탐 4 + 예제·테스트 코드 20 → 정밀도 90% (예제·테스트까지 오탐으로 치면 59%)
+- 커밋 `c9f99228d9d56afb5f5ca7925376292f7fa44b13` · 검사한 파일 1491개 · 걸린 시간 35.3초
+- 정적 탐지 가능 항목 42개 중 21개 찾음 (탐지율 50%); 챌린지·실습 근거 항목만 보면 40개 중 20개
+- We-Scope 발견 80개 = 정답지 일치 35 + 정답지 밖 실제 문제 9 + 오탐 7 + 예제·테스트 코드 29 → 정밀도 86% (예제·테스트까지 오탐으로 치면 55%)
 
 ## 정답지 항목
 
@@ -10,8 +10,17 @@
 |---|---|---|---|---|---|---|---|
 | JS-01 | 로그인 SQL 문자열 결합 | `routes/login.ts:34` | CWE-89 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-sql login.ts:34 |
 | JS-02 | 상품 검색 SQL 문자열 결합 | `routes/search.ts:23` | CWE-89 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-sql search.ts:23 |
+| JS-03 | 리뷰 조회 MongoDB $where에 입력 결합 | `routes/showProductReviews.ts:36` | CWE-943 | - | 정적 탐지 가능 | 찾음 | inject-nosql showProductReviews.ts:36 |
+| JS-04 | 주문 추적 MongoDB $where에 입력 결합 | `routes/trackOrder.ts:18` | CWE-943 | - | 정적 탐지 가능 | 찾음 | inject-nosql trackOrder.ts:18 |
 | JS-06 | 사용자 이름 #{...}를 eval | `routes/userProfile.ts:65` | CWE-94 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-code userProfile.ts:65 |
+| JS-08 | 검색어를 bypassSecurityTrustHtml (DOM XSS) | `frontend/src/app/search-result/search-result.component.ts:146` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss search-result.component.ts:146 |
+| JS-09 | 상품 설명을 bypassSecurityTrustHtml | `frontend/src/app/search-result/search-result.component.ts:113` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss search-result.component.ts:113 |
+| JS-10 | 주문 번호를 bypassSecurityTrustHtml | `frontend/src/app/track-result/track-result.component.ts:49` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss track-result.component.ts:49 |
+| JS-11 | true-client-ip 헤더 저장 후 bypassSecurityTrustHtml | `frontend/src/app/last-login-ip/last-login-ip.component.ts:40` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss last-login-ip.component.ts:40 |
+| JS-12 | 피드백 댓글을 bypassSecurityTrustHtml (서버는 sanitize-html 1.4.2) | `frontend/src/app/about/about.component.ts:120` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss about.component.ts:120, inject-xss administration.component.ts:92 |
+| JS-13 | 관리자 화면에서 사용자 이메일을 bypassSecurityTrustHtml | `frontend/src/app/administration/administration.component.ts:74` | CWE-79 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-xss administration.component.ts:74 |
 | JS-14 | 프로필 이미지 URL을 서버가 fetch | `routes/profileImageUrlUpload.ts:24` | CWE-918 | A01:2025 | 정적 탐지 가능 | 찾음 | inject-ssrf profileImageUrlUpload.ts:24 |
+| JS-17 | XML 파서 XML_PARSE_NOENT·DTDLOAD (XXE) | `lib/xml.ts:35` | CWE-611 | A02:2025 | 정적 탐지 가능 | 찾음 | inject-xxe xml.ts:35 |
 | JS-21 | JWT RSA 개인키 하드코딩 | `lib/insecurity.ts:21` | CWE-321 | A04:2025 | 정적 탐지 가능 | 찾음 | secret-hardcoded insecurity.ts:21 |
 | JS-27 | 시드 데이터에 평문 비밀번호 (admin123 등) | `data/static/users.yml:3` | CWE-798 | A07:2025 | 정적 탐지 가능 | 찾음 | secret-hardcoded users.yml:107, secret-hardcoded users.yml:115, secret-hardcoded users.yml:123, secret-hardcoded users.yml:141, secret-hardcoded users.yml:150, secret-hardcoded users.yml:151, secret-hardcoded users.yml:239, secret-hardcoded users.yml:277, secret-hardcoded users.yml:296, secret-hardcoded users.yml:3, secret-hardcoded users.yml:31, secret-hardcoded users.yml:63, secret-hardcoded users.yml:88 |
 | JS-28 | 2FA TOTP 비밀값 평문 저장 | `data/static/users.yml:151` | CWE-312 | A06:2025 | 정적 탐지 가능 | 찾음 | secret-hardcoded users.yml:150, secret-hardcoded users.yml:151 |
@@ -20,19 +29,10 @@
 | JS-31 | 개발자 백업 파일 ftp/package.json.bak | `ftp/package.json.bak` | CWE-530 | - | 정적 탐지 가능 | 찾음 | secret-data-file package.json.bak:0 |
 | JS-32 | 영업 백업 파일 ftp/coupons_2013.md.bak | `ftp/coupons_2013.md.bak` | CWE-530 | - | 정적 탐지 가능 | 찾음 | secret-data-file coupons_2013.md.bak:0 |
 | JS-40 | 토큰 쿠키에 SameSite 없음 + 프로필 변경이 쿠키 인증 (CSRF) | `routes/updateUserProfile.ts:42` | CWE-352 | A01:2025 | 정적 탐지 가능 | 찾음 | config-cookie-flags insecurity.ts:192, config-cookie-flags updateUserProfile.ts:42 |
-| JS-03 | 리뷰 조회 MongoDB $where에 입력 결합 | `routes/showProductReviews.ts:36` | CWE-943 | - | 정적 탐지 가능 | 놓침 | 규칙 없음 — NoSQL($where) 주입 sink가 없음 |
-| JS-04 | 주문 추적 MongoDB $where에 입력 결합 | `routes/trackOrder.ts:18` | CWE-943 | - | 정적 탐지 가능 | 놓침 | 규칙 없음 — NoSQL($where) 주입 sink가 없음 |
-| JS-05 | 리뷰 수정 조건에 req.body.id 그대로 (연산자 주입·multi) | `routes/updateProductReviews.ts:18` | CWE-943 | - | 정적 탐지 가능 | 놓침 | 규칙 없음 — MongoDB 조건 객체에 입력을 그대로 넣는 패턴 없음 |
+| JS-05 | 리뷰 수정 조건에 req.body.id 그대로 (연산자 주입·multi) | `routes/updateProductReviews.ts:18` | CWE-943 | - | 정적 탐지 가능 | 놓침 | 규칙은 있지만 못 찾음 — inject-nosql은 $where만 보고, 조건 객체에 req.body를 그대로 넣는 패턴은 없음 |
 | JS-07 | B2B 주문 입력을 vm.runInContext(safeEval)로 실행 | `routes/b2bOrder.ts:23` | CWE-94 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음(vm.runInContext는 목록에 없음) + source 미인식(({ body }) 구조 분해) |
-| JS-08 | 검색어를 bypassSecurityTrustHtml (DOM XSS) | `frontend/src/app/search-result/search-result.component.ts:146` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml을 XSS sink로 보지 않음 |
-| JS-09 | 상품 설명을 bypassSecurityTrustHtml | `frontend/src/app/search-result/search-result.component.ts:113` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml |
-| JS-10 | 주문 번호를 bypassSecurityTrustHtml | `frontend/src/app/track-result/track-result.component.ts:49` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml |
-| JS-11 | true-client-ip 헤더 저장 후 bypassSecurityTrustHtml | `frontend/src/app/last-login-ip/last-login-ip.component.ts:40` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml (헤더 저장과 출력이 다른 파일) |
-| JS-12 | 피드백 댓글을 bypassSecurityTrustHtml (서버는 sanitize-html 1.4.2) | `frontend/src/app/about/about.component.ts:120` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml |
-| JS-13 | 관리자 화면에서 사용자 이메일을 bypassSecurityTrustHtml | `frontend/src/app/administration/administration.component.ts:74` | CWE-79 | A05:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — Angular bypassSecurityTrustHtml |
 | JS-15 | zip 항목 이름으로 파일 쓰기 (Zip Slip) | `routes/fileUpload.ts:34` | CWE-22 | A01:2025 | 정적 탐지 가능 | 놓침 | source 미인식 — zip 항목 이름(entry.path)을 외부 입력으로 보지 않음 |
 | JS-16 | res.render에 req.body 펼침 (layout으로 임의 파일 읽기) | `routes/dataErasure.ts:107` | CWE-22 | A01:2025 | 정적 탐지 가능 | 놓침 | sink 없음 — res.render 옵션에 req.body를 펼치는 패턴 |
-| JS-17 | XML 파서 XML_PARSE_NOENT·DTDLOAD (XXE) | `lib/xml.ts:35` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — XXE(외부 엔티티 허용 파서 옵션) 규칙이 없음 |
 | JS-18 | 리다이렉트 허용 목록을 includes()로 비교 | `routes/redirect.ts:18` | CWE-601 | A01:2025 | 정적 탐지 가능 | 놓침 | source 미인식 — ({ query }: Request) 구조 분해라 req.query로 보지 않음 |
 | JS-19 | /ftp 디렉터리 목록 공개 (serve-index) | `server.ts:294` | CWE-548 | A01:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — 디렉터리 목록(serve-index) 노출 규칙이 없음 |
 | JS-20 | /support/logs 로그 디렉터리 공개 | `server.ts:306` | CWE-532 | A09:2025 | 정적 탐지 가능 | 놓침 | 규칙 없음 — 디렉터리 목록(serve-index) 노출 규칙이 없음 |
@@ -99,8 +99,13 @@
 | 실제 문제 | secret-data-file | 1 | `ftp/package-lock.json.bak:0` | 공개 ftp 폴더의 백업 파일 |
 | 실제 문제 | config-error-exposure | 1 | `lib/utils.ts:251` | getErrorMessage가 error.message를 여러 API 응답에 그대로 보냄 |
 | 오탐 | inject-path | 2 | `routes/vulnCodeFixes.ts:83` | key가 실제 챌린지 키일 때만 파일을 읽음 (없으면 404) |
+| 오탐 | inject-xss | 1 | `frontend/src/app/data-export/data-export.component.ts:58` | 서버가 만든 CAPTCHA SVG(data.image)를 bypassSecurityTrustHtml, 사용자 입력이 아님 |
+| 오탐 | inject-xss | 1 | `frontend/src/app/score-board/score-board.component.ts:103` | 챌린지 설명은 앱의 challenges.yml 고정 데이터(일부러 HTML), 사용자 입력이 아님 |
 | 오탐 | authz-jwt-no-verify | 1 | `routes/authenticatedUsers.ts:20` | 서버가 발급해 보관한 토큰에서 iat만 읽음, 인증 판단에 쓰지 않음 |
+| 오탐 | inject-nosql | 1 | `routes/chat.ts:150` | $where에 넣는 값이 Number(id)로 바뀐 숫자라 주입 불가 |
 | 오탐 | inject-path | 1 | `routes/profileImageFileUpload.ts:42` | 경로가 로그인 사용자 id와 파일 형식 감지 결과로만 만들어짐 |
 | 예제·테스트 | config-weak-secret | 8 | `data/static/codefixes/accessLogDisclosureChallenge_1_correct.ts:24` | 코딩 챌린지용 예제 코드 (실행 안 됨) |
 | 예제·테스트 | config-default-credential | 8 | `test/cypress/e2e/b2bOrder.spec.ts:6` | 테스트 코드의 테스트 계정·TODO |
+| 예제·테스트 | inject-xss | 5 | `data/static/codefixes/localXssChallenge_1.ts:6` | 코딩 챌린지용 예제 코드 (실행 안 됨) |
+| 예제·테스트 | inject-nosql | 4 | `data/static/codefixes/chatbotGreedyInjectionChallenge_1.ts:66` | 코딩 챌린지용 예제 코드 (실행 안 됨) |
 | 예제·테스트 | inject-sql | 4 | `data/static/codefixes/dbSchemaChallenge_1.ts:5` | 코딩 챌린지용 예제 코드 (실행 안 됨) |

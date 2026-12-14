@@ -13,7 +13,7 @@ items:
   - {id: DN-04, title: "세션 비밀키 'keyboard cat' (A2)", file: server.js, line: 23, cwe: CWE-321, rules: [config-weak-secret], static: static}
   - {id: DN-05, title: "사용자 API가 비밀번호 해시까지 반환 (A3)", file: core/appHandler.js, line: 206, end: 207, cwe: CWE-200, rules: [], static: logic}
   - {id: DN-06, title: "Sequelize 기본 로깅으로 쿼리 속 민감 정보 기록 (A3)", file: models/index.js, line: 12, cwe: CWE-532, rules: [], static: logic}
-  - {id: DN-07, title: "상품 XML 업로드를 noent:true로 파싱 (A4 XXE)", file: core/appHandler.js, line: 235, cwe: CWE-611, rules: [], static: static}
+  - {id: DN-07, title: "상품 XML 업로드를 noent:true로 파싱 (A4 XXE)", file: core/appHandler.js, line: 235, cwe: CWE-611, rules: [inject-xxe], static: static}
   - {id: DN-08, title: "관리자 사용자 API가 로그인만 확인 (A5)", file: routes/app.js, line: 42, also: ["routes/app.js:44"], cwe: CWE-285, rules: [authz-admin-route], static: static}
   - {id: DN-09, title: "사용자 수정이 req.body.id 그대로 (A5 IDOR)", file: core/appHandler.js, line: 144, end: 148, cwe: CWE-639, rules: [authz-idor], static: static}
   - {id: DN-10, title: "계산기 오류 시 스택 트레이스 노출 (A6)", file: core/appHandler.js, line: 197, cwe: CWE-209, rules: [], static: runtime}
@@ -30,11 +30,6 @@ verdicts:
   - {rule: config-cookie-flags, verdict: real, why: "express-session 쿠키에 secure·httpOnly 설정 없음"}
   - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
 misses:
-  DN-03: "md5 패키지 함수(md5(...))를 약한 해시로 보지 않음"
-  DN-07: "XXE 규칙 없음 (libxmljs noent:true)"
   DN-09: "다른 파일의 핸들러(appHandler.userEditSubmit)에서 req.body.id로 조회하는 것을 IDOR로 잇지 못함"
   DN-11: "X-Powered-By·보안 헤더 검사 없음"
-  DN-12: "EJS <%- %> 비이스케이프 출력을 XSS sink로 보지 않음"
-  DN-13: "EJS <%- %> 비이스케이프 출력을 XSS sink로 보지 않음"
   DN-14: ".ejs 파일 안의 <script> innerHTML은 JS로 검사하지 않음"
-  DN-15: "node-serialize unserialize를 역직렬화 sink로 보지 않음"
