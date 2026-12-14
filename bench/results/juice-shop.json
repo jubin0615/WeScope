@@ -463,38 +463,6 @@
     "file": "server.ts",
     "line": 185
    }
-  },
-  {
-   "rule_id": "config-security-todo",
-   "severity": "INFO",
-   "location": {
-    "file": "frontend/src/assets/private/three.js",
-    "line": 28328
-   }
-  },
-  {
-   "rule_id": "config-security-todo",
-   "severity": "INFO",
-   "location": {
-    "file": "frontend/src/hacking-instructor/challenges/loginJim.ts",
-    "line": 22
-   }
-  },
-  {
-   "rule_id": "config-security-todo",
-   "severity": "INFO",
-   "location": {
-    "file": "server.ts",
-    "line": 28
-   }
-  },
-  {
-   "rule_id": "config-security-todo",
-   "severity": "INFO",
-   "location": {
-    "file": "test/cypress/e2e/basket.spec.ts",
-    "line": 51
-   }
   }
  ],
  "coverage": {

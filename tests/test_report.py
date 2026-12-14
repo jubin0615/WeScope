@@ -33,7 +33,8 @@ def test_clean_report_says_no_open_findings(tmp_path, monkeypatch):
     root, _ = materialize("clean_app", tmp_path)
     report = render(run_scan(Target("folder", str(root))))
     assert "열린 발견이 없어요" in report and "첫 검사예요" in report
-    assert "| semgrep | WS-05, WS-02, WS-06 | 건너뜀 | semgrep이 설치되어 있지 않아요 |" in report
+    assert "| semgrep | 건너뜀 | semgrep이 설치되어 있지 않아요 |" in report
+    assert "| A05:2025 Injection | 건너뜀 | 0 | semgrep: semgrep이 설치되어 있지 않아요 |" in report
 
 
 def test_web_wording_matches_report():

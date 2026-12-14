@@ -311,14 +311,6 @@
     "file": "src/services/xml-rpc/server.js",
     "line": 64
    }
-  },
-  {
-   "rule_id": "config-security-todo",
-   "severity": "INFO",
-   "location": {
-    "file": "src/controllers/users.js",
-    "line": 91
-   }
   }
  ],
  "coverage": {

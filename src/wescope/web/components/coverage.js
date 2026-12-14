@@ -1,4 +1,4 @@
-// 검사 범위 탭: We-Scope Top 10 · OWASP Top 10:2025 · 검사 도구 상태 (DASHBOARD.md §3-7)
+// 검사 범위 탭: OWASP Top 10:2025 · 검사 도구 상태 (DASHBOARD.md §3-7)
 import { h } from "../dom.js";
 import { STATE_KO, ANALYZER_STATUS_KO, OWASP_SCOPE_TITLE, NOT_A_GUARANTEE, LIMITS } from "../wording.js";
 
@@ -8,7 +8,7 @@ const ICON = {
 };
 
 function table(rows, names, withNotes) {
-  const head = ["영역", "상태", "발견", withNotes && "사유"].filter(Boolean);
+  const head = ["카테고리", "상태", "발견", withNotes && "사유"].filter(Boolean);
   return h("table", { className: "coverage" },
     h("thead", {}, h("tr", {}, ...head.map((t) => h("th", { textContent: t })))),
     h("tbody", {}, ...rows.map((r) => {
@@ -26,8 +26,10 @@ export function renderCoverage(el, { result, names }) {
   const frameworks = (result.profile.frameworks ?? []).join(", ") || "없음";
   el.replaceChildren(
     h("p", { className: "notice-blue", textContent: NOT_A_GUARANTEE }),
-    h("h3", { textContent: "We-Scope Top 10" }), table(result.coverage, names.ws, true),
-    h("h3", { textContent: OWASP_SCOPE_TITLE }), table(result.owasp_coverage, names.owasp, false),
+    h("h3", { textContent: OWASP_SCOPE_TITLE }), table(result.owasp_coverage, names.owasp, true),
+    names.standards && h("p", { className: "muted", textContent:
+      `분류는 규칙의 CWE를 OWASP Top 10:2025 공식 CWE 목록과 대조해 정해요. 검사 항목 근거는 OWASP ASVS ${names.standards.asvs_version}, ` +
+      `우선순위 참고는 ${names.standards.top25_year} CWE Top 25예요.` }),
     h("p", { className: "muted", textContent: "업무 로직 인가·결제·파일 간 흐름은 정적 분석으로 찾기 어려워 직접 확인이 필요해요." }),
     h("details", { className: "tools" },
       h("summary", { textContent: "검사 도구 상태" }),

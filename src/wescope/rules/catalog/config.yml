@@ -16,23 +16,6 @@
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
   limitations_ko: "이 설정이 실제 운영 환경에서 쓰이는지는 확인하지 않았어요."
 
-- id: config-allowed-hosts
-  category: WS-06
-  cwe: null
-  severity: MEDIUM
-  confidence: Likely
-  title_ko: "어떤 도메인으로 접속해도 받아 주도록 설정돼 있어요"
-  tech_name_ko: "ALLOWED_HOSTS 전체 허용"
-  why_ko: "Host 헤더를 조작한 요청으로 비밀번호 재설정 링크가 공격자 도메인으로 만들어지는 등 공격에 쓰일 수 있어요."
-  fix_ko: "실제 서비스 도메인만 ALLOWED_HOSTS에 넣으세요."
-  avoid_ko: "오류를 없애려고 \"*\"를 넣지 마세요."
-  fix_example: |
-    # 수정 전
-    ALLOWED_HOSTS = ["*"]
-    # 수정 후
-    ALLOWED_HOSTS = ["example.com", "www.example.com"]
-  limitations_ko: "운영 설정 파일이 따로 있는지는 확인하지 않았어요."
-
 - id: config-cors-wildcard
   category: WS-06
   cwe: CWE-942
@@ -216,16 +199,3 @@
         raise PermissionError
   limitations_ko: "함수 이름으로 보안 함수인지 추정했어요."
 
-- id: config-security-todo
-  category: WS-06
-  cwe: null
-  severity: INFO
-  confidence: Potential
-  title_ko: "보안 관련 할 일(TODO)이 남아 있어요"
-  tech_name_ko: "보안 관련 TODO"
-  why_ko: "나중에 하겠다고 남긴 인증·검증 작업이 빠진 채로 배포될 수 있어요."
-  fix_ko: "배포 전에 TODO가 가리키는 작업을 끝내거나 이슈로 옮기세요."
-  avoid_ko: "TODO 주석만 지우고 넘어가지 마세요."
-  fix_example: |
-    # TODO: 관리자 권한 확인 추가  ← 실제로 확인 코드를 넣으세요
-  limitations_ko: "주석 문장만 보고 판단했어요. 점수에는 반영하지 않아요."

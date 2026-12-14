@@ -69,8 +69,9 @@ function whereTab(group, firstScan) {
 
 function metaTab(f, names) {
   const rows = [
-    ["WS 영역", `${f.category} ${names.ws[f.category] ?? ""}`],
     ["OWASP", f.owasp ? `${f.owasp} ${names.owasp[f.owasp] ?? ""}` : "OWASP Top 10 범위 밖"],
+    names.basis?.[f.rule_id]?.asvs.length && [`ASVS ${names.standards.asvs_version}`, names.basis[f.rule_id].asvs.join(", ")],
+    names.basis?.[f.rule_id]?.top25 && [`${names.standards.top25_year} CWE Top 25`, `${names.basis[f.rule_id].top25}위`],
     f.owasp_ai.length && ["LLM·에이전트", f.owasp_ai.join(", ")],
     ["CWE", f.cwe || "없음"],
     ["신뢰도", `${f.confidence} — ${CONFIDENCE_KO[f.confidence_source] ?? ""}`],

@@ -83,7 +83,6 @@ verdicts:
   - {rule: secret-infra-config, verdict: real, why: "CI·docker-compose의 평문 DB 비밀번호"}
   - {rule: config-default-credential, file: test/*, verdict: noise, why: "테스트 코드의 기본 계정"}
   - {rule: config-error-exposure, verdict: real, why: "err.message·err 객체를 응답에"}
-  - {rule: config-security-todo, verdict: real, why: "비밀번호 해시 TODO (회원가입이 req.body 그대로 저장)"}
   - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env 패턴 없음 (.env가 커밋됨)"}
 misses:
   DV-06: "needle.get을 SSRF sink로 보지 않음, XML-RPC 메서드 인자를 입력으로 보지 않음"

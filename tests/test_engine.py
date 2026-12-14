@@ -100,3 +100,15 @@ def test_new_fixed_unknown(tmp_path):
     fourth = run_scan(Target("folder", str(root)), previous=third)
     assert {f.change for f in fourth.findings if f.rule_id == "authz-idor"} == {"unknown"}
     assert not [f for f in fourth.findings if f.change == "fixed" and f.location.file == "app.py"]
+
+
+def test_owasp_coverage_never_claims_a_whole_category_clean():
+    """OWASP 분류는 CWE 수십 개를 묶는다: 발견이 없어도 '검사함 · 미발견'이 아니라 확인한 CWE를 적은 '부분 점검'."""
+    from wescope.engine.coverage import owasp_coverage
+    from wescope.models.scan_result import AnalyzerStatus
+    statuses = [AnalyzerStatus("semgrep", ["WS-05", "WS-02", "WS-06"], ["python"], "ok"),
+                AnalyzerStatus("secrets", ["WS-01"], ["*"], "ok")]
+    rows = {r.code: r for r in owasp_coverage([], statuses, AppProfile(languages={"python": 3}))}
+    assert {r.state for r in rows.values()} <= {"partial", "skipped", "manual"}
+    assert "CWE-434" in rows["A06:2025"].notes[-1] and rows["A06:2025"].state == "partial"
+    assert rows["A03:2025"].state == "skipped" and rows["A09:2025"].state == "manual"

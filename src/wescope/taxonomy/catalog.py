@@ -36,11 +36,21 @@ def rules() -> dict[str, dict]:
             meta = rule.get("metadata", {})
             if "title_ko" in meta:
                 add(rule["id"].split("--")[0], meta, path.name)
+    std = standards()
+    rank = {cwe: n for n, cwe in enumerate(std["top25"], 1)}
+    for rule_id, rule in found.items():   # 공식 근거: ASVS 항목 번호, CWE Top 25 순위 (없으면 None)
+        rule["asvs"] = list(std["asvs"].get(rule_id) or [])
+        rule["top25"] = rank.get(rule["cwe"])
     return found
 
 
 def rule(rule_id: str) -> dict:
     return rules()[rule_id]
+
+
+@cache
+def standards() -> dict:
+    return _load(RULES_DIR / "catalog" / "standards.yml")
 
 
 @cache

@@ -41,4 +41,4 @@ def aggregate(findings, statuses, ctx, *, ignored=frozenset(), disabled=frozense
         scan_id=scan_id or new_scan_id(), scanned_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         trigger=trigger, source=ctx.source, commit=ctx.source.get("commit"), baseline_scan=baseline_scan,
         profile=asdict(ctx.profile), analyzers=statuses, coverage=ws_rows,
-        owasp_coverage=coverage.owasp_coverage(current, ws_rows), findings=findings, summary=summary, repo=repo)
+        owasp_coverage=coverage.owasp_coverage(current, statuses, ctx.profile), findings=findings, summary=summary, repo=repo)

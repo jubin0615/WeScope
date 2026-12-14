@@ -7,7 +7,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = "django-insecure-change-me-before-deploying-this-app"
 # expect: config-debug
 DEBUG = True
-# expect: config-allowed-hosts
 ALLOWED_HOSTS = ["*"]
 # expect: config-cookie-flags
 SESSION_COOKIE_SECURE = False

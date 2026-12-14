@@ -65,14 +65,6 @@
    }
   },
   {
-   "rule_id": "config-allowed-hosts",
-   "severity": "MEDIUM",
-   "location": {
-    "file": "Tiredful-API/Tiredful_API/settings.py",
-    "line": 38
-   }
-  },
-  {
    "rule_id": "secret-data-file",
    "severity": "MEDIUM",
    "location": {

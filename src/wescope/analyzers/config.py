@@ -1,4 +1,4 @@
-"""WS-06 Python 설정 (AST): debug·ALLOWED_HOSTS·CORS·쿠키·서명 키·fail-open·예외 무시.
+"""WS-06 Python 설정 (AST): debug·CORS·쿠키·서명 키·fail-open·예외 무시.
 JS 쪽 CORS·쿠키·서명 키는 rules/semgrep/config-js.yml, 언어 무관 줄 패턴은 insecure_defaults.py."""
 import ast
 import re
@@ -126,8 +126,6 @@ def _assignment(ctx, hit, name, node, module_flags, *, named_setting=False):
     upper = name.upper()
     if upper == "DEBUG" and value is True:
         hit("config-debug", node)
-    elif upper == "ALLOWED_HOSTS" and _has_star(node.value):
-        hit("config-allowed-hosts", node)
     elif upper in ("CORS_ALLOW_ALL_ORIGINS", "CORS_ORIGIN_ALLOW_ALL") and value is True:
         module_flags["CORS_ALLOW_ALL_ORIGINS"] = node
     elif upper == "CORS_ALLOW_CREDENTIALS" and value is True:

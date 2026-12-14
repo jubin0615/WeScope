@@ -13,11 +13,10 @@ M1_RULES = {
     "inject-xss-template": "A05:2025", "inject-path": "A01:2025", "inject-ssrf": "A01:2025",
     "inject-deserialize": "A08:2025", "inject-upload": "A06:2025", "inject-open-redirect": "A01:2025",
     "inject-xxe": "A02:2025", "inject-nosql": None,   # CWE-943은 OWASP 2025 공식 CWE 목록에 없다
-    "config-debug": "A02:2025", "config-allowed-hosts": None, "config-cors-wildcard": "A02:2025",
+    "config-debug": "A02:2025", "config-cors-wildcard": "A02:2025",
     "config-cors-credentials": "A02:2025", "config-cookie-flags": "A02:2025", "config-weak-secret": "A04:2025",
     "config-weak-hash": "A04:2025", "config-tls-verify-off": "A07:2025", "config-default-credential": "A07:2025",
     "config-error-exposure": "A10:2025", "config-fail-open": "A10:2025", "config-swallowed-exception": "A10:2025",
-    "config-security-todo": None,
 }
 
 
@@ -52,3 +51,15 @@ def test_semgrep_rule_ids_belong_to_catalog():
     for path in (RULES_DIR / "semgrep").glob("*.yml"):
         for rule in yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]:
             assert rule["id"].split("--")[0] in catalog.rules(), rule["id"]
+
+
+def test_every_rule_has_an_official_basis():
+    """규칙마다 CWE 또는 ASVS 5.0 항목이 있어야 한다. 근거 파일에 없는 규칙·없는 규칙의 근거도 허용하지 않는다."""
+    import re
+    std = catalog.standards()
+    assert set(std["asvs"]) == set(catalog.rules())
+    assert len(std["top25"]) == 25 == len(set(std["top25"]))
+    for rule in catalog.rules().values():
+        assert rule["cwe"] or rule["asvs"], rule["id"]
+        assert all(re.fullmatch(r"\d{1,2}\.\d{1,2}\.\d{1,2}", a) for a in rule["asvs"]), rule["id"]
+    assert catalog.rule("inject-sql")["top25"] == 2 and catalog.rule("config-debug")["top25"] is None

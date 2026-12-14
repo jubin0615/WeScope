@@ -2,7 +2,7 @@
 
 - 커밋 `0134124496b3c4f1b969e51a24fd8a059104fb98` · 검사한 파일 123개 · 걸린 시간 41.1초
 - 정적 탐지 가능 항목 3개 중 2개 찾음 (탐지율 67%); 챌린지·실습 근거 항목만 보면 3개 중 2개
-- We-Scope 발견 10개 = 정답지 일치 3 + 정답지 밖 실제 문제 6 + 오탐 1 + 예제·테스트 코드 0 → 정밀도 90% (예제·테스트까지 오탐으로 치면 90%)
+- We-Scope 발견 9개 = 정답지 일치 3 + 정답지 밖 실제 문제 5 + 오탐 1 + 예제·테스트 코드 0 → 정밀도 89% (예제·테스트까지 오탐으로 치면 89%)
 
 ## 정답지 항목
 
@@ -23,6 +23,5 @@
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env·키 파일 패턴 없음 |
 | 실제 문제 | config-cookie-flags | 1 | `Tiredful-API/Tiredful_API/settings.py:0` | SESSION_COOKIE_SECURE·CSRF_COOKIE_SECURE 설정 없음 |
 | 실제 문제 | config-debug | 1 | `Tiredful-API/Tiredful_API/settings.py:36` | DEBUG = True |
-| 실제 문제 | config-allowed-hosts | 1 | `Tiredful-API/Tiredful_API/settings.py:38` | ALLOWED_HOSTS = ['*'] |
 | 실제 문제 | secret-data-file | 1 | `Tiredful-API/db.sqlite3:0` | 커밋된 db.sqlite3 (사용자·토큰 데이터) |
 | 오탐 | authz-idor | 1 | `Tiredful-API/library/views.py:26` | 공개 도서 정보를 ISBN으로 조회 (소유자 개념 없음) |

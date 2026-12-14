@@ -19,7 +19,6 @@ verdicts:
   - {rule: authz-idor, file: Tiredful-API/library/views.py, verdict: fp, why: "공개 도서 정보를 ISBN으로 조회 (소유자 개념 없음)"}
   - {rule: secret-hardcoded, file: Tiredful-API/Tiredful_API/settings.py, verdict: real, why: "Django SECRET_KEY 하드코딩"}
   - {rule: config-debug, verdict: real, why: "DEBUG = True"}
-  - {rule: config-allowed-hosts, verdict: real, why: "ALLOWED_HOSTS = ['*']"}
   - {rule: config-cookie-flags, verdict: real, why: "SESSION_COOKIE_SECURE·CSRF_COOKIE_SECURE 설정 없음"}
   - {rule: secret-data-file, verdict: real, why: "커밋된 db.sqlite3 (사용자·토큰 데이터)"}
   - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}

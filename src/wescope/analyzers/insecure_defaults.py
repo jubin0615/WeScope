@@ -1,4 +1,4 @@
-"""WS-06 줄 패턴 (Python·JS/TS 공통): TLS 검증 해제·약한 해시·기본 계정·오류 노출·JS fail-open·보안 TODO."""
+"""WS-06 줄 패턴 (Python·JS/TS 공통): TLS 검증 해제·약한 해시·기본 계정·오류 노출·JS fail-open."""
 import re
 
 from wescope.analyzers.base import Analyzer, AnalyzerResult
@@ -20,8 +20,6 @@ _RULES = [
 _WEAK_HASH = re.compile(r"hashlib\.(?:md5|sha1)\(|(?<![.\w])(?-i:md5)\(|createHash\(\s*['\"](?:md5|sha1)['\"]"
                         r"|\b(?:Unsalted)?(?:MD5|SHA1)PasswordHasher\b|\bCryptPasswordHasher\b", re.I)   # Django PASSWORD_HASHERS
 _PASSWORD_WORD = re.compile(r"passw|pwd", re.I)
-_TODO = re.compile(r"(?:#|//|/\*|\*)\s*.*\b(?:TODO|FIXME|HACK)\b.*(?:auth|login|permission|csrf|saniti|verify|password"
-                   r"|secret|token|security|권한|인증|검증|보안)", re.I)
 
 
 class InsecureDefaultsAnalyzer(Analyzer):
@@ -46,6 +44,4 @@ class InsecureDefaultsAnalyzer(Analyzer):
                 # 약한 해시는 앞뒤 3줄 안에 비밀번호 문맥이 있을 때만
                 if _WEAK_HASH.search(line) and _PASSWORD_WORD.search("\n".join(lines[max(0, number - 4):number + 3])):
                     hits.append(RawHit("config-weak-hash", path, number, evidence=stripped))
-                if _TODO.search(line):
-                    hits.append(RawHit("config-security-todo", path, number, evidence=stripped))
         return AnalyzerResult(hits)

@@ -1,4 +1,4 @@
-# We-Scope Top 10 — PRD §5. owasp는 대표 OWASP 2025 카테고리 (검사 범위 계산에 사용)
+# 내부 묶음 키 WS-01~10 — 검사기(Analyzer.categories)와 규칙(category)을 잇고 결과 JSON의 coverage에만 쓴다. 분류 기준이 아니며 화면·보고서에 안 나온다 (분류는 OWASP Top 10:2025, RULES.md §1). owasp 칸은 참고용
 items:
   - code: WS-01
     name_ko: 비밀값 노출
