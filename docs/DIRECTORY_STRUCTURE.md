@@ -3,6 +3,7 @@
 > 패키지는 `src/wescope/`, 명령어는 `wescope`이다.
 > 저장소: https://github.com/jubin0615/WeScope (v1, 새로 시작). 기존 프로토타입(v0.2)은 https://github.com/jubin0615/WE_MEET 에 그대로 두고 참고만 한다.
 > 맨 아래 §4에 v0.2 파일이 v1의 어디로 옮겨 가는지 정리했다.
+> 🛠 표시는 2026-12-14 방향 전환(사이트 점검·로그 관제·코드 연결)으로 더할 계획인 폴더다. 아직 없다.
 
 ```
 WeScope/
@@ -19,7 +20,7 @@ WeScope/
 │   ├── HOW_IT_WORKS.md           # 단계별 동작 (코드 수준)
 │   ├── AI.md                     # ChatGPT 수정안 생성·검증
 │   ├── DASHBOARD.md              # 대시보드 화면 설계
-│   ├── RULES.md                  # 탐지 규칙 카탈로그 (WS·CWE·OWASP)
+│   ├── RULES.md                  # 탐지 규칙 카탈로그 (WS·CWE·OWASP, 🛠 사이트 점검·로그 규칙)
 │   ├── DIRECTORY_STRUCTURE.md    # 이 문서
 │   └── PORTFOLIO.md              # 발표·포트폴리오용 요약
 │
@@ -118,6 +119,7 @@ WeScope/
 │       │       ├── authz-jwt-no-verify.yml
 │       │       ├── config-cors.yml        # JS 쪽 CORS·쿠키·오류 노출
 │       │       └── llm-flows.yml          # (M3) llm-prompt-injection · llm-output-sink
+│       │   └── logs/                 # 🛠 로그 탐지 규칙 (Sigma 일부 YAML)
 │       │
 │       ├── llm/                  # ChatGPT 수정안 — AI.md 기준 (검사에는 쓰지 않음)
 │       │   ├── __init__.py
@@ -129,6 +131,23 @@ WeScope/
 │       │   ├── guards.py         # 비밀값 자리표시·지시문 표시, diff 머리줄·경로 검사
 │       │   ├── fixer.py          # 수정안 생성, 실패 시 재요청
 │       │   └── verify.py         # 임시 사본 적용 · 문법 검사 · 탐지기 재실행 → verified / partial / failed
+│       │
+│       ├── live/                 # 🛠 배포된 사이트 점검 (GET·HEAD만, 등록 호스트만)
+│       │   ├── http.py           #   SiteHTTP: 요청 출구 하나 — 대상 제한·속도 제한·리다이렉트 제한
+│       │   ├── checks/           #   점검 항목 (RULES.md §9), 항목마다 관측 → 판단
+│       │   ├── deploy.py         #   배포 감지 (page_hash)
+│       │   └── run.py            #   check_site(): 기준선 → 점검 → 직전 점검과 비교
+│       │
+│       ├── logs/                 # 🛠 운영 로그 관제
+│       │   ├── ssh.py            #   OpenSSH로 새 줄만 읽기·배포 커밋 읽기 (고정 명령, 개인키 내용 안 읽음)
+│       │   ├── cursor.py         #   (inode, offset), 로그 교체 따라잡기 (.1·.gz)
+│       │   ├── parse.py          #   access·error·auth·modsec·app 파서 → LogEvent
+│       │   ├── sigma.py          #   Sigma 일부 해석 (RULES.md §10)
+│       │   └── alerts.py         #   묶기 · 판정(attempt / suspected_success) · 알림
+│       │
+│       ├── correlate/            # 🛠 배포 커밋 ↔ 검사, 경로 ↔ 라우트, 알림·점검 ↔ 코드 발견
+│       │
+│       ├── sensors/              # 🛠 (선택) 앱 기록 장치 — Flask·Express·Django 미들웨어 (본문·비밀번호 안 남김)
 │       │
 │       ├── models/
 │       │   ├── __init__.py
@@ -169,12 +188,13 @@ WeScope/
 │           │   ├── start.js      #   시작 화면: 입력 2개(폴더 경로 / GitHub 주소), 프로젝트 추가 창
 │           │   ├── topbar.js     #   로고 · 프로젝트 선택 · 상태 문장·진행 표시 · ChatGPT 상태 · ⚙ · [다시 스캔]
 │           │   ├── summary.js    #   요약 줄 (심각도 색 라벨 개수 · NEW/FIXED · 위험 점수 · 보고서 ↓)
-│           │   ├── tabs.js       #   보기 탭 (전체·NEW·FIXED·AI·오탐 표시·검사 범위)
+│           │   ├── tabs.js       #   보기 탭 (전체·NEW·FIXED·오탐 표시·검사 범위)
 │           │   ├── list.js       #   왼쪽 위험 목록: 묶기·정렬·선택 유지
 │           │   ├── detail.js     #   오른쪽 상세: 수정안(diff 보기 포함)·설명·위치·판정 정보 탭, 하단 버튼(수정안 만들기·오탐)
 │           │   ├── prompt.js     #   수정 요청 프롬프트 조립 (검증된 diff 포함, 비밀값 원문 없음)
-│           │   ├── coverage.js   #   검사 범위 탭 (WS·OWASP·ChatGPT 검토 범위)
-│           │   └── settings.js   #   설정 창 (화면 가운데, 폭 640px): 이 프로젝트 · ChatGPT · 화면 · 데이터
+│           │   ├── coverage.js   #   검사 범위 탭 (WS·OWASP)
+│           │   ├── settings.js   #   설정 창 (화면 가운데, 폭 640px): 이 프로젝트 · ChatGPT · 화면 · 데이터
+│           │   └── site.js       #   🛠 사이트 화면: 점검 결과(관측·판단) · 알림 · 타임라인 · 관제 범위
 │           ├── theme.js          # 첫 화면 테마 깜빡임 방지
 │           ├── app.css           # 디자인 토큰 (본문 · --chrome-* 상단 바 · --sev-* 심각도 글자색)
 │           └── fonts/            # Pretendard 가변 번들
@@ -201,8 +221,8 @@ WeScope/
 │   │   └── test_score.py
 │   ├── test_taxonomy.py          # 한 CWE = 한 OWASP, 모든 규칙 메타 완비
 │   ├── test_llm/
-│   │   ├── test_guards.py        # 민감 파일 미전송, 비밀값 자리표시, 분류 불변, HIGH 자동 오탐 금지
-│   │   ├── test_review.py        # 인용 불일치 AI 발견 폐기, 정적 발견과 병합
+│   │   ├── test_guards.py        # 민감 파일 미전송, 비밀값 자리표시, diff 경로 검사
+│   │   ├── test_fixer.py         # 수정안 생성·재요청·대표 발견에만 붙이기
 │   │   ├── test_verify.py        # 적용 실패·문법 오류·문제 남음 → verified 아님, 원본 불변
 │   │   ├── test_cache.py         # 같은 코드 → 요청 없이 같은 결과
 │   │   └── fake_chatgpt.py       # 정해진 응답을 돌려주는 가짜 클라이언트 (테스트에 실제 구독 불필요)
@@ -222,10 +242,13 @@ WeScope/
 │       ├── secrets_zoo/          # 비밀값 노출 경로 모음 (.env, 키 파일, CI, Docker …)
 │       └── expected/             # fixture별 기대 rule_id·위치 목록
 │
-└── bench/
-    ├── ground_truth.yml          # 표본 id · WS · 기대(취약/안전) · 파일 · 줄
-    ├── run.py                    # 탐지율·오탐 계산, WS·OWASP별 표
-    └── report.md                 # 최근 벤치 결과
+├── bench/
+│   ├── ground_truth.yml          # 표본 id · WS · 기대(취약/안전) · 파일 · 줄
+│   ├── run.py                    # 탐지율·오탐 계산, WS·OWASP별 표
+│   ├── report.md                 # 최근 벤치 결과
+│   └── logs/                     # 🛠 로그 규칙 벤치 (공격·정상 표본, CSIC 2010 변환)
+│
+└── lab/                          # 🛠 실험 서버 (로컬 VM / GCP) — 테스트 앱·nginx·ModSecurity 설치, 공격 재현 스크립트
 ```
 
 ---
@@ -281,6 +304,7 @@ collector  analyzers  engine  llm   report / store
 - 아래쪽(models·taxonomy)은 위쪽을 import하지 않는다.
 - analyzers는 engine·llm·server를 import하지 않는다.
 - llm은 analyzers를 import하지 않는다 (Finding과 ScanContext만 받음).
+- 🛠 live·logs는 analyzers·llm·server를 import하지 않는다 (`live-bundle-secret`이 쓰는 비밀값 패턴만 예외로 `analyzers/secrets/patterns.py`). correlate만 store의 검사 결과와 live·logs 결과를 함께 본다. 모두 `tests/test_layers.py`에 추가한다.
 
 ---
 
@@ -319,7 +343,7 @@ collector  analyzers  engine  llm   report / store
 | `vibescan/cli.py` | `__main__.py`, `report/` | 다시 작성 — CLI 검사 명령 제거, 실행기(서버 시작·브라우저 열기)만 남김. 보고서 렌더링은 `report/`로 |
 | `vibescan/dashboard.py` | `server/` | 고쳐서 이식 — 로컬 전용 미들웨어·티켓·clone 로직 재사용, API 파일 분리 |
 | `vibescan/login.py`, `session.py`, `register.py` | `llm/auth.py` | 이식 |
-| `vibescan/inference.py`, `analysis.py` | `llm/client.py`, `review.py`, `fixer.py`, `guards.py`, `prompts.py` | 고쳐서 이식 — 가드 추가, 5종 점검 계획(plan) 제거 |
+| `vibescan/inference.py`, `analysis.py` | `llm/client.py`, `chatgpt.py`, `fixer.py`, `guards.py` | 고쳐서 이식 — 가드 추가, 5종 점검 계획(plan) 제거. 검토(`review.py`)는 2026-12-12 삭제 |
 | `vibescan/hook.py` | `hook.py` | 이식 |
 | `vibescan/web/*` | `web/` | [DASHBOARD.md](DASHBOARD.md) 기준으로 다시 작성 (Pretendard·토큰 이름 체계·진행 표시 막대·diff 색은 재사용, 다크 테마·`theme.js`는 새로 작성, 설정은 드로어 대신 가운데 창 — DASHBOARD.md §1) |
 | `vulnapp/` | `tests/fixtures/vuln_flask/` | 이식 + 같은 기능의 `clean_app/` 추가 |
@@ -353,4 +377,4 @@ collector  analyzers  engine  llm   report / store
 
 ---
 
-*Last updated: 2026-11-22*
+*Last updated: 2026-12-14*

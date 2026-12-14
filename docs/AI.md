@@ -1,8 +1,9 @@
-# We-Scope — ChatGPT 분석 설계
+# We-Scope — ChatGPT 수정안 설계
 
 > ChatGPT(Sign in with ChatGPT, 사용자 본인 구독)가 We-Scope에서 맡는 일을 정의한다.
 > 검사는 ChatGPT 없이 이 PC에서만 한다. ChatGPT는 사용자가 위험 후보에서 **[수정안 만들기]를 누를 때만** 그 묶음의 수정안을 만든다.
 > 2026-12-12: 의심 발견 확인(③)·보완 탐지(④)·자동 수정안을 없앴다. 효과를 재지 못했고, 느리고 구독 사용량을 많이 썼으며, 들쭉날쭉한 AI 발견이 정적 결과의 신뢰를 흐렸다.
+> 🛠 v2(사이트 점검·로그 관제)에서도 ChatGPT의 역할은 같다. 알림·사이트 점검 발견이 코드 발견과 연결되면 그 코드 발견에서 같은 [수정안 만들기]를 누른다. 로그·사이트 점검·알림 판정에는 ChatGPT를 쓰지 않고, 수집한 로그는 보내지 않는다.
 > 관련 문서: [ARCHITECTURE.md](ARCHITECTURE.md) §2, [HOW_IT_WORKS.md](HOW_IT_WORKS.md) 7단계, [DASHBOARD.md](DASHBOARD.md) §6
 
 ---
@@ -191,6 +192,7 @@ AI 코딩 도구에 붙여 넣는 프롬프트에 **검증된 diff를 포함**�
 | package.json·requirements.txt 같은 의존성 목록 | `.env`·키·인증 파일 |
 | 그 규칙의 설명과 발견 위치 | 탐지된 비밀값 (자리표시로 대체) |
 | | We-Scope 이력·다른 프로젝트 정보 |
+| | 🛠 수집한 서버 로그·사이트 점검 응답·SSH 접속 정보 |
 
 설정 창과 첫 실행 화면에 이 표를 보여 준다.
 
@@ -212,4 +214,4 @@ AI 코딩 도구에 붙여 넣는 프롬프트에 **검증된 diff를 포함**�
 
 ---
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-14*

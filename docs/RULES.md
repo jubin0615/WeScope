@@ -3,7 +3,7 @@
 > 이 문서는 **무엇을, 어떤 근거로, 어떤 분류로** 찾는지의 기준이다. 코드의 규칙 메타데이터(`rules/catalog/*.yml`, `rules/semgrep/*.yml`)는 이 문서와 일치해야 한다.
 
 표기
-- **단계**: M1(엔진 MVP) · M2 · M3 · M4 — [PRD.md](PRD.md) §11
+- **단계**: M1(엔진 MVP) · M2 · M3 · M4 — [PRD.md](PRD.md) §11. 🛠 §9 사이트 점검·§10 로그 탐지 규칙은 v2 계획(M5~M7)이며 이름·심각도는 초안이다
 - **신뢰도**: L = Likely(흐름 직접 확인) · P = Potential(부재 추정)
 - **OWASP**: CWE에서 자동 계산되는 OWASP Top 10:2025 코드. "—"는 Top 10에 매핑되지 않음. 괄호는 LLM(2025)·Agentic(2026) 목록
 - 모든 규칙은 한국어 `title_ko`(사람 말 제목) · `tech_name_ko`(기술 이름) · `why_ko`(무슨 일이 생길 수 있나) · `fix_ko`(어떻게 고치나) · `avoid_ko`(하지 말 것) · `fix_example` · `limitations_ko`를 가진다. 대시보드 카드 제목은 `title_ko`, 판정 정보와 보고서 소제목은 `tech_name_ko`를 쓴다
@@ -74,6 +74,7 @@
 | `authz-spring-policy` | Spring MVC 관리자 경로를 `SecurityFilterChain` 첫 일치 규칙·`@PreAuthorize`와 대조 (기존 구현 이식) | HIGH | P | CWE-862 | A01 | M4 |
 
 **지원 라우트 인식**: Flask(`@app.route`, Blueprint), FastAPI(`@app.get`, `APIRouter`, `Depends`), Express(`app.get`, `router.post`, 미들웨어 인자) — M1 / Django(`urls.py`의 `path`·`re_path`·`include` → 함수 view·클래스 view 메서드, 가드 `@login_required`·`@permission_required`·`@user_passes_test`·`@staff_member_required`·`LoginRequiredMixin`·DRF `permission_classes`(클래스 이름으로 판정: `IsAuthenticated`는 로그인, `IsAdminUser`는 관리자, `AllowAny`는 가드 아님)·settings `MIDDLEWARE`에 들어 있는 `LoginRequiredMiddleware`, 한 view가 여러 URL에 걸리면 URL마다 판정, DRF `router.register` ViewSet(`list`·`create`·`retrieve`·`update`·`destroy`·`@action`)과 상속받은 동작으로 일하는 제네릭 뷰(`DetailView`·`UpdateView`·`DeleteView`·`CreateView`·`ListView`, DRF `generics.*APIView`·`ModelViewSet`)는 `get_queryset`·`queryset`과 상속받은 조회·저장·삭제로 판정, 저장소 안의 부모 클래스에 둔 권한도 물려받음, settings `REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"]`(없으면 DRF 기본값 AllowAny), 메서드는 `@require_POST`·`@require_http_methods`·`@api_view`·본문의 `request.method`/`request.POST`로 추정) — B9 / Next.js App Router — M4 / Spring MVC — M4.
+**라우트 접두어**: 경로는 데코레이터·등록 호출에 적힌 문자열 그대로이고, 접두어는 Django `include()`만 합친다. Flask `Blueprint(url_prefix=)`·`register_blueprint(url_prefix=)`, FastAPI `APIRouter(prefix=)`·`include_router(prefix=)`, Express `app.use('/api', router)`의 접두어는 아직 붙이지 않는다 — 관리자 경로 판정은 `@bp.route("/users")`처럼 접두어에만 `admin`이 있는 라우트를 놓칠 수 있다. 🛠 로그 ↔ 코드 연결 전에 보완한다 (알 수 없는 접두어는 `prefix_unknown`).
 **한계**: 상위 미들웨어·리버스 프록시·게이트웨이의 인증은 보지 못한다. 그래서 신뢰도는 항상 P. 관리자 단서 중 `is_staff=True`·`is_admin=True`처럼 값을 넣는 인자와 `create_superuser()`는 확인으로 보지 않는다. Django는 `path()`에 `ViewSet.as_view({...})`로 직접 건 ViewSet을 아직 라우트로 보지 않는다. 부모 클래스 권한은 깊이 우선으로 찾아 다이아몬드 상속에선 Python MRO와 다를 수 있고, `UpdateView`·`DeleteView`가 `post()`만 덮어쓰면 상속받은 GET 화면의 조회는 보지 않는다.
 
 ---
@@ -246,6 +247,8 @@ ChatGPT 보완 탐지를 없애면서 이 유형들도 카탈로그(`rules/catal
 | 체인 | 구성 발견 중 높은 쪽, 심각도 1단계 상향 |
 | 정적 분석 전체 | Confirmed 없음 |
 
+🛠 사이트 점검·로그 관제는 신뢰도 대신 **판정**(§9·§10)을 쓴다. 관측한 사실과 판단을 따로 기록한다.
+
 ### 검사 범위 상태 (WS 10개 · OWASP 10개 각각)
 
 | 상태 | 조건 |
@@ -379,4 +382,89 @@ rules:
 
 ---
 
-*Last updated: 2026-11-22*
+## 9. 🛠 사이트 점검 규칙 (v2 계획, M5)
+
+배포된 사이트에 **GET·HEAD만** 보내 응답을 본다. 공격 문자열은 보내지 않고, 등록한 스킴·호스트·포트에만, 호스트당 초당 2건·한 번에 최대 100건. 정적 분석과 다른 기능이다 — 코드에 없는 배포 환경 문제를 잡는다.
+
+| rule_id | 확인 | 심각도(초안) | CWE | 연결되는 코드 규칙 |
+|---|---|---|---|---|
+| `live-https-redirect` | `http://` → `https://` 리다이렉트, HSTS | MEDIUM | CWE-319 | — |
+| `live-header-missing` | CSP·X-Content-Type-Options·frame-ancestors(X-Frame-Options)·Referrer-Policy 없음 (`extra.kind` = 헤더 이름) | LOW~MEDIUM | CWE-693 | — |
+| `live-version-exposed` | `Server`·`X-Powered-By`에 버전 | LOW | CWE-200 | — |
+| `live-cookie-flags` | 응답 `Set-Cookie`의 Secure·HttpOnly·SameSite 누락 | MEDIUM | CWE-614 | `config-cookie-flags` |
+| `live-exposed-file` | `/.env`, `/.git/HEAD`, `/.DS_Store`, 백업(`.bak`·`.zip`·`.sql`) 공개 | `.env`·`.git` CRITICAL | CWE-538 | `secret-env-file` |
+| `live-directory-listing` | `Index of /` 화면 | MEDIUM | CWE-548 | — |
+| `live-debug-page` | 없는 경로 요청에 스택 트레이스·Werkzeug 디버거·Django DEBUG 화면 | HIGH | CWE-489 | `config-debug`, `config-error-exposure` |
+| `live-api-docs` | `/swagger`, `/openapi.json`, `/docs`, `/graphql`(GET) 공개 | LOW~MEDIUM | CWE-200 | — |
+| `live-admin-path` | `/admin` 등이 로그인 없이 200 | MEDIUM | CWE-862 | `authz-admin-route` |
+| `live-source-map` | 페이지 JS가 가리키는 `.map` 공개 | MEDIUM | CWE-540 | — |
+| `live-bundle-secret` | 같은 호스트 JS 번들 속 키 (`analyzers/secrets` 패턴, 원문 저장 안 함) | 키 종류별 | CWE-798 | `secret-*` (같은 값 지문) |
+| `live-cors-reflect` | 다른 Origin을 그대로 허용 + credentials (`Origin`만 붙인 GET) | HIGH | CWE-942 | `config-cors-wildcard` |
+
+선택(기본 꺼짐, 사용자가 켤 때만): 코드에서 "인증 없음"으로 찾은 **GET** 라우트를 실제로 열어 보기, Supabase anon 키로 테이블 `limit=1` 읽기.
+
+### 판정 — 상태 코드만으로 결론 내리지 않는다
+
+| 판정 | 기준 | 예 |
+|---|---|---|
+| `confirmed` | 응답 **내용 서명**까지 맞음 | `/.git/HEAD` 본문이 `ref:`로 시작, `/.env` 본문에 `KEY=value` 줄 |
+| `needs_review` | 상태·헤더는 맞지만 내용으로 확정 못 함 | `/admin` 200이지만 로그인 화면일 수 있음 |
+| (발견 아님) | 무작위 없는 경로 기준선과 같은 응답 | 모든 경로에 첫 화면을 주는 SPA의 `/.env` 200 |
+
+- 관측(`observed`: 요청·상태·관련 헤더·크기·서명 일치 여부)은 판정과 따로 저장한다. 응답 본문과 비밀값은 저장하지 않는다.
+- 401·403은 "막혀 있음"으로 기록할 뿐 "안전"이라고 쓰지 않는다.
+
+---
+
+## 10. 🛠 로그 탐지 규칙 (v2 계획, M6~M7)
+
+규칙은 현업 표준 **Sigma 형식(YAML)의 일부**로 `rules/logs/*.yml`에 둔다. We-Scope가 직접 해석하고, 지원하지 않는 문법은 불러올 때 오류를 낸다.
+
+**지원하는 Sigma 범위**: `logsource: {category: webserver}` · 필드 `cs-method`·`cs-uri-stem`·`cs-uri-query`·`sc-status`·`c-useragent`·`c-ip`·`cs-referer` · 수식어 `|contains`·`|startswith`·`|endswith`·`|re`·`|all`(목록은 OR) · `condition` `selection`·`selection and not filter`·`1 of selection_*`·`all of selection_*` · 개수 규칙 `type: event_count` + `group-by: [c-ip]` + `timespan` + `gte`. 탐지 전에 경로·쿼리를 URL 디코딩(이중 인코딩 1회까지).
+
+| rule_id | 로그 | 찾는 것 | 심각도(초안) |
+|---|---|---|---|
+| `log-sensitive-file-served` | access | `/.env`·`/.git/` 등에 200 응답 | CRITICAL |
+| `log-scanner-probe` | access | 같은 IP가 민감 경로에 404를 짧은 시간에 여러 번 | LOW |
+| `log-scanner-ua` | access | sqlmap·nikto·nuclei·ZAP·ffuf 등 User-Agent | LOW |
+| `log-sqli-attempt` | access | 쿼리·경로의 SQL 주입 패턴 | MEDIUM (5xx면 HIGH) |
+| `log-xss-attempt` | access | `<script`, `onerror=`, `javascript:` | MEDIUM |
+| `log-path-traversal` | access | `../`, `%2e%2e`, `/etc/passwd` | MEDIUM (200이면 HIGH) |
+| `log-cmd-injection` | access | `;`·`` ` ``·`$(` + 명령어 | MEDIUM |
+| `log-brute-force-login` | access | 로그인 경로 POST가 같은 IP에서 N회 이상 | MEDIUM |
+| `log-error-spike` | access | 5xx가 평소보다 급증 | MEDIUM |
+| `log-ai-route-spike` | access | `/api/chat` 같은 AI 경로 호출 급증 (남이 AI 요금을 쓰는 신호) | HIGH |
+| `log-ssh-brute-force` | auth | 같은 IP의 SSH 로그인 실패 N회 이상 | MEDIUM |
+| `log-ssh-new-login` | auth | 처음 보는 IP에서 SSH 로그인 성공 | HIGH |
+| `log-app-error-after-attack` | error + access | 공격 시도 직후 같은 경로에서 앱 오류(upstream 502·스택 트레이스) | HIGH |
+| `modsec-*` | modsec | ModSecurity + OWASP CRS(탐지만 모드)가 낸 경고를 공격 종류별로 묶음. 탐지는 CRS가, We-Scope는 묶기·판정·코드 연결만 | CRS 심각도 따라 |
+| `app-*` | app | (선택) 앱 기록 장치: 같은 사용자가 서로 다른 객체 id 다수 조회(IDOR 의심), 403 반복, 여러 계정에 로그인 실패 1회씩(크리덴셜 스터핑) | MEDIUM~HIGH |
+
+### 판정 — 로그만으로는 성공을 알 수 없다
+
+| 판정 | 기준 |
+|---|---|
+| `attempt` | 공격 시도만 관측 (대부분의 알림) |
+| `suspected_success` | 정황: 200 + 같은 경로 평소보다 훨씬 큰 응답, 시도 직후 5xx·앱 오류, 민감 파일 200 |
+| `confirmed` | 로그 규칙은 쓰지 않는다. 사이트 점검이 내용 서명까지 확인한 경우에만 |
+
+- 판정마다 근거 문장 `verdict_reason_ko`를 붙인다 (예: "응답이 평소 이 경로보다 40배 커요").
+- 403·차단 응답이어도 "방어 성공"으로 확정하지 않는다. 다른 경로·방식의 시도가 있었는지는 로그로 알 수 없다.
+- 같은 규칙·IP·경로는 1시간 창 안에서 알림 하나로 묶고 `count`만 올린다. LOW는 대시보드에만, 새로 생긴 MEDIUM 이상만 알림.
+
+### 코드 연결 대응표 (초안)
+
+| 알림 | 앞에 세우는 코드 발견 |
+|---|---|
+| `log-sqli-attempt`, `modsec` SQLi | `inject-sql` |
+| `log-xss-attempt`, `modsec` XSS | `inject-xss`, `inject-xss-template` |
+| `log-path-traversal`, `modsec` LFI | `inject-path` |
+| `log-cmd-injection`, `modsec` RCE | `inject-command`, `inject-code` |
+| `log-brute-force-login` | rate limit 부재 (WS-08) |
+| `app-*` IDOR 의심 | `authz-idor` |
+
+알림을 라우트에 맞추기 전에 **배포된 커밋과 같은 커밋의 검사 결과**를 고른다. 없으면 최신 검사로 맞추고 `version_match: false`("배포된 코드와 검사한 코드가 달라요")를 표시한다. 형식은 [ARCHITECTURE.md](ARCHITECTURE.md) §4-2.
+
+---
+
+*Last updated: 2026-12-14*

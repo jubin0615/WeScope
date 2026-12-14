@@ -1,6 +1,7 @@
 # We-Scope — Architecture Design Document
 
 > 요구사항은 [PRD.md](PRD.md), 규칙 상세는 [RULES.md](RULES.md), 단계별 코드 수준 설명은 [HOW_IT_WORKS.md](HOW_IT_WORKS.md)를 본다.
+> 🛠 표시는 2026-12-14 방향 전환(사이트 점검·로그 관제·코드 연결)으로 더할 계획이다. 형식은 **초안**이고 구현 첫 단계(S1)에서 확정한다.
 
 ## 1. 실행 형태
 
@@ -23,6 +24,25 @@ We-Scope는 **대시보드 하나로 쓰는 로컬 도구**다. 사용자가 터
                                                │
   대시보드 화면 ◀─────── 진행 상황·결과 (API) ──┘
 ```
+
+🛠 배포 뒤 (계획) — We-Scope는 배포하지 않고, 배포된 것을 읽기만 한다.
+
+```
+  [사용자 PC 안]                                        [사용자의 서버 · 사이트]
+
+  로컬 서버 ── 사이트 점검 (live/) ── GET·HEAD, 초당 2건 ──▶  https://내-사이트   (등록한 호스트만)
+           │
+           ├─ 로그 관제 (logs/) ──── ssh (OpenSSH) ───────▶  /var/log/nginx/access.log · error.log
+           │                         새 줄만 읽기(pull)        /var/log/auth.log · ModSecurity audit log
+           │                         + 배포 커밋 읽기           git rev-parse HEAD 또는 REVISION 파일
+           │
+           └─ 코드 연결 ── 알림 경로 → 같은 커밋의 검사 결과 → 라우트 → 코드 발견 → [수정안 만들기]
+
+  ~/.wescope/history.sqlite ── sites · deploys · live_checks · log_events · alerts · log_cursors
+```
+
+- 서버에 프로그램을 깔지 않는다(에이전트 없음). PC가 꺼져 있던 동안의 로그는 다음에 켤 때 교체된 파일까지 읽어 채운다.
+- SSH 개인키 내용은 읽지도 저장하지도 않는다. `ssh -i <경로>`로 경로만 넘기거나 `ssh-agent`를 쓴다. 원격 명령은 고정 목록(로그 읽기, 배포 커밋 읽기)만 쓴다.
 
 ### 1-1. 서버 수명
 
@@ -190,7 +210,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 탐지기 하나가 실패해도 스캔은 끝까지 간다. 실패한 영역은 "건너뜀(사유)"으로 표시하고, "미발견"과 섞지 않는다. 개발·테스트에서는 `strict` 모드로 실패를 그대로 드러낸다.
 
 ### 3-4. 설명은 규칙에 내장
-Aguantar/vibescan의 `why/fix` 방식을 따른다. 모든 규칙은 한국어 **무엇(title)·왜(why)·어떻게(fix)·수정 예시·한계**를 메타데이터로 갖는다. 그래서 AI 없이도 완결된 보고서가 나온다. AI는 이 기본 설명을 내 코드 기준으로 구체화할 뿐이다.
+Aguantar/vibescan의 `why/fix` 방식을 따른다. 모든 규칙은 한국어 **무엇(title)·왜(why)·어떻게(fix)·수정 예시·한계**를 메타데이터로 갖는다. 그래서 AI 없이도 완결된 보고서가 나온다. ChatGPT는 사용자가 누른 묶음의 수정안만 만든다.
 
 ### 3-5. 분류는 엔진이 결정
 WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 OWASP를 직접 쓰지 않으므로 둘이 어긋날 수 없다.
@@ -234,7 +254,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `scope` | 함수명·라우트·함수 줄 범위 (상관 분석용) |
 | `severity`, `confidence` | 비우면 규칙 기본값. Git 상태처럼 hit마다 달라질 때만 채운다 |
 | `source` | `engine` / `ai` |
-| `extra` | 규칙별 추가 정보 (예: 라우트, 탐지된 키 종류, 세부 CWE). `extra.kind`는 파일 단위 발견의 지문에 들어간다. 정적 발견과 같은 위치(±2줄)·같은 CWE를 ChatGPT도 지적하면 `extra.ai_also_ko`(B8-3b) |
+| `extra` | 규칙별 추가 정보 (예: 라우트, 탐지된 키 종류, 세부 CWE). `extra.kind`는 파일 단위 발견의 지문에 들어간다. |
 
 ### Finding (사용자에게 보이는 발견)
 
@@ -276,6 +296,58 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 
 예전 결과의 `ai`·`ai_coverage`(최상위)·`triage`(발견)는 ChatGPT 분석을 없앤 뒤(2026-12-12) 읽을 때 버린다. 키를 빼기만 해서 `schema_version`은 그대로 1이다.
 
+🛠 코드 연결을 위해 `profile`에 `routes`(메서드·접두어를 합친 경로·파일·줄·핸들러 범위·`prefix_unknown`)를 저장할 계획이다. 필드를 더하기만 해서 `schema_version`은 1을 유지한다.
+
+### 4-2. 🛠 사이트·로그 형식 (초안, S1에서 확정)
+
+트랙 사이의 약속이다. SQLite는 `MIGRATIONS`에 v3 하나로 더한다.
+
+**Site** — 사이트 하나 (프로젝트 하나에 0~1개로 시작)
+
+| 필드 | 설명 |
+|---|---|
+| `id`, `repo_id` | 식별, 연결된 프로젝트 (코드 연결에 씀) |
+| `url` | 점검 주소. 이 스킴·호스트·포트 밖으로는 요청하지 않는다 |
+| `ssh` | `{host, port, user, key_path}` — `key_path`는 경로만, 비우면 `ssh-agent`. 개인키 내용·암호는 저장하지 않는다 |
+| `logs` | `[{kind: access\|error\|auth\|modsec\|app, path}]` |
+| `deploy` | `{source: git\|file\|none, path}` — 배포 커밋 읽는 법 |
+| `options` | 코드 기반 확인 켜기(기본 끔), 웹훅 주소 등 |
+
+**LiveCheck** — 사이트 점검 한 번의 발견 하나. 관측과 판단을 나눈다
+
+| 필드 | 설명 |
+|---|---|
+| `check_id`, `severity`, `category`, `cwe` | 점검 항목 메타 (코드 규칙과 같은 분류 체계) |
+| `observed` | `{method, url, status, headers(관련된 것만), size, signature_match}` — 본 그대로. 응답 본문·비밀값은 저장하지 않는다 |
+| `verdict` | `confirmed`(내용 서명까지 맞음) / `needs_review`(상태만 맞음, 로그인 화면일 수 있음 등) |
+| `verdict_reason_ko` | 판단 근거 한 문장 |
+| `fingerprint`, `change` | 직전 점검과 비교 (NEW / 그대로 / FIXED) |
+| `related` | 같은 원인의 코드 발견 지문 (예: 디버그 화면 ↔ `config-debug`) |
+
+**LogEvent** — 로그 한 줄을 정규화한 것 (14일 보관)
+
+| 필드 | 설명 |
+|---|---|
+| `site_id`, `kind`, `ts` | 출처·종류·시각 |
+| `ip`, `method`, `path`, `query`, `status`, `bytes`, `ua`, `referer` | 접근 로그 필드. `query`의 토큰·비밀번호 같은 값은 가림 |
+| `extra` | 종류별 (error: 메시지 / auth: 사용자·결과 / modsec: CRS 규칙 id·점수) |
+
+**Alert** — 같은 규칙·IP·라우트를 묶은 알림
+
+| 필드 | 설명 |
+|---|---|
+| `rule_id`, `severity`, `first_seen`, `last_seen`, `count` | 규칙·심각도·기간·횟수 |
+| `observed` | `{source(어느 로그), samples(가린 요청 최대 5개), statuses, bytes}` — 본 그대로 |
+| `verdict` | `attempt` / `suspected_success` / `confirmed` — 로그만으로는 `suspected_success`까지. `confirmed`는 사이트 점검이 내용 서명을 확인한 경우만 |
+| `verdict_reason_ko` | 예: "같은 경로 평소 응답보다 40배 큰 200 응답" |
+| `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 null) |
+| `scan_id` | 코드 연결에 쓴 검사 |
+| `version_match` | 그 검사의 커밋 = 배포 커밋이면 true, 다르면 false("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르면 null |
+| `route`, `related` | 매칭한 라우트(파일·줄·함수), 핸들러 안의 관련 코드 발견 지문 |
+| `status` | `open` / `acknowledged` / `resolved` |
+
+**Deploy** — 배포 감지 기록: `{site_id, seen_at, commit, page_hash}`. `page_hash`는 첫 화면의 JS 파일 이름·`ETag`·`Last-Modified`로 만든다. `commit`이나 `page_hash`가 바뀌면 사이트 점검을 다시 한다. 커밋 자체는 배포가 아니라서 트리거로 쓰지 않는다.
+
 ---
 
 ## 5. 구성 요소 책임
@@ -295,6 +367,9 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | Server | 대시보드 정적 파일·API, 작업 큐, 서버 수명(`server.json`), 로그인 흐름 | 엔진 로직 |
 | Dashboard (web) | 위험 목록 묶기·정렬·탭, 상세·diff 표시, 프롬프트 조립 | 탐지·분류 |
 | Hook | 커밋 감지 → 서버에 검사 요청, 서버가 없으면 직접 검사 | 사용자 명령 제공, 사용자 알림 |
+| 🛠 Live (`live/`) | 등록 사이트에 GET·HEAD 점검, 관측 기록, 판단, 배포 감지 | 공격 페이로드, 등록 호스트 밖 요청, 코드 읽기 |
+| 🛠 Logs (`logs/`) | SSH로 로그·배포 커밋 읽기, 파싱, Sigma 규칙, 알림 묶기·판정 | 차단, 서버에 쓰기, 개인키 읽기 |
+| 🛠 Correlate | 배포 커밋 ↔ 검사, 경로 ↔ 라우트, 알림·점검 ↔ 코드 발견 | 알림 판정 바꾸기 |
 
 ---
 
@@ -309,6 +384,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 ├── history.sqlite       # 프로젝트·프로젝트별 설정·스캔·발견·오탐 표시 이력
 ├── repos/               # GitHub 주소로 clone한 저장소 (We-Scope 전용, 검사 때 최신으로 맞춤)
 ├── ai-cache/            # ChatGPT 수정안 캐시 (코드 해시 기준, 비밀값 없음)
+│                        # 🛠 history.sqlite에 sites·deploys·live_checks·log_events(14일)·alerts·log_cursors 추가
 └── results/
     └── <repo-id>/<scan-id>.json
 ```
@@ -339,6 +415,12 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | GET/POST | `/api/repos/{id}/settings` | 프로젝트 설정 (제외 패턴, 꺼 둔 규칙) |
 | POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth` | ChatGPT 로그인 |
 | POST | `/api/hook-trigger` | hook이 호출 (로컬 전용) |
+| 🛠 GET/POST/DELETE | `/api/repos/{id}/site` | 사이트 등록·수정·해제 (SSH 키는 경로만) |
+| 🛠 POST | `/api/sites/{id}/check` | [사이트 점검] → 작업 큐 |
+| 🛠 POST | `/api/sites/{id}/pull` | 지금 로그 가져오기 → 작업 큐 |
+| 🛠 GET | `/api/sites/{id}` | 최신 점검 결과·알림 목록·관제 범위 |
+| 🛠 GET | `/api/sites/{id}/timeline` | 커밋·검사 → 배포 → 점검 → 알림 → 수정 |
+| 🛠 POST | `/api/alerts/{id}/status` | 알림 확인·해결 표시 |
 
 모든 요청은 Host·Origin을 `127.0.0.1`로 제한하고, 실행마다 발급하는 티켓을 확인한다.
 
@@ -413,6 +495,10 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | 포트 충돌 | 다른 빈 포트로 시작 (주소는 `server.json`에 기록) |
 | 브라우저 자동 열기 실패 | 터미널에 접속 주소를 표시 |
 | 연속 커밋 | 디바운스, 마지막 커밋만 검사 |
+| 🛠 사이트 응답 없음·시간 초과 | 그 점검만 `failed`(사유), 이전 점검 결과로 FIXED를 만들지 않음 |
+| 🛠 SSH 실패(호스트 키 미확인·인증 실패·권한 없음) | 그 사이트의 관제 상태를 "가져오지 못함(사유)"로, 커서는 그대로 두고 다음에 이어 읽기. 확인 안 된 호스트 키는 절대 자동 수락하지 않음 |
+| 🛠 로그 교체(logrotate) | inode가 바뀌면 `.1`·`.gz`의 남은 부분부터 읽고 새 파일로. 못 읽은 줄은 개수만 기록 |
+| 🛠 배포 커밋을 모름 | `version_match: null`, 최신 검사로 연결하되 "배포 버전을 확인할 수 없어요" |
 
 ---
 
@@ -425,8 +511,10 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | 새 언어 | Analyzer의 `languages`에 추가, 검사 범위가 자동 반영 |
 | 새 보고서 형식 | `report/`에 Reporter 추가 (ScanResult만 입력) + 내려받기 메뉴 항목 |
 | 새 화면 요소 | `web/`만 수정 (결과 JSON 필드가 충분하면 서버·엔진 수정 없음) |
-| 동적 점검 | `Analyzer`와 같은 계약의 `Probe` (M4 이후) |
+| 🛠 새 사이트 점검 항목 | `live/checks/`에 항목 추가 (요청은 공용 `SiteHTTP`로만) + 관측·판단 표본 테스트 |
+| 🛠 새 로그 규칙 | `rules/logs/*.yml`(Sigma 일부) + `bench/logs/`에 공격·정상 표본 |
+| 🛠 새 로그 형식 | `logs/parse.py`에 파서 추가 (`kind` 하나) |
 
 ---
 
-*Last updated: 2026-11-22*
+*Last updated: 2026-12-14*
