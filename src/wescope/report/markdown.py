@@ -7,9 +7,10 @@ from wescope.taxonomy import catalog
 
 
 def render(result) -> str:
-    ws_names = {a["code"]: a["name_ko"] for a in catalog.ws_areas()}
     owasp_names = {o["code"]: o["name"] for o in catalog.owasp_top10()}
-    ws_order = list(ws_names)
+    owasp_order = [*owasp_names, None]      # OWASP 순서, 범위 밖은 맨 뒤
+    rules = catalog.rules()
+    std = catalog.standards()
     current = [f for f in result.findings if f.status == "open" and f.change != "fixed"]
     fixed = [f for f in result.findings if f.change == "fixed"]
     summary = result.summary
@@ -36,12 +37,12 @@ def render(result) -> str:
     groups: dict[str, list] = {}
     for f in current:                        # current는 이미 심각도 순 → 그룹의 첫 항목이 가장 심각
         groups.setdefault(f.rule_id, []).append(f)
-    for items in sorted(groups.values(), key=lambda g: (ws_order.index(g[0].category), SEVERITIES.index(g[0].severity))):
+    for items in sorted(groups.values(), key=lambda g: (owasp_order.index(g[0].owasp), SEVERITIES.index(g[0].severity))):
         f = items[0]
         owasp = f"OWASP {f.owasp} {owasp_names[f.owasp]}" if f.owasp else "OWASP Top 10 범위 밖"
         ai = " · AI" if f.source == "ai" else ""     # 화면의 AI 태그 대신 (예전 ChatGPT 보완 탐지 결과)
         out += [f"### [{f.severity}] {f.tech_name_ko}{ai} — {len(items)}곳", "",
-                f"- 분류: {f.category} {ws_names[f.category]} · {owasp} · {f.cwe or 'CWE 없음'}", "",
+                f"- 분류: {owasp} · {f.cwe or 'CWE 없음'}" + _basis(rules.get(f.rule_id), std), "",
                 f"**무엇이** {f.title_ko}", "", f"**왜 위험한가** {f.why_ko}", "", f"**어떻게 고치나** {f.fix_ko}",
                 "", f"**하지 말 것** {f.avoid_ko}", "", "**위치**", ""]
         for item in items:
@@ -56,19 +57,27 @@ def render(result) -> str:
         out += ["## 3. 이번에 해결된 항목", ""]
         out += [f"- **{f.severity}** {f.tech_name_ko} — `{_where(f)}`" for f in fixed] + [""]
 
-    out += ["## 4. 검사 범위", "", "### We-Scope Top 10", "", "| 영역 | 상태 | 발견 | 사유 |", "|---|---|---|---|"]
-    out += [f"| {r.code} {ws_names[r.code]} | {W.STATE_KO[r.state]} | {r.findings} | {_cell('; '.join(r.notes))} |"
-            for r in result.coverage]
-    out += ["", f"### {W.OWASP_SCOPE_TITLE}", "", "| 카테고리 | 상태 | 발견 |", "|---|---|---|"]
-    out += [f"| {r.code} {owasp_names[r.code]} | {W.STATE_KO[r.state]} | {r.findings} |" for r in result.owasp_coverage]
-    out += ["", "### 검사기", "", "| 검사기 | 맡은 영역 | 상태 | 사유 |", "|---|---|---|---|"]
-    out += [f"| {a.id} | {', '.join(a.categories)} | {W.ANALYZER_STATUS_KO[a.status]} | {_cell(a.note)} |"
-            for a in result.analyzers]
+    out += ["## 4. 검사 범위", "", f"### {W.OWASP_SCOPE_TITLE}", "", "| 카테고리 | 상태 | 발견 | 사유 |", "|---|---|---|---|"]
+    out += [f"| {r.code} {owasp_names[r.code]} | {W.STATE_KO[r.state]} | {r.findings} | {_cell('; '.join(r.notes))} |"
+            for r in result.owasp_coverage]
+    out += ["", f"근거: 분류는 CWE → OWASP Top 10:2025 공식 CWE 목록, 검사 항목은 OWASP ASVS {std['asvs_version']}, "
+            f"우선순위 참고는 {std['top25_year']} CWE Top 25.", ""]
+    out += ["### 검사기", "", "| 검사기 | 상태 | 사유 |", "|---|---|---|"]
+    out += [f"| {a.id} | {W.ANALYZER_STATUS_KO[a.status]} | {_cell(a.note)} |" for a in result.analyzers]
 
     out += ["", "## 5. 한계와 다음 확인 사항", ""] + [f"- {line}" for line in W.LIMITS]
     if summary["skipped_files"]:
         out += [f"- 읽지 못하고 건너뛴 파일이 {summary['skipped_files']}개 있어요 (5MB 초과·UTF-8 아님·심볼릭 링크)."]
     return "\n".join(out) + "\n"
+
+
+def _basis(rule, std) -> str:
+    """규칙의 공식 근거: ASVS 항목, CWE Top 25 순위 (예전 결과의 지금 없는 규칙이면 빈 문자열)."""
+    if not rule:
+        return ""
+    asvs = f" · ASVS {std['asvs_version']} {', '.join(rule['asvs'])}" if rule["asvs"] else ""
+    top = f" · {std['top25_year']} CWE Top 25 {rule['top25']}위" if rule["top25"] else ""
+    return asvs + top
 
 
 def _where(f) -> str:

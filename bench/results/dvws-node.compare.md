@@ -2,7 +2,7 @@
 
 - 커밋 `4221c04f132960a0ccca4bf5aa5f3a9f53172778` · 검사한 파일 132개 · 걸린 시간 9.4초
 - 정적 탐지 가능 항목 31개 중 8개 찾음 (탐지율 26%); 챌린지·실습 근거 항목만 보면 31개 중 8개
-- We-Scope 발견 40개 = 정답지 일치 18 + 정답지 밖 실제 문제 20 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 97% (예제·테스트까지 오탐으로 치면 95%)
+- We-Scope 발견 39개 = 정답지 일치 18 + 정답지 밖 실제 문제 19 + 오탐 1 + 예제·테스트 코드 1 → 정밀도 97% (예제·테스트까지 오탐으로 치면 95%)
 
 ## 정답지 항목
 
@@ -76,6 +76,5 @@
 | 실제 문제 | secret-infra-config | 3 | `.github/workflows/ci.yml:21` | CI·docker-compose의 평문 DB 비밀번호 |
 | 실제 문제 | secret-hardcoded | 2 | `scripts/seed-database.js:103` | 시드 계정 비밀번호 (admin/letmein 등) |
 | 실제 문제 | git-hygiene | 1 | `.gitignore:0` | .gitignore에 .env 패턴 없음 (.env가 커밋됨) |
-| 실제 문제 | config-security-todo | 1 | `src/controllers/users.js:91` | 비밀번호 해시 TODO (회원가입이 req.body 그대로 저장) |
 | 오탐 | inject-xss | 1 | `src/controllers/users.js:594` | JSONP callback은 정규식으로 JS 식별자만 허용 (문제는 DV-42의 출처 공유) |
 | 예제·테스트 | config-default-credential | 1 | `test/vulnerabilities.test.js:568` | 테스트 코드의 기본 계정 |

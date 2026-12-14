@@ -10,26 +10,69 @@
 
 ---
 
-## 1. We-Scope Top 10 한눈에 보기
+## 1. 분류 기준과 근거
 
-| | 영역 | 바이브코딩에서 흔한 모습 | OWASP 2025 | 단계 |
-|---|---|---|---|---|
-| **WS-01** | 비밀값 노출 | 소스에 API 키, `.env` 커밋, `NEXT_PUBLIC_`에 서버 키 | A07, A01 | M1 |
-| **WS-02** | 인증·인가 누락 | 관리자 API에 로그인만 확인, 남의 `id`로 조회 | A01, A04, A07 | M1 (Next.js M4) |
-| **WS-03** | 데이터 계층 공개 | Supabase RLS 미설정, Firebase `if true` | A01, A08 | M3 |
-| **WS-04** | 위험한 의존성 | `git+` 의존성, `latest`, 잠금 파일 없음 | A03, A08 | M4 |
-| **WS-05** | 입력값 주입 | f-string SQL, `innerHTML`, `eval(req.body)` | A05, A01, A06, A08 | M1 |
-| **WS-06** | 위험한 기본값 | `debug=True`, CORS `*`, `verify=False`, 약한 서명키 | A02, A04, A07, A10 | M1 |
-| **WS-07** | 웹훅·결제 검증 누락 | 서명 검증 없는 결제 웹훅, 요청의 `amount` 신뢰 | A08, A06 | M3 |
-| **WS-08** | 남용 방지 부재 | 로그인·LLM 라우트에 rate limit 없음 | A07 (LLM10) | M3 |
-| **WS-09** | LLM 연동 취약 | 입력을 프롬프트에 결합, 모델 출력을 `eval` | A05 (LLM01·02·05) | M3 |
-| **WS-10** | AI 에이전트 설정 오염 | allow-all 권한, 미고정 MCP, 지시 주입 | A08 (ASI01~05) | M4 |
+We-Scope는 자체 분류를 만들지 않고 **공개된 공식 문서만** 기준으로 쓴다. 규칙마다 아래 근거가 붙고, CWE와 ASVS 항목이 **둘 다 없는 규칙은 두지 않는다** (`tests/test_taxonomy.py`가 확인).
+
+| 무엇 | 근거 문서 | 어떻게 쓰나 |
+|---|---|---|
+| **분류** | [OWASP Top 10:2025](https://owasp.org/Top10/2025/) 각 카테고리의 "List of Mapped CWEs" | 규칙의 CWE로 자동 계산 (`rules/catalog/owasp-top10-2025.yml`). 목록에 없는 CWE는 "OWASP Top 10 범위 밖" |
+| **약점 종류** | [CWE](https://cwe.mitre.org/) (MITRE) | 규칙이 실제로 찾는 약점 하나 |
+| **검사 항목** | [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0) (2025-05-30) | 규칙이 확인하는 검증 요구사항 번호 (`rules/catalog/standards.yml`) |
+| **우선순위 참고** | [2025 CWE Top 25](https://cwe.mitre.org/top25/archive/2025/2025_cwe_top25.html) (MITRE) | 규칙의 CWE 순위. 심각도를 바꾸지는 않고 상세·보고서에 함께 보여 준다 |
+
+- ASVS 항목 번호와 CWE Top 25 목록은 2026-12-14에 원문과 대조했다.
+- 예전의 **We-Scope Top 10(WS-01~10)**은 공식 근거 없이 정한 묶음이라 분류 기준에서 뺐다 (2026-12-14). 규칙의 `category`(WS 코드)는 검사기와 규칙을 잇는 **내부 묶음 키**로만 남고, 화면·보고서에는 나오지 않는다. 결과 JSON의 `coverage`도 같은 이유로 남아 있다.
+- 공식 근거가 없던 `config-allowed-hosts`(ALLOWED_HOSTS 전체 허용)·`config-security-todo`(보안 관련 TODO)는 같은 날 없앴다.
+
+### 규칙별 근거 (38개)
+
+| rule_id | 이름 | CWE | OWASP 2025 | ASVS 5.0.0 | 2025 CWE Top 25 |
+|---|---|---|---|---|---|
+| `git-hygiene` | Git 위생 (.gitignore 누락·미등록 패턴) | — | 범위 밖 | 13.3.1 | — |
+| `secret-client-bundle` | 클라이언트 번들의 고권한 키 | CWE-798 | A07 | 13.3.1 | — |
+| `secret-credential-file` | 인증 파일 노출 (서비스 계정·개인키·tfstate) | CWE-540 | A01 | 13.3.1 | — |
+| `secret-data-file` | 데이터·로그 파일 노출 | CWE-538 | A01 | — | — |
+| `secret-dev-tool` | 개발 도구 설정의 인증정보 (.npmrc·.netrc 등) | CWE-798 | A07 | 13.3.1 | — |
+| `secret-doc` | 문서의 하드코딩된 인증정보 | CWE-798 | A07 | 13.3.1 | — |
+| `secret-env-file` | 환경변수 파일 노출 | CWE-540 | A01 | 13.3.1 | — |
+| `secret-frontend-env` | 프론트엔드 환경변수 노출 (NEXT_PUBLIC_ 등) | CWE-200 | A01 | 13.3.1 | 20위 |
+| `secret-hardcoded` | 하드코딩된 인증정보 | CWE-798 | A07 | 13.3.1 | — |
+| `secret-infra-config` | 인프라·CI 설정의 하드코딩된 비밀값 | CWE-798 | A07 | 13.3.1 | — |
+| `authz-admin-route` | 관리자 경로 권한 확인 누락 | CWE-862 | A01 | 8.2.1 | 4위 |
+| `authz-csrf-exempt` | CSRF 보호 해제 (csrf_exempt) | CWE-352 | A01 | 3.5.1 | 3위 |
+| `authz-idor` | IDOR (소유자 확인 없는 객체 조회) | CWE-639 | A01 | 8.2.2 | 24위 |
+| `authz-jwt-no-verify` | JWT 서명 미검증 | CWE-347 | A04 | 9.1.1, 9.1.2 | — |
+| `authz-no-auth-write` | 인증 없는 쓰기 API | CWE-306 | A07 | 8.2.1 | 21위 |
+| `inject-code` | 코드 인젝션 (eval·exec) | CWE-94 | A05 | 1.3.2 | 10위 |
+| `inject-command` | 명령어 인젝션 (shell 실행) | CWE-78 | A05 | 1.2.5 | 9위 |
+| `inject-deserialize` | 안전하지 않은 역직렬화 (pickle·yaml.load) | CWE-502 | A08 | 1.5.2 | 15위 |
+| `inject-nosql` | NoSQL 인젝션 (MongoDB $where에 문자열 결합) | CWE-943 | 범위 밖 | 1.2.4 | — |
+| `inject-open-redirect` | 오픈 리다이렉트 | CWE-601 | A01 | 3.7.2 | — |
+| `inject-path` | 경로 조작 (Path Traversal) | CWE-22 | A01 | 5.3.2 | 6위 |
+| `inject-sql` | SQL 인젝션 (문자열 결합 쿼리) | CWE-89 | A05 | 1.2.4 | 2위 |
+| `inject-ssrf` | SSRF (서버 측 요청 위조) | CWE-918 | A01 | 1.3.6 | 22위 |
+| `inject-upload` | 위험한 파일 업로드 (파일명 미검증) | CWE-434 | A06 | 5.3.2 | 12위 |
+| `inject-xss` | XSS (크로스 사이트 스크립팅) | CWE-79 | A05 | 1.2.1, 3.2.2 | 1위 |
+| `inject-xss-template` | XSS (템플릿 자동 이스케이프 해제) | CWE-79 | A05 | 1.2.1 | 1위 |
+| `inject-xxe` | XXE (외부 엔터티를 허용한 XML 파서) | CWE-611 | A02 | 1.5.1 | — |
+| `config-cookie-flags` | 쿠키 보안 속성 누락 (Secure·HttpOnly·SameSite) | CWE-614 | A02 | 3.3.1, 3.3.2, 3.3.4 | — |
+| `config-cors-credentials` | CORS 전체 허용 + 자격 증명 허용 | CWE-942 | A02 | 3.4.2 | — |
+| `config-cors-wildcard` | CORS 전체 허용 | CWE-942 | A02 | 3.4.2 | — |
+| `config-debug` | 디버그 모드 활성화 | CWE-489 | A02 | 13.4.2 | — |
+| `config-default-credential` | 기본 계정·비밀번호 | CWE-1392 | A07 | 6.3.2, 13.2.3 | — |
+| `config-error-exposure` | 오류·스택트레이스 노출 | CWE-209 | A10 | 16.5.1 | — |
+| `config-fail-open` | 실패 시 허용 (fail-open) | CWE-636 | A10 | 16.5.3 | — |
+| `config-swallowed-exception` | 예외 무시 | CWE-390 | A10 | 16.3.4 | — |
+| `config-tls-verify-off` | TLS 인증서 검증 해제 | CWE-295 | A07 | 12.3.2 | — |
+| `config-weak-hash` | 약한 해시로 비밀번호 저장 (MD5·SHA-1) | CWE-328 | A04 | 11.4.2 | — |
+| `config-weak-secret` | 약한 서명 키 (SECRET_KEY·JWT_SECRET) | CWE-321 | A04 | 13.3.1 | — |
 
 ---
 
 ## 2. 규칙 상세
 
-### WS-01 비밀값 노출 — `analyzers/secrets/`
+### 비밀값 노출 (`secret-*`) — `analyzers/secrets/`
 
 | rule_id                  | 찾는 것                                                                                                                                                                                                                                                                                                                                           | 심각도                                  | 신뢰도 | CWE     | OWASP | 단계  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --- | ------- | ----- | --- |
@@ -61,7 +104,7 @@
 
 ---
 
-### WS-02 인증·인가 누락 — `analyzers/routes/`, Semgrep
+### 인증·인가 누락 (`authz-*`) — `analyzers/routes/`, Semgrep
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
@@ -79,34 +122,7 @@
 
 ---
 
-### WS-03 데이터 계층 공개 — `analyzers/baas.py`
-
-| rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
-|---|---|---|---|---|---|---|
-| `baas-supabase-no-rls` | `supabase/migrations/*.sql`에서 `create table public.x` 뒤 `alter table x enable row level security` 없음 | CRITICAL | L | CWE-284 | A01 | M3 |
-| `baas-supabase-open-policy` | `create policy … using (true)` / `with check (true)` | HIGH | L | CWE-284 | A01 | M3 |
-| `baas-supabase-anon-grant` | `grant insert/update/delete … to anon` | HIGH | L | CWE-284 | A01 | M3 |
-| `baas-supabase-definer` | `security definer` 함수에 `set search_path` 없음 | MEDIUM | L | CWE-426 | A08 | M3 |
-| `baas-firebase-open` | `firestore.rules`·`storage.rules`·`database.rules.json`의 `allow read, write: if true;` | CRITICAL | L | CWE-284 | A01 | M3 |
-| `baas-firebase-auth-only` | `if request.auth != null`만 있고 소유자 조건 없음 | HIGH | P | CWE-639 | A01 | M3 |
-
-**안전 신호(억제)**: `auth.uid() = user_id`, `request.auth.uid == resource.data.ownerId`, `if false`, 관리자 claim 확인.
-
----
-
-### WS-04 위험한 의존성 — `analyzers/dependencies.py`
-
-| rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
-|---|---|---|---|---|---|---|
-| `dep-non-registry` | `package.json`·`requirements*.txt`·`pyproject.toml`의 `git+`, `http(s)://`, `file:`, `github:` 소스 | MEDIUM | L | CWE-829 | A08 | M4 |
-| `dep-unpinned` | `*`·`latest`·범위 지정 + 잠금 파일(`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`) 없음 / `requirements.txt`에 `==` 없음 | MEDIUM | L | CWE-1357 | A03 | M4 |
-| `dep-override` | `overrides`·`resolutions`가 비 레지스트리 소스로 재지정 | MEDIUM | L | CWE-829 | A08 | M4 |
-| `dep-docker-latest` | `FROM python:latest`, 태그 없는 베이스 이미지 | LOW | L | CWE-1357 | A03 | M4 |
-| `dep-known-vuln` | OSV에 알려진 취약 버전 — **opt-in**, 패키지 이름이 외부로 나감 | 공지 등급 따름 | L | CWE-1395 | A03 | 확장 |
-
----
-
-### WS-05 입력값 주입 — Semgrep 자체 규칙 (`rules/semgrep/`)
+### 입력값 주입 (`inject-*`) — Semgrep 자체 규칙 (`rules/semgrep/`)
 
 | rule_id | 찾는 것 | 언어 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|---|
@@ -129,12 +145,11 @@
 
 ---
 
-### WS-06 위험한 기본값 — `analyzers/config.py`, `analyzers/insecure_defaults.py`, Semgrep
+### 위험한 기본값 (`config-*`) — `analyzers/config.py`, `analyzers/insecure_defaults.py`, Semgrep
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
 | `config-debug` | `DEBUG = True`, `app.run(debug=True)`, `FastAPI(debug=True)`, `app.debug = True` | MEDIUM | L | CWE-489 | A02 | M1 |
-| `config-allowed-hosts` | Django `ALLOWED_HOSTS = ["*"]` | MEDIUM | L | — | — | M1 |
 | `config-cors-wildcard` | `CORS(app)` 기본값, `origins="*"`, `cors({ origin: '*' })`, `CORS_ALLOW_ALL_ORIGINS = True` | MEDIUM | L | CWE-942 | A02 | M1 |
 | `config-cors-credentials` | `*` 또는 요청 Origin 그대로 반사 **+** `supports_credentials=True` / `credentials: true` | HIGH | L | CWE-942 | A02 | M1 |
 | `config-cookie-flags` | 세션·인증 쿠키에 `Secure`·`HttpOnly`·`SameSite` 누락 (`SESSION_COOKIE_SECURE = False`, `res.cookie(..)` 옵션 누락, Django settings 어디에도 `SESSION_COOKIE_SECURE`·`CSRF_COOKIE_SECURE`가 없음 — 기본값 False라 파일 단위 발견) | MEDIUM | L | CWE-614 / 1004 / 1275 | A02 / A02 / A01 | M1 |
@@ -145,20 +160,47 @@
 | `config-error-exposure` | `traceback.format_exc()`·`str(e)`·`err.stack`을 응답으로 반환 | MEDIUM | L | CWE-209 | A10 | M1 |
 | `config-fail-open` | 인증·권한 함수(`*auth*`, `*permission*`, `verify*`, `is_admin`)의 `except: return True`, `catch { return next() }` | HIGH | L | CWE-636 | A10 | M1 |
 | `config-swallowed-exception` | 보안 함수 안의 `except Exception: pass`, 빈 `catch {}` | LOW | P | CWE-390 | A10 | M1 |
-| `config-security-todo` | 인증·권한·검증 관련 `TODO`·`FIXME`·`HACK` (점수 0) | INFO | P | — | — | M1 |
 
 ---
 
-### WS-07 웹훅·결제 검증 누락 — `analyzers/webhooks.py`
+### 범위 밖 후보 (아직 만들지 않음)
+
+아래는 예전에 계획만 한 규칙이다. 지금은 검사하지 않고, 만들 때는 규칙마다 CWE·ASVS 근거를 먼저 정한 뒤 추가한다. "단계" 칸은 예전 계획이다.
+
+#### 데이터 계층 공개 — `analyzers/baas.py`
+
+| rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
+|---|---|---|---|---|---|---|
+| `baas-supabase-no-rls` | `supabase/migrations/*.sql`에서 `create table public.x` 뒤 `alter table x enable row level security` 없음 | CRITICAL | L | CWE-284 | A01 | M3 |
+| `baas-supabase-open-policy` | `create policy … using (true)` / `with check (true)` | HIGH | L | CWE-284 | A01 | M3 |
+| `baas-supabase-anon-grant` | `grant insert/update/delete … to anon` | HIGH | L | CWE-284 | A01 | M3 |
+| `baas-supabase-definer` | `security definer` 함수에 `set search_path` 없음 | MEDIUM | L | CWE-426 | A08 | M3 |
+| `baas-firebase-open` | `firestore.rules`·`storage.rules`·`database.rules.json`의 `allow read, write: if true;` | CRITICAL | L | CWE-284 | A01 | M3 |
+| `baas-firebase-auth-only` | `if request.auth != null`만 있고 소유자 조건 없음 | HIGH | P | CWE-639 | A01 | M3 |
+
+**안전 신호(억제)**: `auth.uid() = user_id`, `request.auth.uid == resource.data.ownerId`, `if false`, 관리자 claim 확인.
+
+
+#### 위험한 의존성 — `analyzers/dependencies.py`
+
+| rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
+|---|---|---|---|---|---|---|
+| `dep-non-registry` | `package.json`·`requirements*.txt`·`pyproject.toml`의 `git+`, `http(s)://`, `file:`, `github:` 소스 | MEDIUM | L | CWE-829 | A08 | M4 |
+| `dep-unpinned` | `*`·`latest`·범위 지정 + 잠금 파일(`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`) 없음 / `requirements.txt`에 `==` 없음 | MEDIUM | L | CWE-1357 | A03 | M4 |
+| `dep-override` | `overrides`·`resolutions`가 비 레지스트리 소스로 재지정 | MEDIUM | L | CWE-829 | A08 | M4 |
+| `dep-docker-latest` | `FROM python:latest`, 태그 없는 베이스 이미지 | LOW | L | CWE-1357 | A03 | M4 |
+| `dep-known-vuln` | OSV에 알려진 취약 버전 — **opt-in**, 패키지 이름이 외부로 나감 | 공지 등급 따름 | L | CWE-1395 | A03 | 확장 |
+
+
+#### 웹훅·결제 검증 누락 — `analyzers/webhooks.py`
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
 | `webhook-unverified` | `/webhook` 경로 또는 Stripe·Toss Payments·Svix·Clerk·GitHub 웹훅 핸들러가 본문을 처리하는데 `stripe.webhooks.constructEvent`·`Webhook.verify`·HMAC `compare_digest`·서명 헤더 참조 없음 | HIGH | P | CWE-345 | A08 | M3 |
 | `webhook-trusted-price` | 결제·권한 문맥(`checkout`, `payment`, `subscription`, `role`)에서 `amount`·`price`·`plan`·`role`·`isAdmin`을 요청 본문에서 그대로 사용 | HIGH | P | CWE-602 | A06 | M3 |
 
----
 
-### WS-08 남용 방지 부재 — `analyzers/abuse.py`
+#### 남용 방지 부재 — `analyzers/abuse.py`
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
@@ -168,9 +210,8 @@
 
 **안전 신호**: `flask_limiter`, `slowapi`, `express-rate-limit`, `@upstash/ratelimit`, `rate-limiter-flexible` 중 하나라도 있으면 프로젝트 단위로 억제.
 
----
 
-### WS-09 LLM 연동 취약 — `analyzers/llm.py` + Semgrep
+#### LLM 연동 취약 — `analyzers/llm.py` + Semgrep
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
@@ -178,9 +219,8 @@
 | `llm-output-sink` | 모델 응답(`.choices[0].message.content`, `output_text`, `.text`)이 `eval`·`exec`·`execute`·`innerHTML`·`dangerouslySetInnerHTML`로 | CRITICAL | L | sink의 CWE (94·89·79) | A05 (LLM05) | M3 |
 | `llm-client-key` | `new OpenAI({ apiKey })`가 `"use client"` 파일에 있음, `dangerouslyAllowBrowser: true` | CRITICAL | L | CWE-798 | A07 (LLM02) | M3 |
 
----
 
-### WS-10 AI 에이전트 설정 오염 — `analyzers/agent.py`
+#### AI 에이전트 설정 오염 — `analyzers/agent.py`
 
 | rule_id | 찾는 것 | 심각도 | 신뢰도 | CWE | OWASP | 단계 |
 |---|---|---|---|---|---|---|
@@ -249,15 +289,15 @@ ChatGPT 보완 탐지를 없애면서 이 유형들도 카탈로그(`rules/catal
 
 🛠 사이트 점검·로그 관제는 신뢰도 대신 **판정**(§9·§10)을 쓴다. 관측한 사실과 판단을 따로 기록한다.
 
-### 검사 범위 상태 (WS 10개 · OWASP 10개 각각)
+### 검사 범위 상태 (OWASP Top 10:2025 카테고리마다)
 
 | 상태 | 조건 |
 |---|---|
 | 취약 후보 | 열린 발견 1건 이상 |
-| 검사함 · 미발견 | 관련 Analyzer 모두 정상, 해당 언어 전부 지원 |
-| 부분 점검 | 일부 파일 파싱 실패, 미지원 언어 파일 포함, 또는 "부재 추정" 규칙만 해당 |
-| 해당 없음 | 적용 대상 없음 (예: BaaS 파일·SDK 없음) |
-| 건너뜀 | 관련 Analyzer가 실행되지 못함 (사유 표시) |
+| 부분 점검 | 발견이 없을 때 기본값. 카테고리 하나는 CWE 수십 개를 묶는데 규칙은 그중 일부만 보므로, 확인한 CWE 목록을 사유로 적는다. 파싱 실패·미지원 언어도 사유에 붙인다 |
+| 검사함 · 미발견 | OWASP 카테고리에는 쓰지 않는다 (카테고리 전체를 확인할 수 없어서) |
+| 해당 없음 | 관련 검사기가 이 프로젝트에 적용되지 않음 (예: 해당 언어 파일 없음) |
+| 건너뜀 | 관련 검사기가 실행되지 못함, 또는 이 카테고리의 규칙이 아직 없음 (사유 표시) |
 | 수동 확인 필요 | 정적 분석으로 원래 볼 수 없는 영역 (OWASP A09 등) |
 
 ### 위험 점수 (0~100)
@@ -278,18 +318,20 @@ risk = round(100 × (1 − Π(1 − w_sev × w_conf)))
 
 ## 6. OWASP Top 10:2025 점검 범위
 
-| OWASP | 관련 WS | 정적 분석 도달도 | v1 목표 상태 |
-|---|---|---|---|
-| A01 Broken Access Control | WS-02, WS-03, WS-05(경로·SSRF·리다이렉트), WS-01(민감 파일) | 부분 | 부분 점검 |
-| A02 Security Misconfiguration | WS-06 | 부분 | 부분 점검 |
-| A03 Software Supply Chain Failures | WS-04 | 부분 | 부분 점검 (M4) |
-| A04 Cryptographic Failures | WS-06(서명키·해시), WS-02(JWT) | 부분 | 부분 점검 |
-| A05 Injection | WS-05, WS-09 | 양호 | 검사함 |
-| A06 Insecure Design | WS-05(업로드), WS-07(가격 신뢰) | 낮음 | 부분 점검 + 수동 확인 |
-| A07 Authentication Failures | WS-01, WS-02, WS-06, WS-08 | 부분 | 부분 점검 |
-| A08 Software or Data Integrity Failures | WS-05(역직렬화), WS-07, WS-04, WS-10 | 부분 | 부분 점검 |
-| A09 Security Logging & Alerting Failures | — | 없음 | 수동 확인 필요 |
-| A10 Mishandling of Exceptional Conditions | WS-06(오류 노출·fail-open) | 부분 | 부분 점검 |
+| OWASP | We-Scope 규칙이 확인하는 CWE | 규칙 수 |
+|---|---|---|
+| A01 Broken Access Control | CWE-22, CWE-200, CWE-352, CWE-538, CWE-540, CWE-601, CWE-639, CWE-862, CWE-918 (9/40) | 10 |
+| A02 Security Misconfiguration | CWE-489, CWE-611, CWE-614, CWE-942 (4/16) | 5 |
+| A03 Software Supply Chain Failures | — (규칙 없음) (0/6) | 0 |
+| A04 Cryptographic Failures | CWE-321, CWE-328, CWE-347 (3/32) | 3 |
+| A05 Injection | CWE-78, CWE-79, CWE-89, CWE-94 (4/37) | 5 |
+| A06 Insecure Design | CWE-434 (1/39) | 1 |
+| A07 Authentication Failures | CWE-295, CWE-306, CWE-798, CWE-1392 (4/36) | 8 |
+| A08 Software or Data Integrity Failures | CWE-502 (1/14) | 1 |
+| A09 Security Logging & Alerting Failures | — (수동 확인 필요) (0/5) | 0 |
+| A10 Mishandling of Exceptional Conditions | CWE-209, CWE-390, CWE-636 (3/24) | 3 |
+
+OWASP Top 10 범위 밖 규칙: `git-hygiene`, `inject-nosql` (ASVS 근거로 둔다).
 
 **CWE → OWASP 매핑 원칙**
 - `rules/catalog/owasp-top10-2025.yml`에 각 카테고리 공식 페이지의 "List of Mapped CWEs"를 **전체** 옮긴다.
@@ -309,7 +351,7 @@ rules:
     severity: ERROR
     message: "외부 입력이 SQL 문자열에 결합됩니다"
     metadata:
-      category: WS-05
+      category: WS-05          # 내부 묶음 키 (검사기와 규칙을 잇는 용도, 분류 기준 아님)
       cwe: CWE-89
       severity: HIGH
       confidence: Likely
@@ -327,6 +369,12 @@ rules:
     mode: taint
     pattern-sources: [...]
     pattern-sinks: [...]
+```
+
+```yaml
+# rules/catalog/standards.yml (발췌) — 규칙별 ASVS 항목. CWE Top 25 순위는 cwe로 찾는다
+asvs:
+  inject-sql: ["1.2.4"]
 ```
 
 ```yaml
@@ -460,7 +508,7 @@ rules:
 | `log-xss-attempt`, `modsec` XSS | `inject-xss`, `inject-xss-template` |
 | `log-path-traversal`, `modsec` LFI | `inject-path` |
 | `log-cmd-injection`, `modsec` RCE | `inject-command`, `inject-code` |
-| `log-brute-force-login` | rate limit 부재 (WS-08) |
+| `log-brute-force-login` | rate limit 부재 (범위 밖 후보 `abuse-no-rate-limit-auth`) |
 | `app-*` IDOR 의심 | `authz-idor` |
 
 알림을 라우트에 맞추기 전에 **배포된 커밋과 같은 커밋의 검사 결과**를 고른다. 없으면 최신 검사로 맞추고 `version_match: false`("배포된 코드와 검사한 코드가 달라요")를 표시한다. 형식은 [ARCHITECTURE.md](ARCHITECTURE.md) §4-2.

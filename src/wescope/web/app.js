@@ -21,7 +21,7 @@ const EMPTY = {
 
 const state = {
   repos: [], repoId: null, result: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
-  names: { ws: {}, owasp: {}, rules: {} },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
+  names: { owasp: {}, rules: {}, basis: {}, standards: null },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
   settings: { theme: "system" },   // GET /api/settings
   ...loadView(),
@@ -329,9 +329,9 @@ async function boot() {
     await refreshAuth();   // GET /api/auth: 상단 바 ChatGPT 상태
     api("/api/settings").then((saved) => { state.settings = saved; window.setTheme(saved.theme); }, () => {});
     const names = await api("/api/catalog").catch(() => null);
-    if (names) state.names = { ws: Object.fromEntries(names.ws.map((w) => [w.code, w.name_ko])),
-      owasp: Object.fromEntries(names.owasp.map((o) => [o.code, o.name])),
-      rules: Object.fromEntries(names.rules.map((r) => [r.id, r.tech_name_ko])) };
+    if (names) state.names = { owasp: Object.fromEntries(names.owasp.map((o) => [o.code, `${o.name_ko} (${o.name})`])),
+      rules: Object.fromEntries(names.rules.map((r) => [r.id, r.tech_name_ko])),
+      basis: Object.fromEntries(names.rules.map((r) => [r.id, r])), standards: names.standards };
     state.repos = info.repos ? await api("/api/repos") : [];
     state.repoId = info.running?.repo_id ?? info.last_repo ?? state.repos[0]?.id ?? null;
     await loadResult();

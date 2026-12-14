@@ -126,7 +126,6 @@ def on_error(e):
     return jsonify(error=str(e)), 500
 
 
-# expect: config-security-todo
 # TODO: add permission check before export goes live
 
 

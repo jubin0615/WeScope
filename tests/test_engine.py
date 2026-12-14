@@ -5,6 +5,7 @@ import pytest
 
 from conftest import materialize
 from wescope.analyzers.base import Analyzer, AnalyzerResult, ToolMissing
+from wescope.analyzers.registry import analyzers
 from wescope.collector.inventory import AppProfile
 from wescope.collector.snapshot import Target
 from wescope.engine.aggregate import aggregate
@@ -35,13 +36,13 @@ class Fake(Analyzer):
 def test_runner_isolates_failures():
     analyzers = [Fake("boom", ValueError("x")), Fake("tool", ToolMissing("없음")), Fake("na", None, applies=False),
                  Fake("ok", None)]
-    hits, statuses = run_all(SimpleNamespace(), analyzers)
+    hits, statuses = run_all(SimpleNamespace(rule_languages={}), analyzers)
     assert [(s.id, s.status) for s in statuses] == [("boom", "failed"), ("tool", "skipped"), ("na", "not_applicable"),
                                                     ("ok", "ok")]
     assert statuses[0].note == "ValueError" and statuses[1].note == "없음"
     assert len(hits) == 1
     with pytest.raises(ValueError):
-        run_all(SimpleNamespace(), analyzers, strict=True)
+        run_all(SimpleNamespace(rule_languages={}), analyzers, strict=True)
 
 
 def finding(rule, severity, confidence, fp=None):
@@ -59,7 +60,7 @@ def test_risk_score_examples_from_rules_md():
 
 
 def test_dismissed_and_fixed_are_kept_but_not_counted():
-    ctx = SimpleNamespace(source={}, profile=AppProfile(), skipped={})
+    ctx = SimpleNamespace(source={}, profile=AppProfile(), skipped={}, rule_languages={})
     kept = finding("inject-sql", "HIGH", "Likely", "keep")
     ignored = finding("inject-xss", "HIGH", "Likely", "ignored")
     fixed = finding("inject-code", "HIGH", "Likely", "fixed")
@@ -100,3 +101,45 @@ def test_new_fixed_unknown(tmp_path):
     fourth = run_scan(Target("folder", str(root)), previous=third)
     assert {f.change for f in fourth.findings if f.rule_id == "authz-idor"} == {"unknown"}
     assert not [f for f in fourth.findings if f.change == "fixed" and f.location.file == "app.py"]
+
+
+RULE_LANGS = {a.id: a.rule_languages() for a in analyzers()}
+
+
+def test_owasp_coverage_never_claims_a_whole_category_clean():
+    """OWASP 분류는 CWE 수십 개를 묶는다: 발견이 없어도 '검사함 · 미발견'이 아니라 확인한 CWE를 적은 '부분 점검'."""
+    from wescope.engine.coverage import owasp_coverage
+    from wescope.models.scan_result import AnalyzerStatus
+    statuses = [AnalyzerStatus("semgrep", ["WS-05", "WS-02", "WS-06"], ["python"], "ok"),
+                AnalyzerStatus("secrets", ["WS-01"], ["*"], "ok")]
+    rows = {r.code: r for r in owasp_coverage([], statuses, AppProfile(languages={"python": 3}), RULE_LANGS)}
+    assert "clean" not in {r.state for r in rows.values()}
+    assert "CWE-434" in rows["A06:2025"].notes[-1] and rows["A06:2025"].state == "partial"
+    assert rows["A03:2025"].state == "skipped" and rows["A09:2025"].state == "manual"
+
+
+def test_owasp_coverage_counts_only_rules_that_ran():
+    """Codex 리뷰: JS 프로젝트·Semgrep 없음이면 A02 규칙(debug·쿠키·CORS)은 아무 검사기도 돌리지 않았다."""
+    from wescope.engine.coverage import owasp_coverage
+    from wescope.models.scan_result import AnalyzerStatus
+    statuses = [AnalyzerStatus("semgrep", [], [], "skipped", note="semgrep이 설치되어 있지 않아요"),
+                AnalyzerStatus("config", [], [], "not_applicable"),
+                AnalyzerStatus("insecure_defaults", [], [], "ok")]
+    rows = {r.code: r for r in owasp_coverage([], statuses, AppProfile(languages={"javascript": 3}), RULE_LANGS)}
+    assert rows["A02:2025"].state == "skipped"
+    assert not any("CWE-489" in n for n in rows["A02:2025"].notes)
+    assert rows["A10:2025"].state == "partial" and "CWE-390" not in rows["A10:2025"].notes[-1]   # 예외 무시는 Python만
+
+
+def test_every_catalog_rule_has_an_analyzer():
+    from wescope.taxonomy import catalog
+    emitted = set().union(*(a.rule_languages() for a in analyzers()))
+    assert emitted == set(catalog.rules())
+
+
+def test_retired_rule_findings_are_not_reported_fixed():
+    """Codex 리뷰: 없앤 규칙의 예전 발견이 다음 검사에서 '해결됨'으로 보이면 안 된다."""
+    from wescope.engine.compare import compare
+    old = [finding("config-security-todo", "INFO", "Potential", fp="gone"), finding("config-debug", "MEDIUM", "Likely", fp="kept")]
+    result = compare([], SimpleNamespace(findings=old), set(), "c2")
+    assert [(f.rule_id, f.change) for f in result] == [("config-debug", "fixed")]

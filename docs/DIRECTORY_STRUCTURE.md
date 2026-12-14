@@ -47,7 +47,7 @@ WeScope/
 │       │   ├── base.py           # Analyzer 추상 클래스, AnalyzerResult, RawHit
 │       │   ├── registry.py       # 등록 순서 = 실행 순서
 │       │   │
-│       │   ├── secrets/          # WS-01
+│       │   ├── secrets/          # 비밀값 (내부 키 WS-01)
 │       │   │   ├── __init__.py   # SecretsAnalyzer (아래 모듈 조합)
 │       │   │   ├── files.py      #   secret-env-file · secret-credential-file · secret-data-file
 │       │   │   ├── hardcoded.py  #   secret-hardcoded · secret-doc
@@ -57,9 +57,9 @@ WeScope/
 │       │   │   ├── patterns.py   #   공급자 키 정규식, 인증정보 변수명
 │       │   │   └── _filters.py   #   자리표시 값·환경변수 참조·테스트 파일 오탐 필터
 │       │   │
-│       │   ├── semgrep.py        # WS-05 외: rules/semgrep 실행, JSON → RawHit
+│       │   ├── semgrep.py        # 주입 등: rules/semgrep 실행, JSON → RawHit
 │       │   │
-│       │   ├── routes/           # WS-02 + 라우트 인벤토리
+│       │   ├── routes/           # 인증·인가 + 라우트 인벤토리
 │       │   │   ├── __init__.py   # RoutesAnalyzer: authz-* 판정
 │       │   │   ├── model.py      #   Route, 가드 단서, 함수 범위
 │       │   │   ├── flask.py      #   @app.route, Blueprint
@@ -68,14 +68,14 @@ WeScope/
 │       │   │   ├── express.py    #   app.get/router.post, 미들웨어 인자
 │       │   │   └── nextjs.py     #   (M4) app/**/route.ts, Server Action
 │       │   │
-│       │   ├── config.py         # WS-06: Python AST 설정 (debug·CORS·쿠키·서명키)
-│       │   ├── insecure_defaults.py # WS-06: TLS·기본 계정·fail-open·약한 해시·보안 TODO
-│       │   ├── baas.py           # WS-03 (M3): Supabase SQL·Firebase rules
-│       │   ├── webhooks.py       # WS-07 (M3)
-│       │   ├── abuse.py          # WS-08 (M3)
-│       │   ├── llm.py            # WS-09 (M3): 클라이언트 키 등 Semgrep 밖 규칙
-│       │   ├── dependencies.py   # WS-04 (M4)
-│       │   ├── agent.py          # WS-10 (M4)
+│       │   ├── config.py         # Python AST 설정 (debug·CORS·쿠키·서명키)
+│       │   ├── insecure_defaults.py # TLS·기본 계정·fail-open·약한 해시
+│       │   ├── baas.py           # 범위 밖 후보: Supabase SQL·Firebase rules
+│       │   ├── webhooks.py       # 범위 밖 후보: 웹훅·결제
+│       │   ├── abuse.py          # 범위 밖 후보: 남용 방지
+│       │   ├── llm.py            # 범위 밖 후보: LLM 연동
+│       │   ├── dependencies.py   # 범위 밖 후보: 의존성
+│       │   ├── agent.py          # 범위 밖 후보: 에이전트 설정
 │       │   └── java/             # (M4) 기존 Java 흐름·Spring 정책 이식
 │       │       ├── __init__.py
 │       │       ├── flow.py       #   inject-java-sql-flow
@@ -98,12 +98,13 @@ WeScope/
 │       │
 │       ├── rules/                # 패키지 데이터 (pip 설치 시 함께 배포)
 │       │   ├── catalog/
-│       │   │   ├── ws-top10.yml          # WS-01~10 이름·설명·관련 OWASP
+│       │   │   ├── ws-top10.yml          # 내부 묶음 키 WS-01~10 (검사기↔규칙 연결, 화면에 안 나옴)
 │       │   │   ├── owasp-top10-2025.yml  # A01~A10, 공식 "List of Mapped CWEs" 전체
+│       │   │   ├── standards.yml         # 규칙별 ASVS 5.0.0 항목 + 2025 CWE Top 25 목록
 │       │   │   ├── owasp-ai.yml          # LLM01~10(2025), ASI01~10(2026)
-│       │   │   ├── secrets.yml           # 비 Semgrep 규칙 메타 (WS-01)
-│       │   │   ├── authz.yml             # (WS-02)
-│       │   │   ├── config.yml            # (WS-06)
+│       │   │   ├── secrets.yml           # 비 Semgrep 규칙 메타 (비밀값)
+│       │   │   ├── authz.yml             # (인증·인가)
+│       │   │   ├── config.yml            # (위험한 기본값)
 │       │   │   └── ...                   # 영역별 1파일
 │       │   └── semgrep/
 │       │       ├── inject-sql.yml
@@ -234,7 +235,7 @@ WeScope/
 │   │
 │   └── fixtures/
 │       ├── clean_app/            # 같은 기능을 안전하게 구현한 앱 (오탐 0 기준)
-│       ├── vuln_flask/           # WS-01·02·05·06 취약점을 심은 Flask 앱
+│       ├── vuln_flask/           # 비밀값·인증인가·주입·설정 취약점을 심은 Flask 앱
 │       ├── vuln_express/         # 같은 취약점의 Express 앱
 │       ├── vuln_django/          # 같은 취약점의 Django 앱 (urls.py·함수/클래스 view·제네릭 뷰·DRF ViewSet·settings)
 │       ├── vuln_next/            # (M3~) Next.js + Supabase + LLM 라우트
@@ -262,7 +263,7 @@ WeScope/
 v0.2는 규칙 YAML을 `data-files`(`share/wescope`)로 배포해 설치 위치를 따로 찾아야 했다. v1은 `src/wescope/rules/`에 두고 `importlib.resources`로 읽는다. 개발 모드와 설치 모드의 경로가 같아진다.
 
 ### analyzers/ = 영역별 한 파일(또는 한 패키지)
-WS 영역과 파일이 1:1에 가깝게 대응한다. 규칙이 많은 WS-01(secrets)과 프레임워크별 파서가 필요한 WS-02(routes)만 하위 패키지로 나눈다.
+검사 묶음과 파일이 1:1에 가깝게 대응한다. 규칙이 많은 비밀값(secrets)과 프레임워크별 파서가 필요한 인증·인가(routes)만 하위 패키지로 나눈다.
 
 ### engine/ 과 analyzers/ 분리
 탐지(무엇을 찾나)와 판정(어떻게 정리하나)을 분리한다. 판정 로직(정규화·비교·범위·점수)은 어떤 Analyzer가 추가되어도 바뀌지 않는다.
@@ -315,7 +316,7 @@ collector  analyzers  engine  llm   report / store
 | rule_id | 영역 접두어 + 소문자 kebab | `secret-hardcoded`, `inject-sql`, `authz-idor`, `config-debug` |
 | Semgrep 규칙 파일 | rule_id와 같은 이름 (여러 언어 규칙을 한 파일에) | `rules/semgrep/inject-sql.yml` |
 | Analyzer id | 모듈 이름 | `secrets`, `routes`, `semgrep` |
-| WS 코드 | `WS-01` ~ `WS-10` | |
+| 내부 묶음 키 | `WS-01` ~ `WS-10` | 화면·보고서에 안 나옴 |
 | OWASP 코드 | `A05:2025`, `LLM01:2025`, `ASI01:2026` | |
 | 체인 id | `chain-` 접두어 | `chain-authz-inject` |
 

@@ -159,7 +159,6 @@ verdicts:
   - {file: "data/static/codefixes/*", verdict: noise, why: "코딩 챌린지용 예제 코드 (실행 안 됨)"}
   - {file: "test/*", verdict: noise, why: "테스트 코드의 테스트 계정·TODO"}
   - {rule: secret-hardcoded, file: "frontend/src/assets/i18n/*", verdict: fp, why: "\"LABEL_PASSWORD\": \"Password\" 같은 화면 번역 문구"}
-  - {rule: config-security-todo, verdict: fp, why: "three.js 라이브러리·타입 정의 FIXME·안내 문구 TODO로 보안 조치가 빠진 곳이 아님"}
   - {rule: authz-jwt-no-verify, file: routes/authenticatedUsers.ts, verdict: fp, why: "서버가 발급해 보관한 토큰에서 iat만 읽음, 인증 판단에 쓰지 않음"}
   - {rule: inject-path, file: "routes/vulnCode*.ts", verdict: fp, why: "key가 실제 챌린지 키일 때만 파일을 읽음 (없으면 404)"}
   - {rule: inject-path, file: routes/profileImageFileUpload.ts, verdict: fp, why: "경로가 로그인 사용자 id와 파일 형식 감지 결과로만 만들어짐"}

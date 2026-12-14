@@ -20,6 +20,11 @@ class Analyzer(ABC):
     id: str
     categories: tuple[str, ...]
     languages: frozenset[str]          # 검사 범위 계산용. 언어 무관이면 {"*"}
+    rule_ids: frozenset[str] = frozenset()   # 낼 수 있는 규칙. OWASP 검사 범위가 '실제로 돈 규칙'만 세도록
+
+    def rule_languages(self) -> dict[str, set[str]]:
+        """규칙 → 그 규칙을 검사하는 언어."""
+        return {r: set(self.languages) for r in self.rule_ids}
 
     def applies(self, ctx) -> bool:
         return True

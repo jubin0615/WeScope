@@ -32,16 +32,18 @@
 
 | 앱 | 파일 | 시간(초) | 정적 탐지 가능 | 찾음 | 탐지율 | 발견 | 오탐 | 정밀도 |
 |---|---|---|---|---|---|---|---|---|
-| Juice Shop | 1,491 | 31.2 | 42 | 12 | 29% | 62 | 7 | 83% |
-| PyGoat | 459 | 10.9 | 33 | 25 | 76% | 120 | 4 | 97% |
+| Juice Shop | 1,491 | 31.2 | 42 | 12 | 29% | 58 | 4 | 90% |
+| PyGoat | 459 | 10.9 | 33 | 25 | 76% | 119 | 4 | 97% |
 | VAmPI | 22 | 5.1 | 6 | 1 | 17% | 4 | 0 | 100% |
 | vulnerable-python | 48 | 6.3 | 28 | 16 | 57% | 30 | 5 | 83% |
 | FaultShop | 37 | 5.4 | 18 | 16 | 89% | 24 | 0 | 100% |
-| Tiredful API | 123 | 41.1 | 3 | 2 | 67% | 10 | 1 | 90% |
+| Tiredful API | 123 | 41.1 | 3 | 2 | 67% | 9 | 1 | 89% |
 | vuln-node-express | 90 | 7.6 | 24 | 14 | 58% | 32 | 1 | 97% |
-| dvws-node | 132 | 9.4 | 31 | 8 | 26% | 40 | 1 | 97% |
+| dvws-node | 132 | 9.4 | 31 | 8 | 26% | 39 | 1 | 97% |
 | DVNA | 149 | 8.7 | 13 | 5 | 38% | 8 | 0 | 100% |
-| **합계** | 2,551 | 125.7 | **198** | **99** | **50%** | 330 | 19 | **94%** |
+| **합계** | 2,551 | 125.7 | **198** | **99** | **50%** | 323 | 16 | **95%** |
+
+> 2026-12-14: 공식 근거(CWE·ASVS)가 없는 규칙 `config-allowed-hosts`·`config-security-todo`를 없애면서, 저장된 결과에서 두 규칙의 발견 7개(오탐 3개 포함)를 빼고 다시 채점했다. 앱을 다시 검사하지는 않았다 (다른 규칙의 결과는 그대로라 탐지율은 같다).
 
 처음 잰 값(오탐을 고치기 전, PR #18 전)은 발견 400·오탐 89·정밀도 76%였다. 오탐 70개를 없앴고 탐지(99)는 그대로다 — §4.
 
@@ -66,7 +68,7 @@
 | **JWT 세부** | 3 | dvws·Juice Shop | `algorithms`에 `'none'`, `jku` URL에서 키 받기, 알고리즘 고정 없음 |
 | 그 밖에 규칙 없음 | 29 | | 디렉터리 목록(serve-index) 3, 신뢰할 수 없는 X-Forwarded-For 2, 예측 가능한 난수·세션 id 2, `<script>` 안 `{{ }}` 2, CSV·format·import·ctypes·redis eval 5, XPath·LDAP·XML 주입 3, 프로토타입 오염·CORS Origin 반사·GraphQL introspection·WebSocket Origin·`postMessage(token, '*')` 5, JSONP·`errorhandler()`·traceback 응답 3, express-session 쿠키 옵션·GET 쿼리 비밀번호·.ejs 안 `innerHTML`·Pillow `ImageMath.eval` 4 |
 
-## 4. 오탐: 89개 → 19개
+## 4. 오탐: 89개 → 19개 → 16개
 
 처음 잰 오탐 89개 중 70개를 PR #18에서 고쳤다. 사라진 발견 70개는 하나씩 대조해 모두 오탐으로 판정한 것이었고, 진짜 발견은 빠지지 않았다.
 
@@ -77,13 +79,13 @@
 | 공개 흐름·함수 안 인증 확인 | 8 | 재설정·복구·회원가입 경로, `session.get("user")`·`user.get("role") != "admin"`·`validateToken`, SELECT만 하는 `.execute(`는 쓰기 아님 |
 | 키를 고르려 JWT 헤더만 읽는 `decode` | 1 | `jwt.decode(...).header`만 제외 |
 
-남은 19개:
+남은 19개 (이 중 라이브러리 TODO 3개는 2026-12-14에 `config-security-todo` 규칙을 없애며 사라져 지금은 16개):
 
 | 패턴 | 오탐 수 | 예 |
 |---|---|---|
 | **막는 코드를 못 알아봄** | 7 | 허용 목록(dict 조회·호스트 목록) 뒤의 `open`·`urlopen`, 존재하는 키만 통과하는 파일 읽기 3, 같은 사이트 경로 리다이렉트, 식별자만 허용하는 JSONP callback |
 | 사용자 개념이 없는 실습 앱의 쓰기 라우트 | 3 | PyGoat 단일 실습 앱 (`authz-no-auth-write`) |
-| 라이브러리 TODO | 3 | Juice Shop의 three.js·타입 정의 |
+| ~~라이브러리 TODO~~ (규칙 삭제) | 3 | Juice Shop의 three.js·타입 정의 |
 | 검증 오류 고정 문구 | 3 | `/safe/*`의 파서 오류 문구 (`config-error-exposure`) |
 | 그 밖에 | 3 | 인증에 쓰지 않는 `jwt.decode`(iat만 읽음), 고정 문구 `{{ error\|safe }}`, 공개 도서 조회 IDOR |
 

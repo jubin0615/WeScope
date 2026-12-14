@@ -53,9 +53,9 @@ def test_ticket_becomes_cookie_and_is_required():
         assert c.get("/api/state").json() == {"repos": 0, "last_repo": None, "running": None, "latest_scan": None}
         assert c.get("/healthz").json()["app"] == "wescope"
         names = c.get("/api/catalog").json()
-        assert [w["code"] for w in names["ws"]] == [f"WS-{i:02}" for i in range(1, 11)] and names["ws"][4]["name_ko"] == "입력값 주입"
+        assert "ws" not in names and names["standards"] == {"asvs_version": "5.0.0", "top25_year": 2025}
         assert [o["code"] for o in names["owasp"]][:2] == ["A01:2025", "A02:2025"] and names["owasp"][4]["name"] == "Injection"
-        assert {"id": "inject-sql", "tech_name_ko": "SQL 인젝션 (문자열 결합 쿼리)"} in names["rules"]
+        assert {"id": "inject-sql", "tech_name_ko": "SQL 인젝션 (문자열 결합 쿼리)", "asvs": ["1.2.4"], "top25": 2} in names["rules"]
         assert c.get("/static/app.css").headers["content-type"].startswith("text/css")
         assert c.get("/static/fonts/PretendardVariable.woff2").status_code == 200
         assert c.get("/static/%2e%2e/server/app.py").status_code == 404           # web/ 밖은 못 읽음

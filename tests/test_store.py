@@ -42,11 +42,11 @@ def test_ignores_and_disabled_rules_apply_on_next_scan(tmp_path, no_semgrep):
     first = scan_repo(repo["id"])
     target = next(f for f in first.findings if f.rule_id == "authz-idor")
     history.ignore(repo["id"], target.fingerprint, "소유자 확인은 서비스 계층에서 해요")
-    history.update_settings(repo["id"], disabled_rules=["config-security-todo"])
+    history.update_settings(repo["id"], disabled_rules=["config-debug"])
     second = scan_repo(repo["id"])
     status = {f.fingerprint: f.status for f in second.findings}
     assert status[target.fingerprint] == "dismissed"
-    assert {f.status for f in second.findings if f.rule_id == "config-security-todo"} == {"dismissed"}
+    assert {f.status for f in second.findings if f.rule_id == "config-debug"} == {"dismissed"}
     assert second.summary["dismissed"] == 2
 
     history.unignore(repo["id"], target.fingerprint)

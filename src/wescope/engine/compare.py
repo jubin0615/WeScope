@@ -1,6 +1,8 @@
 """직전 검사와 지문으로 비교: new / existing / fixed / unknown. 오탐 표시는 여기서 다루지 않는다(aggregate)."""
 import copy
 
+from wescope.taxonomy import catalog
+
 
 def compare(current, previous, partial_files, commit, excluded=(), unchecked=lambda f: False):
     """previous: 직전 ScanResult 또는 None. FIXED는 '직전 검사 대비'만 — 이미 fixed였던 것은 다시 싣지 않는다.
@@ -9,9 +11,11 @@ def compare(current, previous, partial_files, commit, excluded=(), unchecked=lam
     fixed로 싣지 않고 결과에서 뺀다.
     unchecked(이전 발견): 이번에 그 발견을 확인할 수 없었으면 True. 사라졌어도 고친 게 아니라 확인 불가(unknown)다
     (예: 쿠키 설정 값이 이번엔 실행할 때 정해져 코드로 판단할 수 없음).
-    예전 ChatGPT 보완 탐지 발견(source "ai")은 이제 찾지 않으므로 고쳐짐·확인 불가로도 싣지 않고 뺀다.
+    지금 카탈로그에 없는 규칙의 발견(예전 ChatGPT 보완 탐지 `ai-*`, 없앤 정적 규칙)은 이제 찾지 않으므로
+    고쳐짐·확인 불가로도 싣지 않고 뺀다. 검사를 없앤 것이 해결처럼 보이지 않게.
     """
-    before = {f.fingerprint: f for f in (previous.findings if previous else []) if f.change != "fixed" and f.source != "ai"}
+    known = catalog.rules()
+    before = {f.fingerprint: f for f in (previous.findings if previous else []) if f.change != "fixed" and f.rule_id in known}
     now = {f.fingerprint for f in current}
     for f in current:
         prev = before.get(f.fingerprint)

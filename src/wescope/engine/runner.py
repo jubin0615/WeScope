@@ -12,6 +12,7 @@ def run_all(ctx, analyzers, strict=False):
     hits, statuses = [], []
     for analyzer in analyzers:
         started = time.monotonic()
+        ctx.rule_languages[analyzer.id] = analyzer.rule_languages()
         if not analyzer.applies(ctx):
             result = AnalyzerResult(status="not_applicable")
         else:
