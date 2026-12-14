@@ -186,7 +186,7 @@ def snapshot(target: Target, dest: Path) -> SourceInfo:
 | A. 텍스트 파일 | 확장자·파일명으로 판별한 텍스트 파일 경로. **내용은 처음 요청될 때 읽음** | 대부분의 Analyzer |
 | B. 전체 파일 | 바이너리 포함 모든 경로 | 커밋된 키·DB 파일 탐지 |
 | C. 무시 규칙 | `.gitignore`·`.wescopeignore` (`pathspec`) | Git 위생, 제외 |
-| D. 민감 파일 메타 | `.env`·키·인증 파일의 경로·종류·추적 여부. **내용은 읽지 않음** | WS-01 |
+| D. 민감 파일 메타 | `.env`·키·인증 파일의 경로·종류·추적 여부. **내용은 읽지 않음** | 비밀값 검사 |
 
 ### 안전장치
 
@@ -238,7 +238,7 @@ class AppProfile:
     baas: list[str]                  # supabase/migrations, firestore.rules ...
     llm_sdks: list[str]              # openai, anthropic ...
     agent_files: list[str]           # CLAUDE.md, .mcp.json ...
-    applicability: dict[str, str]    # {"WS-03": "not_applicable", ...}
+    applicability: dict[str, str]    # 계획: {"WS-03": "not_applicable", ...} (내부 묶음 키 기준)
 ```
 
 ### 라우트 인식 예 (Flask)
@@ -256,7 +256,9 @@ for node in ast.walk(tree):
                     db_calls=find_db_calls(node), params=path_params(deco)))
 ```
 
-### 적용성 판정
+### 적용성 판정 (계획, 범위 밖 후보 영역 포함)
+
+영역 코드는 내부 묶음 키다. 화면에는 나오지 않는다.
 
 | 영역    | applies 조건                                                                                |
 | ----- | ----------------------------------------------------------------------------------------- |
@@ -295,7 +297,7 @@ for node in ast.walk(tree):
 ```python
 class Analyzer(ABC):
     id: str                          # "secrets"
-    categories: tuple[str, ...]      # ("WS-01",)
+    categories: tuple[str, ...]      # ("WS-01",) 내부 묶음 키. 규칙의 category와 이어 OWASP 검사 범위를 계산
     languages: frozenset[str]        # 검사 범위 계산용. 언어 무관이면 {"*"}
 
     def applies(self, ctx: ScanContext) -> bool:
@@ -597,25 +599,25 @@ def verify.run(diff, group, ctx) -> Verification:
 ### 검사 범위
 
 ```python
-def vs_coverage(findings, statuses, ctx):
+def owasp_coverage(findings, statuses, profile):
     rows = []
-    for vs in WS_AREAS:                                    # WS-01 ~ WS-10
-        related = [s for a, s in statuses.items() if vs in ANALYZERS[a].categories]
-        if ctx.profile.applicability.get(vs) == "not_applicable":
-            state = "해당 없음"
-        elif any(f.category == vs and f.status == "open" for f in findings):
-            state = "취약 후보"
-        elif not related or all(s.status in ("skipped", "failed") for s in related):
-            state = "건너뜀"
-        elif any(s.status == "partial" for s in related) or unsupported_languages(vs, ctx):
-            state = "부분 점검"
+    for item in OWASP_TOP10:                               # A01 ~ A10
+        mine = [r for r in RULES if classify(r.cwe) == item.code]   # CWE로 이 카테고리에 속한 규칙
+        related = [s for s in statuses if set(s.categories) & {r.category for r in mine}]
+        count = open_findings(findings, owasp=item.code)
+        if count:                       state = "취약 후보"
+        elif item.code == "A09:2025":   state = "수동 확인 필요"     # 정적 분석이 닿지 않음
+        elif not mine:                  state = "건너뜀"            # 이 버전에 규칙 없음
+        elif all(s.status == "not_applicable" for s in related): state = "해당 없음"
+        elif all(s.status in ("skipped", "failed") for s in related): state = "건너뜀"
         else:
-            state = "검사함 · 미발견"
-        rows.append(CoverageRow(vs, state, notes=reasons(related)))
+            state = "부분 점검"         # 카테고리의 CWE 중 일부만 보므로 '검사함 · 미발견'이라 하지 않는다
+            notes.append(f"이 분류의 CWE {len(item.cwes)}개 중 {len(cwes(mine))}개만 확인해요: …")
+        rows.append(CoverageRow(item.code, state, count, notes))
     return rows
 ```
 
-OWASP A01~A10도 같은 방식으로 계산한다 (관련 VS와 CWE 기준). A09처럼 정적 분석이 닿지 않는 항목은 항상 "수동 확인 필요".
+결과 JSON의 `coverage`(WS 코드별 상태)는 계약을 지키려고 계속 계산하지만 화면·보고서에는 쓰지 않는다. WS 코드는 검사기(`Analyzer.categories`)와 규칙(`category`)을 잇는 내부 키다.
 
 ### 위험 점수
 
@@ -670,7 +672,7 @@ events.addEventListener("done", async ({ data }) => {
 ├───────────────────────────────────────┬──────────────────────────────────────────────┤
 │ CRITICAL  서버 전용 키 노출          NEW  │ CRITICAL 서버 전용 키 노출               NEW   │
 │           AdminPanel.tsx:5               │ 서버 전용 키가 브라우저로 전달되는 코드에 있어요   │
-│ HIGH      SQL 인젝션                2곳  │ WS-01 · A07:2025 · CWE-798 · Likely            │
+│ HIGH      SQL 인젝션                2곳  │ A07:2025 · CWE-798 · ASVS 13.3.1 · Likely      │
 │           app.py:36 외 1곳               │ [수정안 ✓검증됨]  [설명]  [위치 1]  [판정 정보]  │
 │ HIGH      IDOR                           │  - const key = "eyJh••••"                     │
 │ MEDIUM    디버그 모드 활성화              │  + const key = process.env.SUPABASE_SERVICE…   │
@@ -695,17 +697,18 @@ events.addEventListener("done", async ({ data }) => {
 
 ## 2. 체인 (여러 신호가 겹친 위험)
 
-## 3. 발견 상세 (규칙별 묶음, WS 영역 순 → 심각도 순)
+## 3. 발견 상세 (규칙별 묶음, OWASP 순 → 심각도 순)
 ### [HIGH] SQL 인젝션 — 2곳
-- 분류: WS-05 · OWASP A05:2025 Injection · CWE-89
+- 분류: OWASP A05:2025 Injection · CWE-89 · ASVS 5.0.0 1.2.4 · 2025 CWE Top 25 2위
 - 무엇이: … / 왜 위험한가: … / 어떻게 고치나: … / 하지 말 것: … (설명은 규칙마다 한 번)
 - 위치: app/routes.py:42 · Likely (+ 마스킹된 근거) / app/admin.py:17 · Likely …
 - 수정 예시 (수정 전·후 코드) · 이 결과가 증명하지 않는 것: …
 - 수정안 (만든 경우, ChatGPT · 검증됨): diff + 코드 밖에서 할 일
 
 ## 4. 검사 범위
-### We-Scope Top 10   (영역 · 상태 · 사유)
-### OWASP Top 10:2025 분류 기준 점검 범위   (카테고리 · 상태 · 발견 수)
+### OWASP Top 10:2025 분류 기준 점검 범위   (카테고리 · 상태 · 발견 수 · 사유)
+근거 문서 한 줄 (OWASP Top 10:2025 · ASVS 5.0.0 · 2025 CWE Top 25)
+### 검사기   (검사기 · 상태 · 사유)
 
 ## 5. 한계와 다음 확인 사항
 ```
@@ -846,7 +849,7 @@ def link(alert, site):
 | 원본을 바꾸지 않는다 | 스캔 전후 대상 폴더 해시 동일 |
 | 비밀값이 새지 않는다 | 고유 canary 값을 심고 JSON·SQLite·보고서·수정안 요청·로그 전체 검색 → 0건 |
 | 결과가 결정적이다 | 같은 코드 2회 스캔 결과 동일 |
-| 실패가 격리된다 | Semgrep을 숨겨도 스캔 성공, WS-05만 "건너뜀" |
+| 실패가 격리된다 | Semgrep을 숨겨도 스캔 성공, Semgrep만 맡는 A05 등만 "건너뜀" |
 | AI가 발견·분류를 못 바꾼다 | 수정안을 만든 뒤에도 발견 목록·category·OWASP 불변 |
 | 수정안 검증이 정직하다 | 문제를 못 고치는 diff·문법 오류 diff가 `verified`로 표시되지 않음 |
 | 사용자 코드를 고치지 않는다 | 수정안 생성·검증 후에도 원본 폴더 해시 동일 |

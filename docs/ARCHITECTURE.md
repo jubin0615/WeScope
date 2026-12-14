@@ -118,7 +118,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 │  - 라우트 목록 (메서드·경로·핸들러·가드 단서)│
 │  - 설정·매니페스트·BaaS 파일·LLM SDK·        │
 │    에이전트 설정 파일                        │
-│  - 영역별 적용성: WS-01~10 applies?         │
+│  - 영역별 적용성 (내부 묶음 키 기준)        │
 │                                             │
 │  Output: AppProfile (ScanContext에 부착)    │
 └─────────────┬───────────────────────────────┘
@@ -143,7 +143,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
               ▼
 ┌─────────────────────────────────────────────┐
 │  4. Normalizer                              │
-│  - 규칙 메타 결합: WS 영역, CWE, 심각도,     │
+│  - 규칙 메타 결합: CWE, ASVS, 심각도,        │
 │    무엇·왜·어떻게(한국어), 수정 예시, 한계   │
 │  - CWE → OWASP Top 10:2025 자동 부여         │
 │  - 비밀값 마스킹 재확인                       │
@@ -179,7 +179,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
               ▼
 ┌─────────────────────────────────────────────┐
 │  9. Aggregator                              │
-│  - 검사 범위: WS 10개·OWASP 10개 상태        │
+│  - 검사 범위: OWASP 10개 상태 (+확인한 CWE)  │
 │  - 위험 점수, 심각도별 집계, NEW/FIXED 수     │
 │  - 사용자가 끈 규칙·오탐 표시 반영            │
 │                                             │
@@ -204,7 +204,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 엔진은 `ScanResult`(JSON)만 만든다. 대시보드와 보고서는 그 JSON을 읽기만 한다. 목록 묶기·정렬·탭 필터·수정 요청 프롬프트는 대시보드(클라이언트)가 결과 JSON만으로 만든다. 화면을 바꿔도 엔진은 건드리지 않는다. 엔진은 서버 없이도 `scan.run_scan()`으로 호출할 수 있어 테스트는 이 함수를 직접 쓴다.
 
 ### 3-2. 플러그인 구조 Analyzer
-모든 탐지기는 같은 계약(`Analyzer`)을 따른다. 새 탐지기 = 파일 1개 + 레지스트리 1줄 + 테스트. 엔진·보고서·검사 범위 계산은 수정하지 않는다. 검사 범위는 각 Analyzer가 선언한 `categories`(WS 영역)와 `languages`로 자동 계산한다.
+모든 탐지기는 같은 계약(`Analyzer`)을 따른다. 새 탐지기 = 파일 1개 + 레지스트리 1줄 + 테스트. 엔진·보고서·검사 범위 계산은 수정하지 않는다. 검사 범위는 각 Analyzer가 선언한 `categories`(내부 묶음 키)·`languages`와 규칙의 CWE → OWASP 분류로 자동 계산한다.
 
 ### 3-3. 실패 격리와 정직한 상태
 탐지기 하나가 실패해도 스캔은 끝까지 간다. 실패한 영역은 "건너뜀(사유)"으로 표시하고, "미발견"과 섞지 않는다. 개발·테스트에서는 `strict` 모드로 실패를 그대로 드러낸다.
@@ -213,7 +213,7 @@ post-commit hook은 사용자가 쓰는 명령이 아니라 **설치된 패키�
 Aguantar/vibescan의 `why/fix` 방식을 따른다. 모든 규칙은 한국어 **무엇(title)·왜(why)·어떻게(fix)·수정 예시·한계**를 메타데이터로 갖는다. 그래서 AI 없이도 완결된 보고서가 나온다. ChatGPT는 사용자가 누른 묶음의 수정안만 만든다.
 
 ### 3-5. 분류는 엔진이 결정
-WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 OWASP를 직접 쓰지 않으므로 둘이 어긋날 수 없다.
+OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalog/standards.yml`에서 붙인다 (`taxonomy/catalog.rules()`). 규칙에 OWASP를 직접 쓰지 않으므로 CWE와 어긋날 수 없다. 규칙의 `category`(WS 코드)는 검사기와 규칙을 잇는 내부 키일 뿐 분류 기준이 아니다.
 
 ### 3-6. 공유 컨텍스트, 한 번만 수집
 파일 목록·텍스트·AST·.gitignore·인벤토리는 `ScanContext`에서 한 번만 만들고 모든 Analyzer가 공유한다. 텍스트와 AST는 처음 요청될 때 읽고 캐시한다.
@@ -261,7 +261,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | 필드 | 설명 |
 |---|---|
 | `id` | `F-001` (스캔 안 순번) |
-| `rule_id`, `category` | 규칙, WS 영역 (`WS-05`) |
+| `rule_id`, `category` | 규칙, 내부 묶음 키 (`WS-05`, 화면에 안 나옴) |
 | `cwe`, `owasp`, `owasp_ai` | `CWE-89`, `A05:2025`, `["LLM01:2025"]` |
 | `severity`, `confidence` | `CRITICAL`~`INFO`, Likely/Potential |
 | `source` | `engine`(정적 분석). 예전 결과에는 ChatGPT 보완 탐지(2026-12-12 삭제)가 만든 `ai` 발견(`rule_id` `ai-<vuln_type>`)이 남아 있을 수 있다. 화면은 `AI` 태그로 보이고, 다음 검사의 비교는 고쳐짐·확인 불가로 싣지 않고 뺀다 |
@@ -289,7 +289,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `repo`, `commit`, `baseline_scan` | 대상, 커밋(있으면), 비교 기준이 된 직전 검사 |
 | `profile` | 앱 프로파일 요약 |
 | `analyzers` | Analyzer별 status·소요 시간·사유 |
-| `coverage` | WS 10개 상태. JSON에는 코드값(`vulnerable`·`clean`·`partial`·`not_applicable`·`skipped`·`manual`)만 두고 한국어는 보고서·화면이 붙인다 |
+| `coverage` | 내부 묶음 키별 상태 (계약 유지용, 화면·보고서는 `owasp_coverage`만 씀). JSON에는 코드값(`vulnerable`·`clean`·`partial`·`not_applicable`·`skipped`·`manual`)만 두고 한국어는 보고서·화면이 붙인다 |
 | `owasp_coverage` | OWASP A01~A10 상태 |
 | `findings` | Finding[] |
 | `summary` | 심각도별 개수, new/fixed 개수, 위험 점수 |
@@ -435,7 +435,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 | `GET /healthz` (티켓 불필요) | `{"app": "wescope", "pid": 1234}` | — |
 | `GET /auth/callback` (B8, 티켓 불필요) | OpenAI 승인 뒤 브라우저가 돌아오는 곳. 처음 연결이면 등록 결과(`client_id`)를 저장하고 `303 →` 로그인 승인 주소, 로그인이면 code를 토큰으로 바꿔 저장하고 "연결했어요" 페이지. SameSite=Strict 쿠키가 실리지 않는 요청이라 티켓 대신 이번 시도의 `state`(1회용, 5분)·PKCE·nonce로 확인 | 400 페이지 (state 불일치·만료, 승인 거절, 계정 확인 실패) |
 | `GET /api/state` | `{"repos": 2, "last_repo": "<repo_id>" \| null, "running": Job \| null, "latest_scan": "<scan_id>" \| null}` — `latest_scan`(B7)은 모든 저장소 중 마지막 검사. 화면은 5초마다 확인해 처음 보는 `running`은 SSE로 지켜보고, `latest_scan`이 바뀌면 목록·결과를 다시 읽는다 (커밋 자동 검사를 알림 없이 반영) | — |
-| `GET /api/catalog` (F3 추가, `rules`는 F4) | `{"ws": [{"code": "WS-01", "name_ko": "비밀값 노출"}, …], "owasp": [{"code": "A01:2025", "name": "Broken Access Control"}, …], "rules": [{"id": "inject-sql", "tech_name_ko": "SQL 인젝션 (문자열 결합 쿼리)"}, …]}` — 화면이 코드값에 붙이는 이름 (`rules`는 설정 창 "꺼 둔 규칙") | — |
+| `GET /api/catalog` (F3 추가, `rules`는 F4) | `{"owasp": [{"code": "A01:2025", "name": "Broken Access Control", "name_ko": "접근 통제 실패"}, …], "rules": [{"id": "inject-sql", "tech_name_ko": "SQL 인젝션 (문자열 결합 쿼리)", "asvs": ["1.2.4"], "top25": 2}, …], "standards": {"asvs_version": "5.0.0", "top25_year": 2025}}` — 화면이 코드값에 붙이는 이름과 규칙별 근거 (`rules`는 설정 창 "꺼 둔 규칙"과 상세의 ASVS·Top 25) | — |
 | `GET /api/repos` | `[Repo, …]` | — |
 | `POST /api/repos` `{"path": "…"}` 또는 `{"github": "https://github.com/o/r", "branch"?: "…"}` (+ `"name"?`) | `201 {"repo": Repo, "scan_id": "…"}` — 바로 첫 검사를 큐에 넣음 | 400 (둘 다/둘 다 없음, 없는 폴더, GitHub 형식 아님) |
 | `DELETE /api/repos/{id}` | `204` — 이력·결과 JSON·전용 clone 삭제 | 404, 409 (검사 중) |
@@ -485,7 +485,7 @@ WS 영역은 규칙 메타데이터, OWASP는 CWE에서 계산한다. 규칙에 
 
 | 상황 | 처리 |
 |---|---|
-| Semgrep 미설치·실행 실패 | `semgrep` Analyzer `skipped`/`failed`, WS-05 "건너뜀(사유)", 나머지 진행. Semgrep은 기본 의존성이라 보통 함께 설치되고, We-Scope를 실행한 Python의 스크립트 폴더 → PATH 순으로 찾는다 |
+| Semgrep 미설치·실행 실패 | `semgrep` Analyzer `skipped`/`failed`, Semgrep만 맡는 OWASP 카테고리(A05 등) "건너뜀(사유)", 나머지 진행. Semgrep은 기본 의존성이라 보통 함께 설치되고, We-Scope를 실행한 Python의 스크립트 폴더 → PATH 순으로 찾는다 |
 | Python 파일 파싱 실패 | 해당 파일만 `partial`, 그 파일의 이전 발견은 fixed가 아닌 `unknown` |
 | ChatGPT 로그인 안 함 / 사용량 초과(429) / 자격 없음(403) | [수정안 만들기] 작업만 실패(사유는 Job `error`), 검사 결과는 그대로 |
 | ChatGPT 응답 형식 오류 | 해당 요청만 제외, 재시도 1회 |

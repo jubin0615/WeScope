@@ -4,7 +4,7 @@
 
 **내가 만든 웹앱을 코드 → 배포된 사이트 → 운영 로그까지 한 줄로 이어서 지킵니다. 위험을 내 PC에서 찾고, 왜 위험한지와 어떻게 고치는지를 한국어로 알려 줍니다.**
 
-We-Scope는 웹 애플리케이션 저장소를 사용자 PC에서 분석하는 로컬 대시보드형 보안 도구입니다. 보안 취약점 후보를 **We-Scope Top 10**과 **OWASP Top 10:2025** 기준으로 분류하고, 사용자 본인의 ChatGPT 구독을 연결하면 **로컬에서 적용·문법·재검사까지 확인한 수정안(diff)** 을 함께 만들어 줍니다.
+We-Scope는 웹 애플리케이션 저장소를 사용자 PC에서 분석하는 로컬 대시보드형 보안 도구입니다. 보안 취약점 후보를 **OWASP Top 10:2025** 기준으로 분류하고 규칙마다 **CWE·OWASP ASVS 5.0** 근거를 붙이며, 사용자 본인의 ChatGPT 구독을 연결하면 **로컬에서 적용·문법·재검사까지 확인한 수정안(diff)** 을 함께 만들어 줍니다.
 
 > **방향 전환 (2026-12):** 코드 검사에 이어 **배포된 사이트 점검**과 **직접 운영하는 서버(EC2·GCP VM 등)의 nginx 로그 관제**를 붙이고, 공격이 들어온 경로를 **코드 위치와 수정안**까지 이어 주는 기능을 개발하고 있습니다. 아래에서 🛠 표시는 계획 중인 기능입니다. 자세한 내용은 [docs/PRD.md](docs/PRD.md)를 보세요.
 
@@ -88,7 +88,7 @@ ChatGPT·Claude·Cursor 같은 도구 덕분에 누구나 며칠 만에 웹서�
 | **프로젝트 폴더 경로** (Git 저장소여도, 아니어도 됨) | 폴더의 현재 파일을 임시 폴더로 복사해 검사합니다. 저장하지 않은 변경까지 반영되고, 원본 폴더는 건드리지 않습니다 |
 | **GitHub 주소** | We-Scope 전용 폴더에 clone한 뒤 기본 브랜치(또는 지정한 브랜치)의 최신 커밋을 검사합니다. 비공개 저장소는 PC의 git 로그인 정보를 사용합니다 |
 
-### 2. 비밀값 노출 탐지 (WS-01)
+### 2. 비밀값 노출 탐지
 
 - **공급자 형식 키**: OpenAI·Anthropic·AWS·GitHub·GitLab·Stripe·Slack 키, Slack 웹훅, Supabase `service_role` JWT, 개인키 머리줄, DB 연결 문자열처럼 형식 자체가 증거인 값을 찾습니다. Supabase `anon` 키처럼 공개용인 키는 제외합니다.
 - **인증정보 이름 변수**: `password`·`secret`·`token`·`api_key` 같은 이름의 변수에 들어간 리터럴을 찾습니다. 자리표시 값(`your-api-key`, `xxx`, `changeme` 등)과 환경변수 참조는 제외합니다.
@@ -98,11 +98,11 @@ ChatGPT·Claude·Cursor 같은 도구 덕분에 누구나 며칠 만에 웹서�
 - **Git 상태로 판정합니다**: 같은 `.env`라도 커밋돼 있으면 CRITICAL, 아직 커밋 안 했지만 `.gitignore`에 없으면 한 단계 낮게, `.gitignore`로 제외돼 있으면 위험으로 보지 않습니다. Git이 아닌 폴더의 `.env`는 "공유·배포할 때 포함되지 않게 확인하세요"(Potential)로 알립니다.
 - **Git 위생**: `.gitignore`가 없거나 `.env*`·`*.pem`·`*.key`·`serviceAccountKey*.json`·`*.tfstate`가 빠져 있으면 알려 줍니다.
 
-### 3. 입력값 주입 탐지 (WS-05)
+### 3. 입력값 주입 탐지
 
 Semgrep taint 분석으로 **요청 입력값이 위험한 함수까지 흘러가는지** 확인합니다. SQL 인젝션, 명령어 인젝션, 코드 인젝션(`eval`), 경로 조작, SSRF, XSS, 오픈 리다이렉트, 위험한 파일 업로드, 안전하지 않은 역직렬화를 Python·JavaScript·TypeScript에서 찾습니다. 파라미터 바인딩·`shlex.quote`·`secure_filename`·허용 목록처럼 이미 막혀 있는 경로는 잡지 않습니다.
 
-### 4. 인증·인가와 위험한 기본값 (WS-02, WS-06)
+### 4. 인증·인가와 위험한 기본값
 
 - **라우트 분석**: Flask·FastAPI·Express의 라우트를 추출해 인증 데코레이터·미들웨어·`Depends`·`before_request` 같은 가드를 찾습니다. 관리자 경로의 권한 확인 누락, 인증 없는 쓰기 API, 소유자 확인 없는 객체 조회(IDOR)를 찾습니다.
 - **JWT**: 서명을 검증하지 않는 `jwt.decode`, `algorithms: ['none']`을 잡습니다.
@@ -141,7 +141,7 @@ Semgrep taint 분석으로 **요청 입력값이 위험한 함수까지 흘러�
 
 ### 8. 정직한 검사 범위
 
-검사 범위 탭은 We-Scope Top 10의 10개 영역과 OWASP Top 10:2025의 10개 카테고리마다 **위험 발견 / 발견 없음 / 부분 점검 / 해당 없음 / 검사 안 함**을 보여 줍니다. 탐지기가 실패하거나(예: Semgrep 미설치), UTF-8이 아니거나 5MB가 넘어 읽지 못한 파일이 있으면 그 영역을 "발견 없음"으로 보이지 않게 합니다.
+검사 범위 탭은 OWASP Top 10:2025의 10개 카테고리마다 **취약 후보 / 부분 점검 / 해당 없음 / 건너뜀 / 수동 확인 필요**를 보여 줍니다. 발견이 없어도 카테고리 전체를 확인한 것은 아니므로 확인한 CWE 목록과 함께 "부분 점검"으로 적고, 탐지기가 실패하거나(예: Semgrep 미설치) 그 분류의 규칙이 아직 없으면 "건너뜀"으로 사유를 보여 줍니다.
 
 ### 9. 🛠 배포된 사이트 점검
 
@@ -182,82 +182,66 @@ SSH로 접속할 수 있는 직접 운영 서버(EC2, GCP VM 등)의 로그를 W
 
 ## 보안 표준 매핑 / 탐지 패턴
 
-We-Scope는 두 가지 기준으로 발견을 분류합니다.
+We-Scope는 자체 분류를 만들지 않고 **공개된 공식 문서**만 기준으로 씁니다. 규칙마다 아래 근거가 붙고, CWE와 ASVS 항목이 둘 다 없는 규칙은 두지 않습니다.
 
 | 기준 | 역할 | 쓰는 곳 |
 |---|---|---|
-| **We-Scope Top 10 (WS-01~10)** | 웹앱(특히 AI로 빠르게 만든 앱)에서 자주 나는 실수 묶음 | 검사 범위 표, 보고서 목차, 판정 정보 |
-| **OWASP Top 10:2025 (A01~A10)** | 업계 표준 분류. 규칙의 CWE를 OWASP 공식 카테고리별 CWE 목록(249개)과 대조해 **자동 부여** | 발견 배지, "OWASP 기준 점검 범위" 표 |
-| OWASP Top 10 for LLM Applications 2025 | LLM 영역 보조 분류 | WS-09 발견 배지 |
+| **OWASP Top 10:2025 (A01~A10)** | 분류. 규칙의 CWE를 OWASP 공식 카테고리별 CWE 목록(249개)과 대조해 **자동 부여** | 발견 배지, 보고서 순서, 검사 범위 표 |
+| **CWE** (MITRE) | 규칙이 찾는 약점 하나 | 상세·보고서 |
+| **OWASP ASVS 5.0.0** | 규칙이 확인하는 검증 요구사항 번호 | 상세·보고서 |
+| **2025 CWE Top 25** (MITRE) | 우선순위 참고 (심각도를 바꾸지는 않음) | 상세·보고서 |
 
-> OWASP Top 10은 인식 제고 문서이며 준수 체크리스트가 아닙니다. We-Scope는 "OWASP 준수·통과"라고 쓰지 않고 **"OWASP Top 10:2025 분류 기준 점검 범위"** 라고만 씁니다. 매핑할 CWE가 없는 규칙은 "OWASP Top 10 범위 밖"으로 둡니다.
+> OWASP Top 10은 인식 제고 문서이며 준수 체크리스트가 아닙니다. We-Scope는 "OWASP 준수·통과"라고 쓰지 않고 **"OWASP Top 10:2025 분류 기준 점검 범위"** 라고만 씁니다. 한 카테고리는 CWE 수십 개를 묶는데 규칙은 그중 일부만 보므로, 발견이 없어도 "검사함 · 미발견"이 아니라 **확인한 CWE 목록과 함께 "부분 점검"** 으로 보여 줍니다. 매핑할 CWE가 없는 규칙은 "OWASP Top 10 범위 밖"으로 둡니다.
 
-### We-Scope Top 10
+예전에 쓰던 We-Scope Top 10(WS-01~10)은 공식 근거 없이 정한 묶음이라 분류 기준에서 뺐습니다. 아직 만들지 않은 영역(Supabase RLS·의존성·웹훅·남용 방지·LLM 연동·AI 에이전트 설정)은 [docs/RULES.md](docs/RULES.md)의 "범위 밖 후보"에 있습니다.
 
-| WS | 영역 | 대표 OWASP 2025 | 지금 상태 |
-|---|---|---|---|
-| WS-01 | 비밀값 노출 | A07, A01 | ✅ 정적 탐지 |
-| WS-02 | 인증·인가 누락 | A01, A04, A07 | ✅ 정적 탐지 (Flask·FastAPI·Django·Express) |
-| WS-03 | 데이터 계층 공개 (Supabase RLS·Firebase rules) | A01 | 🔜 예정 |
-| WS-04 | 위험한 의존성 | A03, A08 | 🔜 예정 |
-| WS-05 | 입력값 주입 | A05, A01 | ✅ 정적 탐지 (Python·JS·TS) |
-| WS-06 | 위험한 기본값 | A02, A04, A07, A10 | ✅ 정적 탐지 |
-| WS-07 | 웹훅·결제 검증 누락 | A08, A06 | ⏳ 예정 |
-| WS-08 | 남용 방지 부재 | A07 (+LLM10) | ⏳ 예정 |
-| WS-09 | LLM 연동 취약 | A05 (+LLM01·02·05·06) | ⏳ 예정 |
-| WS-10 | AI 에이전트 설정 오염 | A08 | 🔜 예정 |
+### 정적 탐지 규칙 (주요 35개)
 
-"예정"인 영역은 검사 범위 탭에 "이 버전에서 아직 검사하지 않는 영역"으로 표시되며, "발견 없음"으로 보이지 않습니다.
+전체 38개 목록과 탐지 조건은 [docs/RULES.md](docs/RULES.md)에 있습니다.
 
-### 정적 탐지 규칙 (주요 37개)
+규칙마다 실제로 탐지하는 로직을 기준으로 CWE를 하나 정하고, OWASP 카테고리는 그 CWE의 공식 2025 분류를 따릅니다. ASVS 항목은 그 규칙이 확인하는 OWASP ASVS 5.0.0 요구사항, Top 25는 2025 CWE Top 25 순위입니다.
 
-전체 40개 목록과 탐지 조건은 [docs/RULES.md](docs/RULES.md)에 있습니다.
-
-규칙마다 실제로 탐지하는 로직을 기준으로 CWE를 하나 정하고, OWASP 카테고리는 그 CWE의 공식 2025 분류를 따릅니다.
-
-| 규칙 ID | 이름 | 기본 심각도 | CWE | OWASP 2025 |
-|---|---|---|---|---|
-| **WS-01 비밀값 노출** | | | | |
-| `secret-env-file` | 환경변수 파일 노출 (Git 상태로 심각도 결정) | CRITICAL | CWE-540 | A01 |
-| `secret-credential-file` | 인증 파일 노출 (서비스 계정·개인키·tfstate) | CRITICAL | CWE-540 | A01 |
-| `secret-client-bundle` | 클라이언트 번들의 고권한 키 | CRITICAL | CWE-798 | A07 |
-| `secret-hardcoded` | 하드코딩된 인증정보 | HIGH | CWE-798 | A07 |
-| `secret-frontend-env` | 프론트엔드 환경변수 노출 (`NEXT_PUBLIC_` 등) | HIGH | CWE-200 | A01 |
-| `secret-infra-config` | 인프라·CI 설정의 하드코딩된 비밀값 | HIGH | CWE-798 | A07 |
-| `secret-dev-tool` | 개발 도구 설정의 인증정보 (`.npmrc`·`.netrc` 등) | HIGH | CWE-798 | A07 |
-| `secret-doc` | 문서의 하드코딩된 인증정보 | HIGH | CWE-798 | A07 |
-| `secret-data-file` | 데이터·로그 파일 노출 | MEDIUM | CWE-538 | A01 |
-| `git-hygiene` | Git 위생 (`.gitignore` 누락·미등록 패턴) | MEDIUM | — | 범위 밖 |
-| **WS-02 인증·인가 누락** | | | | |
-| `authz-admin-route` | 관리자 경로 권한 확인 누락 | HIGH | CWE-862 | A01 |
-| `authz-idor` | IDOR (소유자 확인 없는 객체 조회) | HIGH | CWE-639 | A01 |
-| `authz-no-auth-write` | 인증 없는 쓰기 API | HIGH | CWE-306 | A07 |
-| `authz-jwt-no-verify` | JWT 서명 미검증 | HIGH | CWE-347 | A04 |
-| **WS-05 입력값 주입** | | | | |
-| `inject-sql` | SQL 인젝션 (문자열 결합 쿼리) | HIGH | CWE-89 | A05 |
-| `inject-command` | 명령어 인젝션 (shell 실행) | HIGH | CWE-78 | A05 |
-| `inject-code` | 코드 인젝션 (`eval`·`exec`) | HIGH | CWE-94 | A05 |
-| `inject-xss` | XSS (크로스 사이트 스크립팅) | HIGH | CWE-79 | A05 |
-| `inject-path` | 경로 조작 (Path Traversal) | HIGH | CWE-22 | A01 |
-| `inject-ssrf` | SSRF (서버 측 요청 위조) | HIGH | CWE-918 | A01 |
-| `inject-deserialize` | 안전하지 않은 역직렬화 (`pickle`·`yaml.load`) | HIGH | CWE-502 | A08 |
-| `inject-xss-template` | XSS (템플릿 자동 이스케이프 해제) | MEDIUM | CWE-79 | A05 |
-| `inject-open-redirect` | 오픈 리다이렉트 | MEDIUM | CWE-601 | A01 |
-| `inject-upload` | 위험한 파일 업로드 (파일명 미검증) | MEDIUM | CWE-434 | A06 |
-| **WS-06 위험한 기본값** | | | | |
-| `config-cors-credentials` | CORS 전체 허용 + 자격 증명 허용 | HIGH | CWE-942 | A02 |
-| `config-weak-secret` | 약한 서명 키 (`SECRET_KEY`·`JWT_SECRET`) | HIGH | CWE-321 | A04 |
-| `config-default-credential` | 기본 계정·비밀번호 | HIGH | CWE-1392 | A07 |
-| `config-fail-open` | 실패 시 허용 (fail-open) | HIGH | CWE-636 | A10 |
-| `config-debug` | 디버그 모드 활성화 | MEDIUM | CWE-489 | A02 |
-| `config-allowed-hosts` | `ALLOWED_HOSTS` 전체 허용 | MEDIUM | — | 범위 밖 |
-| `config-cors-wildcard` | CORS 전체 허용 | MEDIUM | CWE-942 | A02 |
-| `config-cookie-flags` | 쿠키 보안 속성 누락 (Secure·HttpOnly·SameSite) | MEDIUM | CWE-614 | A02 |
-| `config-weak-hash` | 약한 해시로 비밀번호 저장 (MD5·SHA-1) | MEDIUM | CWE-328 | A04 |
-| `config-tls-verify-off` | TLS 인증서 검증 해제 | MEDIUM | CWE-295 | A07 |
-| `config-error-exposure` | 오류·스택트레이스 노출 | MEDIUM | CWE-209 | A10 |
-| `config-swallowed-exception` | 예외 무시 | LOW | CWE-390 | A10 |
-| `config-security-todo` | 보안 관련 TODO | INFO | — | 범위 밖 |
+| 규칙 ID | 이름 | 기본 심각도 | CWE | OWASP 2025 | ASVS 5.0.0 | Top 25 |
+|---|---|---|---|---|---|---|
+| **비밀값 노출** | | | | | | |
+| `secret-env-file` | 환경변수 파일 노출 (Git 상태로 심각도 결정) | CRITICAL | CWE-540 | A01 | 13.3.1 | — |
+| `secret-credential-file` | 인증 파일 노출 (서비스 계정·개인키·tfstate) | CRITICAL | CWE-540 | A01 | 13.3.1 | — |
+| `secret-client-bundle` | 클라이언트 번들의 고권한 키 | CRITICAL | CWE-798 | A07 | 13.3.1 | — |
+| `secret-hardcoded` | 하드코딩된 인증정보 | HIGH | CWE-798 | A07 | 13.3.1 | — |
+| `secret-frontend-env` | 프론트엔드 환경변수 노출 (`NEXT_PUBLIC_` 등) | HIGH | CWE-200 | A01 | 13.3.1 | 20위 |
+| `secret-infra-config` | 인프라·CI 설정의 하드코딩된 비밀값 | HIGH | CWE-798 | A07 | 13.3.1 | — |
+| `secret-dev-tool` | 개발 도구 설정의 인증정보 (`.npmrc`·`.netrc` 등) | HIGH | CWE-798 | A07 | 13.3.1 | — |
+| `secret-doc` | 문서의 하드코딩된 인증정보 | HIGH | CWE-798 | A07 | 13.3.1 | — |
+| `secret-data-file` | 데이터·로그 파일 노출 | MEDIUM | CWE-538 | A01 | — | — |
+| `git-hygiene` | Git 위생 (`.gitignore` 누락·미등록 패턴) | MEDIUM | — | 범위 밖 | 13.3.1 | — |
+| **인증·인가 누락** | | | | | | |
+| `authz-admin-route` | 관리자 경로 권한 확인 누락 | HIGH | CWE-862 | A01 | 8.2.1 | 4위 |
+| `authz-idor` | IDOR (소유자 확인 없는 객체 조회) | HIGH | CWE-639 | A01 | 8.2.2 | 24위 |
+| `authz-no-auth-write` | 인증 없는 쓰기 API | HIGH | CWE-306 | A07 | 8.2.1 | 21위 |
+| `authz-jwt-no-verify` | JWT 서명 미검증 | HIGH | CWE-347 | A04 | 9.1.1, 9.1.2 | — |
+| **입력값 주입** | | | | | | |
+| `inject-sql` | SQL 인젝션 (문자열 결합 쿼리) | HIGH | CWE-89 | A05 | 1.2.4 | 2위 |
+| `inject-command` | 명령어 인젝션 (shell 실행) | HIGH | CWE-78 | A05 | 1.2.5 | 9위 |
+| `inject-code` | 코드 인젝션 (`eval`·`exec`) | HIGH | CWE-94 | A05 | 1.3.2 | 10위 |
+| `inject-xss` | XSS (크로스 사이트 스크립팅) | HIGH | CWE-79 | A05 | 1.2.1, 3.2.2 | 1위 |
+| `inject-path` | 경로 조작 (Path Traversal) | HIGH | CWE-22 | A01 | 5.3.2 | 6위 |
+| `inject-ssrf` | SSRF (서버 측 요청 위조) | HIGH | CWE-918 | A01 | 1.3.6 | 22위 |
+| `inject-deserialize` | 안전하지 않은 역직렬화 (`pickle`·`yaml.load`) | HIGH | CWE-502 | A08 | 1.5.2 | 15위 |
+| `inject-xss-template` | XSS (템플릿 자동 이스케이프 해제) | MEDIUM | CWE-79 | A05 | 1.2.1 | 1위 |
+| `inject-open-redirect` | 오픈 리다이렉트 | MEDIUM | CWE-601 | A01 | 3.7.2 | — |
+| `inject-upload` | 위험한 파일 업로드 (파일명 미검증) | MEDIUM | CWE-434 | A06 | 5.3.2 | 12위 |
+| **위험한 기본값** | | | | | | |
+| `config-cors-credentials` | CORS 전체 허용 + 자격 증명 허용 | HIGH | CWE-942 | A02 | 3.4.2 | — |
+| `config-weak-secret` | 약한 서명 키 (`SECRET_KEY`·`JWT_SECRET`) | HIGH | CWE-321 | A04 | 13.3.1 | — |
+| `config-default-credential` | 기본 계정·비밀번호 | HIGH | CWE-1392 | A07 | 6.3.2, 13.2.3 | — |
+| `config-fail-open` | 실패 시 허용 (fail-open) | HIGH | CWE-636 | A10 | 16.5.3 | — |
+| `config-debug` | 디버그 모드 활성화 | MEDIUM | CWE-489 | A02 | 13.4.2 | — |
+| `config-cors-wildcard` | CORS 전체 허용 | MEDIUM | CWE-942 | A02 | 3.4.2 | — |
+| `config-cookie-flags` | 쿠키 보안 속성 누락 (Secure·HttpOnly·SameSite) | MEDIUM | CWE-614 | A02 | 3.3.1, 3.3.2, 3.3.4 | — |
+| `config-weak-hash` | 약한 해시로 비밀번호 저장 (MD5·SHA-1) | MEDIUM | CWE-328 | A04 | 11.4.2 | — |
+| `config-tls-verify-off` | TLS 인증서 검증 해제 | MEDIUM | CWE-295 | A07 | 12.3.2 | — |
+| `config-error-exposure` | 오류·스택트레이스 노출 | MEDIUM | CWE-209 | A10 | 16.5.1 | — |
+| `config-swallowed-exception` | 예외 무시 | LOW | CWE-390 | A10 | 16.3.4 | — |
 
 ### 언어별 탐지 패턴 (Semgrep taint 규칙)
 
@@ -282,9 +266,9 @@ We-Scope는 두 가지 기준으로 발견을 분류합니다.
 
 ### 매핑 범위
 
-- 정적 규칙 40개, **고유 CWE 30종**
+- 정적 규칙 38개, **고유 CWE 30종**, 규칙마다 ASVS 5.0.0 항목 연결 (`secret-data-file`만 ASVS 항목 없음)
 - OWASP Top 10:2025 중 **8개 카테고리**(A01·A02·A04·A05·A06·A07·A08·A10) 점검
-- A03 Software Supply Chain Failures는 WS-04(예정)에서, A09 Security Logging & Alerting Failures는 정적 분석으로 판단하기 어려워 아직 점검하지 않습니다
+- A03 Software Supply Chain Failures는 아직 규칙이 없고, A09 Security Logging & Alerting Failures는 정적 분석으로 판단하기 어려워 점검하지 않습니다
 
 ### 심각도와 신뢰도
 
@@ -311,7 +295,7 @@ We-Scope는 Semgrep·Bandit보다 더 깊은 SAST를 목표로 하지 않습니�
 
 | | 일반 정적 분석기 | 시크릿 스캐너 | AI에게 직접 질문 | **We-Scope** |
 |---|---|---|---|---|
-| 검사 기준 | 규칙 (영어) | 시크릿 패턴 | 매번 다름 | 규칙 + We-Scope Top 10 + OWASP 2025 |
+| 검사 기준 | 규칙 (영어) | 시크릿 패턴 | 매번 다름 | 규칙 + OWASP 2025 · CWE · ASVS 5.0 |
 | 결과 설명 | 짧은 경고 | 짧은 경고 | 자연어 (근거 불확실) | 무엇·왜·어떻게 (한국어) + 수정 예시 |
 | 수정안 | 없음 | 없음 | 있으나 검증 안 됨 | 내 코드 기준 diff + **적용·문법·재검사로 검증** |
 | 비밀값 판정 | — | 파일 내용 기준 | — | **Git 상태**(커밋됨·커밋 안 함·ignore됨)로 심각도 결정 |
@@ -365,7 +349,7 @@ wescope
 ### 대시보드에서 하는 일
 
 1. **프로젝트 연결** — 시작 화면에 프로젝트 폴더 경로(예: `C:\Users\me\my-app`) 또는 GitHub 주소(`https://github.com/소유자/저장소`)를 입력하고 [검사 시작]을 누릅니다.
-2. **결과 확인** — 왼쪽 위험 목록은 같은 규칙끼리 묶여 심각도 순으로 정렬됩니다. 행을 누르면 오른쪽 상세에 설명·위치·판정 정보(WS·OWASP·CWE·신뢰도)·수정 방법이 보입니다.
+2. **결과 확인** — 왼쪽 위험 목록은 같은 규칙끼리 묶여 심각도 순으로 정렬됩니다. 행을 누르면 오른쪽 상세에 설명·위치·판정 정보(OWASP·CWE·ASVS·CWE Top 25·신뢰도)·수정 방법이 보입니다.
 3. **거르기** — 요약 줄의 심각도 숫자(`HIGH 3`)를 누르면 그 심각도만 봅니다. 보기 탭에서 전체 · NEW · FIXED · 오탐 표시 · 검사 범위를 오갑니다.
 4. **고치기** — [수정 요청 프롬프트 복사]로 AI 코딩 도구에 붙여 넣거나, ChatGPT를 연결했다면 [수정안 만들기]로 검증된 diff를 받아 [diff 복사]로 직접 적용합니다. 마음에 들지 않으면 [다른 수정안]을 누릅니다.
 5. **다시 보기** — 고친 뒤 [다시 스캔]을 누르면 FIXED로 표시됩니다. 로컬 Git 폴더라면 커밋만 해도 자동으로 다시 검사합니다.
@@ -551,16 +535,16 @@ node --test tests/web/test_dashboard_ui.cjs
 ## 로드맵
 
 - [x] **M0 문서·뼈대** — 문서 세트, 데이터 모델, 테스트용 취약 앱, 불변식 테스트
-- [x] **M1 엔진 + 첫 대시보드** — WS-01·02·05·06, OWASP 자동 분류, 한국어 설명, `wescope` 실행기, 시작 화면, 위험 목록·상세, 수정 요청 프롬프트, 보고서 내려받기
+- [x] **M1 엔진 + 첫 대시보드** — 비밀값·인증인가·주입·위험한 기본값, OWASP 자동 분류, 한국어 설명, `wescope` 실행기, 시작 화면, 위험 목록·상세, 수정 요청 프롬프트, 보고서 내려받기
 - [x] **M2 이력·자동 검사** — SQLite 이력, NEW/FIXED, 커밋 자동 검사, 오탐 표시, 여러 프로젝트, 설정 창
 - [ ] **M3 ChatGPT 수정안 + 바이브코딩 특화**
   - [x] Sign in with ChatGPT, 수정안 생성·로컬 검증, 입출력 가드, 캐시
   - [x] ~~의심 발견 확인, 보완 탐지~~ — 2026-12-12에 없앰 (효과를 재지 못했고 느리고 구독 사용량을 많이 씀)
   - [x] Django 라우트·입력값 지원 (DRF·제네릭 뷰 포함)
   - [ ] 체인 상관 분석 (여러 발견을 하나의 공격 경로로)
-  - [ ] WS-03 데이터 계층 · WS-07 웹훅·결제 · WS-08 남용 방지 · WS-09 LLM 연동 정적 규칙
-- [ ] **M4 확장** — WS-04 의존성 · WS-10 에이전트 설정, Next.js 라우트, Java(Spring), HTML 보고서
-- [x] 외부 취약 앱(OWASP VWAD 10개)으로 탐지율 측정 ([`bench/REPORT.md`](bench/REPORT.md)) — 정적 탐지 가능 항목 기준 탐지 50%, 정밀도 94%
+  - [ ] 데이터 계층 · 웹훅·결제 · 남용 방지 · LLM 연동 정적 규칙 (CWE·ASVS 근거를 먼저 정한 뒤)
+- [ ] **M4 확장** — 의존성 · 에이전트 설정, Next.js 라우트, Java(Spring), HTML 보고서
+- [x] 외부 취약 앱(OWASP VWAD 10개)으로 탐지율 측정 ([`bench/REPORT.md`](bench/REPORT.md)) — 정적 탐지 가능 항목 기준 탐지 50%, 정밀도 95%
 - [ ] 🛠 **M5 사이트 점검** — 사이트 등록, 점검 12종, 관측/판단 구분, 배포 자동 감지
 - [ ] 🛠 **M6 로그 관제 + 코드 연결** — SSH 로그 가져오기, Sigma 규칙, 알림, 라우트 접두어 보완, 알림 → 코드 위치 → 수정안, 사이트 화면·타임라인
 - [ ] 🛠 **M7 강화·시연** — ModSecurity CRS 강화 모드, 주기 실행, (선택) 앱 기록 장치, GCP 배포 시연
