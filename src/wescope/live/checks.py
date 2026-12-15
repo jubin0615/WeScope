@@ -8,7 +8,7 @@ import json
 import re
 import secrets as token
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from wescope.analyzers.secrets import patterns as P
 from wescope.collector.context import SecretRegistry
@@ -30,6 +30,7 @@ class Probe:
     baseline: list[Response]
     secrets: SecretRegistry
     scripts: dict[str, Response] | None = None
+    scripts_error: LiveError | None = None
 
     def is_baseline(self, r: Response) -> bool:
         """없는 경로에 주는 응답과 같은 모양인가 (모든 경로에 첫 화면·200을 주는 SPA 대비)."""
@@ -230,15 +231,24 @@ def admin_path(p: Probe) -> list[RawHit]:
 
 
 def _scripts(p: Probe) -> dict[str, Response]:
-    """첫 화면이 부르는 같은 사이트 JS (최대 5개). 소스맵·번들 비밀값 점검이 함께 쓴다."""
+    """첫 화면이 부르는 같은 사이트 JS (최대 5개). 소스맵·번들 비밀값 점검이 함께 쓴다.
+    상대 경로는 리다이렉트 뒤 실제 첫 화면 주소 기준으로 푼다. 모으다 실패하면 두 점검 모두 실패로 남긴다
+    (반쯤 모은 목록으로 '정상'이라 하면 예전 발견이 고쳐짐으로 보인다)."""
+    if p.scripts_error:
+        raise p.scripts_error
     if p.scripts is None:
-        p.scripts = {}
-        for src in _SCRIPT.findall(p.home.text())[:5]:
-            url = p.http.url(src)
-            if p.http.in_scope(url):
-                r = p.http.get(url)
-                if r.status == 200:
-                    p.scripts[url] = r
+        found = {}
+        try:
+            for src in _SCRIPT.findall(p.home.text())[:5]:
+                url = urljoin(p.home.url, src)
+                if p.http.in_scope(url):
+                    r = p.http.get(url)
+                    if r.status == 200:
+                        found[url] = r
+        except LiveError as error:
+            p.scripts_error = error
+            raise
+        p.scripts = found
     return p.scripts
 
 
@@ -250,7 +260,7 @@ def source_map(p: Probe) -> list[RawHit]:
             ref = m.group(1)
         if not ref or ref.startswith("data:"):
             continue
-        map_url = p.http.url(ref) if ref.startswith(("http:", "https:", "/")) else url.rsplit("/", 1)[0] + "/" + ref
+        map_url = urljoin(script.url, ref)
         if not p.http.in_scope(map_url):
             continue
         r = p.http.get(map_url)

@@ -135,6 +135,36 @@ def test_saved_result_has_no_raw_secret_and_compares_with_previous(make_site, tm
     assert changes[("live-debug-page", "/(없는 경로)")] == "existing"      # 무작위 기준선 경로가 지문을 바꾸지 않는다
 
 
+def test_scripts_resolve_against_redirected_home(make_site):
+    """Codex 리뷰: / → /app/ 리다이렉트 뒤의 상대 경로 스크립트는 /app/ 기준으로 찾는다."""
+    js = {"Content-Type": "application/javascript"}
+    site = make_site({"/": (302, {"Location": "/app/"}, b""),
+                      "/app/": (200, SAFE_HEADERS, b'<title>App</title><script src="bundle.js"></script>'),
+                      "/app/bundle.js": (200, js, f'const k="{KEY}";\n//# sourceMappingURL=bundle.js.map\n'.encode()),
+                      "/app/bundle.js.map": (200, {"Content-Type": "application/json"}, b'{"mappings": "AAAA"}')})
+    hits, _, _ = run_checks(fast(site.url))
+    assert {h.file for h in hits if h.rule_id in ("live-bundle-secret", "live-source-map")} == {"/app/bundle.js",
+                                                                                                "/app/bundle.js.map"}
+
+
+def test_script_fetch_failure_fails_both_dependent_checks(make_site):
+    """Codex 리뷰: 스크립트를 모으다 실패하면 번들 비밀값 점검도 '정상'이 아니라 실패다."""
+    pages = vulnerable_pages()
+    site = make_site(pages)
+    http = fast(site.url)
+    real = http.get
+
+    def flaky(path, **kwargs):
+        if str(path).endswith("/app.js"):
+            raise LiveError("테스트: 연결 끊김")
+        return real(path, **kwargs)
+    http.get = flaky
+    hits, statuses, _ = run_checks(http)
+    status = {s.id: s.status for s in statuses}
+    assert status["live-source-map"] == status["live-bundle-secret"] == "failed"
+    assert not any(h.rule_id == "live-bundle-secret" for h in hits)
+
+
 def test_soft_404_site_has_no_path_findings(make_site):
     """모든 경로에 첫 화면을 200으로 주는 SPA: /.env·/admin·/docs가 200이어도 발견이 아니다."""
     page = (200, SAFE_HEADERS, b"<html><title>App</title><div id=root></div></html>")
