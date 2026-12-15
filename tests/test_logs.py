@@ -42,6 +42,8 @@ def test_access_parser_keeps_facts_and_masks_tokens():
     assert tls.method is None and tls.status == 400                            # 깨진 요청 줄도 사실로 남긴다
     assert empty.path is None and empty.method is None
     assert post.method == "POST" and post.bytes is None and post.referer is None
+    raw = parse.access(r'1.2.3.4 - - [15/Dec/2026:11:40:01 +0900] "GET /s?q=\x22+or+\x22a\x22=\x22a HTTP/1.1" 200 9 "-" "a\x5Cb\x0A"', "s1")
+    assert raw.query == 'q="+or+"a"="a' and raw.ua == r"a\b\x0A"               # nginx가 바꿔 적은 따옴표는 되돌리고 줄바꿈은 그대로
 
 
 def test_error_auth_modsec_parsers():
@@ -68,7 +70,10 @@ def test_error_auth_modsec_parsers():
     assert event.extra["rules"] == [{"id": "942100", "message": "SQL Injection Attack Detected via libinjection",
                                      "severity": "2"}]
     assert "hunter2" not in repr(event)                                         # 본문·비밀번호는 남기지 않는다
-    assert event.status == 403 and event.method == "POST"
+    assert event.status == 403 and event.method == "POST" and event.ua is None
+    line = lines("modsec.log")[0].replace('"body":"user', '"headers":{"user-agent":"WeScope","Cookie":"sid=abc"},"body":"user')
+    event = parse.modsec(line, "s1", tz)
+    assert event.ts == "2026-12-14T17:40:03+00:00" and event.ua == "WeScope" and "abc" not in repr(event)   # 서버 시간대로 읽는다
 
 
 # ---------- 커서·교체 ----------
