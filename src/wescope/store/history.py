@@ -1,9 +1,10 @@
-"""~/.wescope/history.sqlite — 연결한 저장소·프로젝트 설정·검사 이력·발견 이력·오탐 표시.
+"""~/.wescope/history.sqlite — 연결한 저장소·프로젝트 설정·검사 이력·발견 이력·오탐 표시·사이트.
 
 코드 원문은 저장하지 않는다 (발견은 지문·규칙·위치·상태만).
 """
 import json
 import sqlite3
+import uuid
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,13 @@ MIGRATIONS = [
         reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, PRIMARY KEY (repo_id, fingerprint));
     """,
     "ALTER TABLE repos ADD COLUMN excludes TEXT NOT NULL DEFAULT '[]';",   # v2: 프로젝트별 제외 패턴
+    # v3: 프로젝트마다 사이트 0~1개 (ARCHITECTURE §4-2). ssh·logs·deploy는 JSON
+    """
+    CREATE TABLE sites (
+        id TEXT PRIMARY KEY, repo_id TEXT NOT NULL UNIQUE REFERENCES repos(id) ON DELETE CASCADE,
+        url TEXT NOT NULL, ssh TEXT, logs TEXT NOT NULL DEFAULT '[]', deploy TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    """,
 ]
 
 
@@ -187,3 +195,32 @@ def ignored(repo_id: str) -> frozenset[str]:
     with _db() as db:
         return frozenset(r["fingerprint"] for r in db.execute("SELECT fingerprint FROM ignores WHERE repo_id = ?",
                                                                (repo_id,)))
+
+
+def _site(row) -> dict | None:
+    if not row:
+        return None
+    return {**dict(row), **{key: json.loads(row[key]) if row[key] else None for key in ("ssh", "deploy")},
+            "logs": json.loads(row["logs"])}
+
+
+def save_site(repo_id: str, url: str, ssh: dict | None, logs: list[dict], deploy: dict | None) -> dict:
+    """프로젝트의 사이트를 등록하거나 바꾼다 (id·created_at은 유지). 검증은 부르는 쪽(API)이 한다."""
+    now = _now()
+    with _db() as db:
+        db.execute("INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_id) DO UPDATE SET "
+                   "url = excluded.url, ssh = excluded.ssh, logs = excluded.logs, deploy = excluded.deploy, "
+                   "updated_at = excluded.updated_at",
+                   (uuid.uuid4().hex[:12], repo_id, url, json.dumps(ssh) if ssh else None,
+                    json.dumps(logs, ensure_ascii=False), json.dumps(deploy) if deploy else None, now, now))
+    return get_site(repo_id)
+
+
+def get_site(repo_id: str) -> dict | None:
+    with _db() as db:
+        return _site(db.execute("SELECT * FROM sites WHERE repo_id = ?", (repo_id,)).fetchone())
+
+
+def remove_site(repo_id: str):
+    with _db() as db:
+        db.execute("DELETE FROM sites WHERE repo_id = ?", (repo_id,))

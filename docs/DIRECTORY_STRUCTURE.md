@@ -173,6 +173,7 @@ WeScope/
 │       │   ├── api_state.py      # 첫 화면 판단 (/api/state)
 │       │   ├── api_repos.py      # 프로젝트 연결·해제·clone·hook 설치, 프로젝트 설정
 │       │   ├── api_scans.py      # 스캔 시작·진행(SSE)·결과·내려받기
+│       │   ├── api_sites.py      # 사이트 등록·수정·해제 (값 검증: ssh 옵션·셸 특수문자 차단)
 │       │   ├── api_ignores.py    # 오탐 표시·되돌리기 (M2)
 │       │   ├── api_settings.py   # 전역 설정, ChatGPT 로그인 상태
 │       │   └── jobs.py           # 작업 큐 (한 번에 1개, 프로젝트별 디바운스)
