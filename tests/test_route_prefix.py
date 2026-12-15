@@ -93,6 +93,18 @@ def test_express_router_mounted_from_other_files():
                       ("routes/orders.js", 2): ("/orders/:id", False), ("routes/lost.js", 2): ("/x", True)}
 
 
+def test_express_dynamic_mount_path_is_unknown():
+    """app.use(PREFIX, router)는 경로가 실행할 때 정해진다. 경로를 생략한 mount(미들웨어 호출 뒤 포함)와 구분한다."""
+    routes = js_routes({"app.js": "const app = express();\n"
+                                  "const aRouter = express.Router();\naRouter.get('/a', (q, s) => s.end());\n"
+                                  "const bRouter = express.Router();\nbRouter.get('/b', (q, s) => s.end());\n"
+                                  "const cRouter = express.Router();\ncRouter.get('/c', (q, s) => s.end());\n"
+                                  "const dRouter = express.Router();\ndRouter.get('/d', (q, s) => s.end());\n"
+                                  "app.use(PREFIX, aRouter);\napp.use(`/api/${version}`, bRouter);\n"
+                                  "app.use(cors(), cRouter);\napp.use(dRouter);\n"})
+    assert sorted(routes.values()) == [("/a", True), ("/b", True), ("/c", False), ("/d", False)]
+
+
 def test_prefix_changes_what_judge_sees():
     """접두어를 붙인 실제 주소로 판정한다: /admin Blueprint 안의 가드 없는 라우트는 관리자 경로다."""
     files = {"app.py": 'from flask import Flask\nfrom admin import bp\napp = Flask(__name__)\n'

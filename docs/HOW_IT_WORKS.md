@@ -288,7 +288,7 @@ for node in ast.walk(tree):
 
 접두어를 정할 수 없으면 경로는 아는 데까지만 붙이고 `prefix_unknown: true`로 표시한다. 🛠 로그 ↔ 코드 연결은 이런 라우트를 경로 끝부분으로만 맞춘다.
 
-- 접두어를 변수·식으로 줌 (`url_prefix=PREFIX`)
+- 접두어를 변수·식으로 줌 (`url_prefix=PREFIX`, `app.use(PREFIX, router)`, `` app.use(`/api/${v}`, router) ``)
 - 같은 Blueprint·router를 서로 다른 접두어로 여러 번 등록
 - 등록하는 곳을 찾지 못함 (팩토리 함수가 만든 app, `module.exports = (app) => { app.get(...) }`처럼 인자로 받은 app, 루프로 등록)
 - Express: `const { router } = require(...)` 같은 구조 분해, router가 여럿인 파일을 require

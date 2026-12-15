@@ -41,6 +41,7 @@ _ROUTER = re.compile(_DECL + r"(?:express\s*\.\s*|require\(\s*['\"]express['\"]\
 _IMPORT = re.compile(_DECL + r"require\(\s*['\"](\.[^'\"]+)['\"]\s*\)\s*;?\s*$|\bimport\s+([\w$]+)\s+from\s+['\"](\.[^'\"]+)['\"]", re.M)
 _USE = re.compile(r"\b([\w$]+)\s*\.\s*use\s*\(")
 _USE_PATH = re.compile(r"\(\s*(['\"`])([^'\"`]*)\1\s*,")
+_FIRST_ARG = re.compile(r"\(\s*([\w$.]+)\s*(\(?)")
 _REQUIRE = re.compile(r"require\(\s*['\"](\.[^'\"]+)['\"]\s*\)")
 _IDENT = re.compile(r"(?<![\w$.'\"`])([A-Za-z_$][\w$]*)(?![\w$]*\s*[(.])")
 
@@ -56,6 +57,9 @@ def add_prefixes(routes: list[Route], files: dict[str, str]) -> None:
         imports[file] = {(m.group(1) or m.group(3)): _js_file(files, file, m.group(2) or m.group(4))
                          for m in _IMPORT.finditer(text)}
 
+    def is_router(file, name):
+        return objects.get((file, name)) == "router" or exported(imports[file].get(name)) is not None
+
     def exported(target):
         """require한 파일의 router: 그 파일에 router가 하나뿐일 때만."""
         found = [k for k, kind in objects.items() if k[0] == target and kind == "router"]
@@ -65,14 +69,19 @@ def add_prefixes(routes: list[Route], files: dict[str, str]) -> None:
         for m in _USE.finditer(text):
             args = text[m.end() - 1:_matching_paren(text, m.end() - 1) + 1]
             path = _USE_PATH.match(args)
-            rest = args[path.end():] if path else args[1:]
+            if path:   # 템플릿 문자열 속 ${...}는 실행할 때 정해진다
+                prefix, rest = (None if "${" in path.group(2) else path.group(2)), args[path.end():]
+            else:      # 경로 생략(app.use(router)·app.use(cors(), router))과 변수 경로(app.use(PREFIX, router))를 나눈다
+                first, rest = _FIRST_ARG.match(args), args[1:]
+                prefix = "" if (not first or first.group(2) or first.group(1) == "require"
+                                or is_router(file, first.group(1))) else None
             children = [exported(_js_file(files, file, r)) for r in _REQUIRE.findall(rest)]
             for name in _IDENT.findall(rest):
                 children.append((file, name) if objects.get((file, name)) == "router"
                                 else exported(imports[file].get(name)))
             parent = (file, m.group(1)) if (file, m.group(1)) in objects else None
             for child in filter(None, children):
-                mounts.setdefault(child, []).append((parent, path.group(2) if path else ""))
+                mounts.setdefault(child, []).append((parent, prefix))
 
     def full(key, seen=()):
         if objects[key] == "app":
@@ -80,7 +89,7 @@ def add_prefixes(routes: list[Route], files: dict[str, str]) -> None:
         found = set()
         for parent, prefix in mounts.get(key, []):
             base, known = full(parent, (*seen, key)) if parent and parent not in seen else ("", False)
-            found.add(join(base, prefix) if known else None)
+            found.add(join(base, prefix) if known and prefix is not None else None)
         return (found.pop(), True) if len(found) == 1 and None not in found else ("", False)
 
     for route in routes:
