@@ -529,6 +529,14 @@
    }
   },
   {
+   "rule_id": "inject-xxe",
+   "severity": "HIGH",
+   "location": {
+    "file": "dockerized_labs/xxe_lab/app.py",
+    "line": 58
+   }
+  },
+  {
    "rule_id": "secret-hardcoded",
    "severity": "HIGH",
    "location": {

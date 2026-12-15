@@ -1,5 +1,5 @@
 {
-  "elapsed_sec": 5.1,
+  "elapsed_sec": 5.7,
   "files_scanned": 22,
   "files_total": 22,
   "findings": 4,
@@ -11,7 +11,7 @@
     ],
     "semgrep": [
       "ok",
-      4.7,
+      5.3,
       ""
     ],
     "routes": [

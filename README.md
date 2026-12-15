@@ -544,7 +544,7 @@ node --test tests/web/test_dashboard_ui.cjs
   - [ ] 체인 상관 분석 (여러 발견을 하나의 공격 경로로)
   - [ ] 데이터 계층 · 웹훅·결제 · 남용 방지 · LLM 연동 정적 규칙 (CWE·ASVS 근거를 먼저 정한 뒤)
 - [ ] **M4 확장** — 의존성 · 에이전트 설정, Next.js 라우트, Java(Spring), HTML 보고서
-- [x] 외부 취약 앱(OWASP VWAD 10개)으로 탐지율 측정 ([`bench/REPORT.md`](bench/REPORT.md)) — 정적 탐지 가능 항목 기준 탐지 50%, 정밀도 95%
+- [x] 외부 취약 앱(OWASP VWAD 10개)으로 탐지율 측정 ([`bench/REPORT.md`](bench/REPORT.md)) — 정적 탐지 가능 항목 기준 탐지 61%(120/198), 정밀도 94%
 - [ ] 🛠 **M5 사이트 점검** — 사이트 등록, 점검 12종, 관측/판단 구분, 배포 자동 감지
 - [ ] 🛠 **M6 로그 관제 + 코드 연결** — SSH 로그 가져오기, Sigma 규칙, 알림, 라우트 접두어 보완, 알림 → 코드 위치 → 수정안, 사이트 화면·타임라인
 - [ ] 🛠 **M7 강화·시연** — ModSecurity CRS 강화 모드, 주기 실행, (선택) 앱 기록 장치, GCP 배포 시연

@@ -1,8 +1,8 @@
 # vulnerable-python 비교 결과
 
-- 커밋 `5e2e2b1874d4626f2ff3d09e29c9af52a9b6c476` · 검사한 파일 48개 · 걸린 시간 6.3초
-- 정적 탐지 가능 항목 28개 중 16개 찾음 (탐지율 57%); 챌린지·실습 근거 항목만 보면 28개 중 16개
-- We-Scope 발견 30개 = 정답지 일치 19 + 정답지 밖 실제 문제 6 + 오탐 5 + 예제·테스트 코드 0 → 정밀도 83% (예제·테스트까지 오탐으로 치면 83%)
+- 커밋 `5e2e2b1874d4626f2ff3d09e29c9af52a9b6c476` · 검사한 파일 48개 · 걸린 시간 6.5초
+- 정적 탐지 가능 항목 28개 중 17개 찾음 (탐지율 61%); 챌린지·실습 근거 항목만 보면 28개 중 17개
+- We-Scope 발견 32개 = 정답지 일치 20 + 정답지 밖 실제 문제 6 + 오탐 6 + 예제·테스트 코드 0 → 정밀도 81% (예제·테스트까지 오탐으로 치면 81%)
 
 ## 정답지 항목
 
@@ -24,7 +24,8 @@
 | VP-30 | /adapter/yaml UnsafeLoader | `app.py:1389` | CWE-502 | A08:2025 | 정적 탐지 가능 | 찾음 | inject-deserialize app.py:1389 |
 | VP-31 | /adapter/jwt 서명 검증 끔 | `app.py:1413` | CWE-347 | A04:2025 | 정적 탐지 가능 | 찾음 | authz-jwt-no-verify app.py:1413 |
 | VP-32 | /adapter/sqlalchemy text()에 문자열 결합 | `app.py:1436` | CWE-89 | A05:2025 | 정적 탐지 가능 | 찾음 | inject-sql app.py:1436 |
-| VP-10 | /xxe 요청 본문을 XML 파싱 | `app.py:306` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | XXE 규칙 없음 (표준 ElementTree는 외부 엔터티를 받지 않지만 README가 취약점으로 둠) |
+| VP-33 | /adapter/mongo $where에 입력 | `app.py:1461` | CWE-943 | - | 정적 탐지 가능 | 찾음 | inject-nosql app.py:1461 |
+| VP-10 | /xxe 요청 본문을 XML 파싱 | `app.py:306` | CWE-611 | A02:2025 | 정적 탐지 가능 | 놓침 | inject-xxe는 외부 엔터티를 켜는 파서 옵션만 봄 — 표준 ElementTree는 외부 엔터티를 받지 않아 코드에 근거가 없음 (README가 취약점으로 둠) |
 | VP-11 | /redos 입력을 정규식 패턴으로 | `app.py:329` | CWE-1333 | - | 정적 탐지 가능 | 놓침 | ReDoS 규칙 없음 |
 | VP-12 | /csv 수식 주입 | `app.py:342` | CWE-1236 | - | 정적 탐지 가능 | 놓침 | CSV 수식 주입 규칙 없음 |
 | VP-13 | /format 입력을 str.format 템플릿으로 (비밀값 유출) | `app.py:355` | CWE-134 | - | 정적 탐지 가능 | 놓침 | format 문자열 주입 규칙 없음 |
@@ -34,7 +35,6 @@
 | VP-22 | /credential-logging 토큰을 로그에 | `app.py:563` | CWE-532 | A09:2025 | 정적 탐지 가능 | 놓침 | 로그에 비밀값 기록 규칙 없음 |
 | VP-24 | /log-forging 입력을 그대로 로그에 | `app.py:598` | CWE-117 | A09:2025 | 정적 탐지 가능 | 놓침 | 로그 위조 규칙 없음 |
 | VP-28 | /adapter/jinja2 입력을 템플릿 소스로 (SSTI) | `app.py:1348` | CWE-1336 | - | 정적 탐지 가능 | 놓침 | jinja2 from_string(입력) SSTI 규칙 없음 |
-| VP-33 | /adapter/mongo $where에 입력 | `app.py:1461` | CWE-943 | - | 정적 탐지 가능 | 놓침 | NoSQL 주입 규칙 없음 |
 | VP-34 | /adapter/redis 입력을 Lua 스크립트로 eval | `app.py:1491` | CWE-94 | A05:2025 | 정적 탐지 가능 | 놓침 | redis eval을 sink로 보지 않음 |
 | VP-17 | /source/file 파일 내용으로 SQL | `app.py:424` | CWE-89 | A05:2025 | 정적 불가(런타임·OSINT) | 정적 불가(런타임·OSINT) |  |
 | VP-18 | /source/env 환경변수로 명령 | `app.py:441` | CWE-78 | A05:2025 | 정적 불가(런타임·OSINT) | 정적 불가(런타임·OSINT) |  |
@@ -53,5 +53,6 @@
 | 실제 문제 | config-error-exposure | 1 | `app.py:1696` | OSError 문구에 서버 파일 경로가 들어감 |
 | 실제 문제 | config-error-exposure | 1 | `foreign_lab.py:117` | OSError 문구(경로)를 응답에 |
 | 오탐 | config-error-exposure | 3 | `app.py:1640` | /safe/*의 입력 검증·파서 오류 문구 (내부 정보 아님) |
+| 오탐 | inject-nosql | 1 | `app.py:1467` | /adapter/mongo가 응답 JSON에 쓴 {"$where": where} 사전, 쿼리가 아님 (실제 sink는 1461줄) |
 | 오탐 | inject-path | 1 | `app.py:1693` | /safe/path: 고정 표(dict)에서 고른 상수 경로만 open (dict.get을 입력 전달로 봄) |
 | 오탐 | inject-ssrf | 1 | `app.py:1715` | /safe/ssrf: 호스트 허용 목록 확인 뒤에만 요청 (허용 목록 검사를 막는 코드로 알아보지 못함) |

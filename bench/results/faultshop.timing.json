@@ -1,17 +1,17 @@
 {
-  "elapsed_sec": 5.4,
+  "elapsed_sec": 5.8,
   "files_scanned": 37,
   "files_total": 37,
   "findings": 24,
   "analyzers": {
     "secrets": [
       "ok",
-      0.4,
+      0.2,
       ""
     ],
     "semgrep": [
       "ok",
-      4.6,
+      5.2,
       ""
     ],
     "routes": [

@@ -41,9 +41,10 @@ items:
   - {id: VP-30, title: "/adapter/yaml UnsafeLoader", file: app.py, line: 1389, cwe: CWE-502, rules: [inject-deserialize], static: static}
   - {id: VP-31, title: "/adapter/jwt 서명 검증 끔", file: app.py, line: 1413, cwe: CWE-347, rules: [authz-jwt-no-verify], static: static}
   - {id: VP-32, title: "/adapter/sqlalchemy text()에 문자열 결합", file: app.py, line: 1436, cwe: CWE-89, rules: [inject-sql], static: static}
-  - {id: VP-33, title: "/adapter/mongo $where에 입력", file: app.py, line: 1461, cwe: CWE-943, rules: [], static: static}
+  - {id: VP-33, title: "/adapter/mongo $where에 입력", file: app.py, line: 1461, cwe: CWE-943, rules: [inject-nosql], static: static}
   - {id: VP-34, title: "/adapter/redis 입력을 Lua 스크립트로 eval", file: app.py, line: 1491, cwe: CWE-94, rules: [inject-code], static: static}
 verdicts:
+  - {rule: inject-nosql, file: app.py, line: 1467, verdict: fp, why: "/adapter/mongo가 응답 JSON에 쓴 {\"$where\": where} 사전, 쿼리가 아님 (실제 sink는 1461줄)"}
   - {rule: secret-hardcoded, file: app.py, line: 79, verdict: real, why: "APP_SECRETS의 sk- 키 (README: /format이 이 값을 유출)"}
   - {rule: inject-code, file: app.py, verdict: real, why: "/foreign/untrusted/socket: 소켓에서 받은 코드를 eval·exec"}
   - {rule: inject-path, file: app.py, line: 1693, verdict: fp, why: "/safe/path: 고정 표(dict)에서 고른 상수 경로만 open (dict.get을 입력 전달로 봄)"}
@@ -53,7 +54,7 @@ verdicts:
   - {rule: config-error-exposure, file: foreign_lab.py, verdict: real, why: "OSError 문구(경로)를 응답에"}
   - {rule: git-hygiene, verdict: real, why: ".gitignore에 .env·키 파일 패턴 없음"}
 misses:
-  VP-10: "XXE 규칙 없음 (표준 ElementTree는 외부 엔터티를 받지 않지만 README가 취약점으로 둠)"
+  VP-10: "inject-xxe는 외부 엔터티를 켜는 파서 옵션만 봄 — 표준 ElementTree는 외부 엔터티를 받지 않아 코드에 근거가 없음 (README가 취약점으로 둠)"
   VP-11: "ReDoS 규칙 없음"
   VP-12: "CSV 수식 주입 규칙 없음"
   VP-13: "format 문자열 주입 규칙 없음"
@@ -63,5 +64,4 @@ misses:
   VP-22: "로그에 비밀값 기록 규칙 없음"
   VP-24: "로그 위조 규칙 없음"
   VP-28: "jinja2 from_string(입력) SSTI 규칙 없음"
-  VP-33: "NoSQL 주입 규칙 없음"
   VP-34: "redis eval을 sink로 보지 않음"

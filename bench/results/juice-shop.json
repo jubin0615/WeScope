@@ -81,6 +81,38 @@
    }
   },
   {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/chatbotGreedyInjectionChallenge_1.ts",
+    "line": 66
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/chatbotGreedyInjectionChallenge_2_correct.ts",
+    "line": 67
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/chatbotGreedyInjectionChallenge_3.ts",
+    "line": 67
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/chatbotGreedyInjectionChallenge_4.ts",
+    "line": 67
+   }
+  },
+  {
    "rule_id": "inject-sql",
    "severity": "HIGH",
    "location": {
@@ -129,6 +161,38 @@
    }
   },
   {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/localXssChallenge_1.ts",
+    "line": 6
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/localXssChallenge_3.ts",
+    "line": 6
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/restfulXssChallenge_3.ts",
+    "line": 48
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/restfulXssChallenge_4.ts",
+    "line": 48
+   }
+  },
+  {
    "rule_id": "inject-sql",
    "severity": "HIGH",
    "location": {
@@ -142,6 +206,14 @@
    "location": {
     "file": "data/static/codefixes/unionSqlInjectionChallenge_3.ts",
     "line": 10
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "data/static/codefixes/xssBonusChallenge_2.ts",
+    "line": 6
    }
   },
   {
@@ -249,11 +321,99 @@
    }
   },
   {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/about/about.component.ts",
+    "line": 120
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/administration/administration.component.ts",
+    "line": 74
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/administration/administration.component.ts",
+    "line": 92
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/data-export/data-export.component.ts",
+    "line": 58
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/last-login-ip/last-login-ip.component.ts",
+    "line": 40
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/score-board/score-board.component.ts",
+    "line": 103
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/search-result/search-result.component.ts",
+    "line": 113
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/search-result/search-result.component.ts",
+    "line": 146
+   }
+  },
+  {
+   "rule_id": "inject-xss",
+   "severity": "HIGH",
+   "location": {
+    "file": "frontend/src/app/track-result/track-result.component.ts",
+    "line": 49
+   }
+  },
+  {
+   "rule_id": "inject-xxe",
+   "severity": "HIGH",
+   "location": {
+    "file": "lib/xml.ts",
+    "line": 35
+   }
+  },
+  {
    "rule_id": "authz-jwt-no-verify",
    "severity": "HIGH",
    "location": {
     "file": "routes/authenticatedUsers.ts",
     "line": 20
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/chat.ts",
+    "line": 150
    }
   },
   {
@@ -286,6 +446,22 @@
    "location": {
     "file": "routes/search.ts",
     "line": 23
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/showProductReviews.ts",
+    "line": 36
+   }
+  },
+  {
+   "rule_id": "inject-nosql",
+   "severity": "HIGH",
+   "location": {
+    "file": "routes/trackOrder.ts",
+    "line": 18
    }
   },
   {

@@ -32,43 +32,43 @@
 
 | 앱 | 파일 | 시간(초) | 정적 탐지 가능 | 찾음 | 탐지율 | 발견 | 오탐 | 정밀도 |
 |---|---|---|---|---|---|---|---|---|
-| Juice Shop | 1,491 | 31.2 | 42 | 12 | 29% | 58 | 4 | 90% |
-| PyGoat | 459 | 10.9 | 33 | 25 | 76% | 119 | 4 | 97% |
-| VAmPI | 22 | 5.1 | 6 | 1 | 17% | 4 | 0 | 100% |
-| vulnerable-python | 48 | 6.3 | 28 | 16 | 57% | 30 | 5 | 83% |
-| FaultShop | 37 | 5.4 | 18 | 16 | 89% | 24 | 0 | 100% |
-| Tiredful API | 123 | 41.1 | 3 | 2 | 67% | 9 | 1 | 89% |
-| vuln-node-express | 90 | 7.6 | 24 | 14 | 58% | 32 | 1 | 97% |
-| dvws-node | 132 | 9.4 | 31 | 8 | 26% | 39 | 1 | 97% |
-| DVNA | 149 | 8.7 | 13 | 5 | 38% | 8 | 0 | 100% |
-| **합계** | 2,551 | 125.7 | **198** | **99** | **50%** | 323 | 16 | **95%** |
+| Juice Shop | 1,491 | 35.3 | 42 | 21 | 50% | 80 | 7 | 86% |
+| PyGoat | 459 | 11.4 | 33 | 26 | 79% | 120 | 4 | 97% |
+| VAmPI | 22 | 5.7 | 6 | 1 | 17% | 4 | 0 | 100% |
+| vulnerable-python | 48 | 6.5 | 28 | 17 | 61% | 32 | 6 | 81% |
+| FaultShop | 37 | 5.8 | 18 | 16 | 89% | 24 | 0 | 100% |
+| Tiredful API | 123 | 10.3 | 3 | 2 | 67% | 9 | 1 | 89% |
+| vuln-node-express | 90 | 6.7 | 24 | 17 | 71% | 37 | 1 | 97% |
+| dvws-node | 132 | 7.3 | 31 | 10 | 32% | 42 | 1 | 98% |
+| DVNA | 149 | 7.5 | 13 | 10 | 77% | 17 | 0 | 100% |
+| **합계** | 2,551 | 96.5 | **198** | **120** | **61%** | 365 | 20 | **94%** |
 
-> 2026-12-14: 공식 근거(CWE·ASVS)가 없는 규칙 `config-allowed-hosts`·`config-security-todo`를 없애면서, 저장된 결과에서 두 규칙의 발견 7개(오탐 3개 포함)를 빼고 다시 채점했다. 앱을 다시 검사하지는 않았다 (다른 규칙의 결과는 그대로라 탐지율은 같다).
+> 2026-12-14: PR #19(비밀값 정규식 속도)·#20(XXE·NoSQL 규칙, node-serialize·Angular·EJS·md5)·#21·#23(근거 없는 규칙 2개 삭제) 뒤의 main으로 앱 9개를 다시 검사했다. 새 발견 42개를 하나씩 코드를 보고 판정했다: 정답지 일치 27(새로 찾은 정답지 항목 21개), 정답지 밖 실제 문제 2(로그인의 md5 비교), 실행되지 않는 Juice Shop 코딩 챌린지 예제 9, 오탐 4(§4). 사라진 발견은 없다. 탐지 99 → 120, 오탐 16 → 20, 정밀도 95% → 94%, 전체 시간 125.7 → 96.5초(Tiredful API 41.1 → 10.3초, §5).
 
-처음 잰 값(오탐을 고치기 전, PR #18 전)은 발견 400·오탐 89·정밀도 76%였다. 오탐 70개를 없앴고 탐지(99)는 그대로다 — §4.
+처음 잰 값(오탐을 고치기 전, PR #18 전)은 발견 400·오탐 89·정밀도 76%였다. PR #18에서 탐지(99)는 그대로 두고 오탐 70개를 없앴고, PR #20에서 탐지를 120으로 늘렸다 — §4·§6.
 
 - 정답지 310개 중 198개가 '정적 탐지 가능', 나머지는 업무 로직(ChatGPT 보완 탐지 대상)·런타임·지원 범위 밖(의존성 SCA 등).
 - **DVWA(PHP 169파일)**: 검사 범위 WS·OWASP 어느 영역도 '검사함 · 미발견'으로 나오지 않았다 — 전부 '부분 점검(규칙이 없는 언어: php)'·'건너뜀'·'수동 확인'. 지원하지 않는 코드를 안전하다고 말하지 않는다. ✓
-- PRD 목표(탐지율 90%, 정밀도·오탐 0)에는 둘 다 못 미친다. Python 앱(PyGoat·FaultShop)은 76~89%로 가깝고, JS 앱과 특이한 라우팅(connexion·GraphQL) 앱이 낮다.
+- PRD 목표(탐지율 90%, 정밀도·오탐 0)에는 둘 다 못 미친다. Python 앱(PyGoat·FaultShop)은 79~89%로 가깝고, JS 앱은 DVNA 77%·express 71%까지 올랐지만 Juice Shop·dvws와 특이한 라우팅(connexion·GraphQL) 앱이 낮다.
 
-## 3. 놓친 99개의 원인 (여러 앱에 걸친 것부터)
+## 3. 놓친 78개의 원인 (여러 앱에 걸친 것부터)
 
 | 원인 | 놓친 수 | 앱 | 예 |
 |---|---|---|---|
-| **JS sink 목록에 없음** | 20 | Juice Shop·express·dvws·DVNA | Angular `bypassSecurityTrustHtml` 6, `node-serialize unserialize` 3, `md5(...)` 패키지 3, EJS `<%- %>` 2, js-yaml `load` 2, `vm.runInContext`·`needle.get`·pug compile·`res.render(…, {...req.body})` |
-| **XXE 규칙 없음** | 7 | 6개 앱 | Python `feature_external_ges`·lxml `resolve_entities`, libxmljs `noent: true`, xmldom 외부 엔터티 |
 | **라우트·핸들러를 잇지 못함** | 11 | VAmPI·dvws·DVNA·Juice Shop·FaultShop·PyGoat | connexion(OpenAPI 명세) 라우트 3, 다른 파일 컨트롤러(`router.get(path, mw, ctrl.fn)`) 3, GraphQL resolver, finale-rest, `/metrics`·`/api/users` 같은 인증 없는 조회 |
+| **JS sink 목록에 없음** | 7 | Juice Shop·dvws | js-yaml `load` 2, `vm.runInContext`·`needle.get`·pug compile·`res.render(…, {...req.body})`, 따로 정의한 해시 함수 안의 `md5` |
 | **보안 헤더 검사 없음** | 5 | 5개 앱 | helmet 없음, `X-Frame-Options: ALLOWALL`, `X-Powered-By` |
-| **NoSQL 주입 규칙 없음** | 5 | Juice Shop·vulnerable-python·dvws | MongoDB `$where`에 입력, 조건 객체에 `req.body` 그대로 |
 | **입력(source)을 못 알아봄** | 5 | VAmPI·Juice Shop·dvws | 함수 인자로 넘어온 경로 인자, `({ query }: Request)` 구조 분해, zip 항목 이름, `req.files`(express-fileupload), JWT 헤더 |
 | **로그 관련 규칙 없음** | 4 | vulnerable-python·express·dvws | 입력을 그대로 로그에(CRLF), 비밀값·세션을 로그에 |
 | **비밀값 판정이 놓침** | 4 | Juice Shop·PyGoat | 비교문 `== "P@$$w0rd"`, `createHmac` 인자, Hashids salt, 값에 Testing |
+| **XXE: 파서 옵션이 아닌 것** | 3 | vulnerable-python·dvws | 표준 ElementTree(외부 엔터티를 받지 않는데 README가 취약점으로 둠), dvws가 직접 만든 엔터티 확장 함수 2 (XXE·XML Bomb) |
 | **SSTI 규칙 없음** | 3 | vulnerable-python·express·PyGoat | jinja2 `from_string(입력)`, `nunjucks.renderString(입력)` |
 | **ReDoS 규칙 없음** | 3 | VAmPI·vulnerable-python·express | 중첩 반복 정규식, 입력을 패턴으로 |
 | **JWT 세부** | 3 | dvws·Juice Shop | `algorithms`에 `'none'`, `jku` URL에서 키 받기, 알고리즘 고정 없음 |
+| NoSQL 조건 객체 | 1 | Juice Shop | `update({ _id: req.body.id }, …)` — `inject-nosql`은 `$where`만 본다 |
 | 그 밖에 규칙 없음 | 29 | | 디렉터리 목록(serve-index) 3, 신뢰할 수 없는 X-Forwarded-For 2, 예측 가능한 난수·세션 id 2, `<script>` 안 `{{ }}` 2, CSV·format·import·ctypes·redis eval 5, XPath·LDAP·XML 주입 3, 프로토타입 오염·CORS Origin 반사·GraphQL introspection·WebSocket Origin·`postMessage(token, '*')` 5, JSONP·`errorhandler()`·traceback 응답 3, express-session 쿠키 옵션·GET 쿼리 비밀번호·.ejs 안 `innerHTML`·Pillow `ImageMath.eval` 4 |
 
-## 4. 오탐: 89개 → 19개 → 16개
+## 4. 오탐: 89개 → 19개 → 16개 → 20개
 
 처음 잰 오탐 89개 중 70개를 PR #18에서 고쳤다. 사라진 발견 70개는 하나씩 대조해 모두 오탐으로 판정한 것이었고, 진짜 발견은 빠지지 않았다.
 
@@ -89,10 +89,18 @@
 | 검증 오류 고정 문구 | 3 | `/safe/*`의 파서 오류 문구 (`config-error-exposure`) |
 | 그 밖에 | 3 | 인증에 쓰지 않는 `jwt.decode`(iat만 읽음), 고정 문구 `{{ error\|safe }}`, 공개 도서 조회 IDOR |
 
+PR #20의 새 규칙(Angular·NoSQL)이 오탐 4개를 더했다 (2026-12-14 다시 검사해 하나씩 코드를 보고 판정):
+
+| 패턴 | 오탐 수 | 예 |
+|---|---|---|
+| Angular `bypassSecurityTrustHtml`에 서버가 만든 값 | 2 | Juice Shop의 CAPTCHA SVG, 앱 고정 데이터인 챌린지 설명 |
+| `$where`에 숫자로 바꾼 값 | 1 | Juice Shop 챗봇 도구의 `Number(id)` |
+| 쿼리가 아닌 `{"$where": …}` 사전 | 1 | vulnerable-python `/adapter/mongo`의 응답 JSON |
+
 ## 5. 검증 중 발견한 We-Scope 자체 버그
 
 1. **PEM 개인키 본문이 가려지지 않음** (Juice Shop에서 발견) — PR #16에서 고침.
-2. **비밀값 정규식이 아주 긴 한 줄에서 수십 초** — Tiredful API의 `static/rest_framework/js/coreapi-0.1.0.js` 2,040번째 줄(9만 4천 자)에서 `secrets/patterns.py`의 `ASSIGN_QUOTED` 한 번이 **40초**, 그 파일 하나에 63초가 걸렸다 (앱 전체 77.7초 중). 역추적 폭주로 보인다. 번들·벤더 JS가 있는 앱은 모두 영향을 받을 수 있어 "파일 1,000개 60초" 목표를 깨는 원인이 된다.
+2. **비밀값 정규식이 아주 긴 한 줄에서 수십 초** — Tiredful API의 `static/rest_framework/js/coreapi-0.1.0.js` 2,040번째 줄(9만 4천 자)에서 `secrets/patterns.py`의 `ASSIGN_QUOTED` 한 번이 **40초**, 그 파일 하나에 63초가 걸렸다 (앱 전체 77.7초 중). 역추적 폭주로 보인다. 번들·벤더 JS가 있는 앱은 모두 영향을 받을 수 있어 "파일 1,000개 60초" 목표를 깨는 원인이 된다. → PR #19에서 고쳤다 (Tiredful API 41.1 → 10.3초).
 
 ## 6. 고칠 순서 (효과 큰 것부터, 이번 정답지 기준 추정)
 
@@ -105,7 +113,7 @@
 | 5 | 보안 헤더 검사 (helmet·X-Frame-Options·X-Powered-By, 파일 단위) | +5 |
 | 6 | 다른 파일 컨트롤러 핸들러를 라우트에 잇기 | +3 (connexion은 그다음) |
 
-오탐 줄이기(화면 문구·인증 판정)는 PR #18에서 끝났다. 2~5만 해도 탐지율 50% → 약 69%(136/198)로 본다 (다시 돌려 확인해야 함).
+1은 PR #19, 2~4는 PR #20에서 했다. 다시 돌려 보니 탐지 99 → 120(50% → 61%)이다. 2에서 Angular 6·node-serialize 3·md5 2·EJS 2 = 13개, 3에서 4개, 4에서 4개를 더 찾았다 (예상 +32 중 +21: js-yaml·vm·needle·pug·res.render, 파서 옵션이 아닌 XXE, NoSQL 조건 객체는 아직이다). 오탐 줄이기(화면 문구·인증 판정)는 PR #18에서 끝났다.
 
 ## 7. 한계
 
