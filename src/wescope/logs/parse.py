@@ -101,8 +101,8 @@ def error(line: str, site_id: str, tz=timezone.utc) -> LogEvent | None:
                     query=mask_query(query or "") or None, extra={"level": m["level"], "message": message})
 
 
-def auth(line: str, site_id: str, now: datetime | None = None) -> LogEvent | None | object:
-    """sshd 줄만 본다. 옛 syslog 형식은 연도가 없어 지금 연도로 읽고, 미래가 되면 작년으로."""
+def auth(line: str, site_id: str, tz=timezone.utc, now: datetime | None = None) -> LogEvent | None | object:
+    """sshd 줄만 본다. 옛 syslog 형식(Ubuntu 22.04)은 연도·시간대가 없어 지금 연도·서버 시간대(tz)로 읽고, 미래가 되면 작년으로."""
     m = _SYSLOG.match(line)
     if not m:
         return IGNORED if re.match(r"([A-Z][a-z]{2} [ \d]\d |\d{4}-\d{2}-\d{2}T)", line) else None
@@ -110,10 +110,10 @@ def auth(line: str, site_id: str, now: datetime | None = None) -> LogEvent | Non
         ts = datetime.fromisoformat(m["iso"].replace("Z", "+00:00"))
     else:
         now = now or datetime.now(timezone.utc)
-        ts = datetime.strptime(f"{now.year} {m['old']}", "%Y %b %d %H:%M:%S").replace(tzinfo=timezone.utc)
+        ts = datetime.strptime(f"{now.year} {m['old']}", "%Y %b %d %H:%M:%S").replace(tzinfo=tz)
         if ts - now > timedelta(days=1):
             ts = ts.replace(year=now.year - 1)
-        # shortcut: 옛 형식에는 시간대가 없어 UTC로 본다. 서버가 UTC가 아니면 몇 시간 어긋난다 (Ubuntu 24.04는 ISO 형식이라 정확)
+        # shortcut: 서버 시간대는 접근 로그에서 알아낸다. 접근 로그를 등록하지 않으면 UTC로 봐서 몇 시간 어긋날 수 있다
     for result, pattern in _SSH:
         if s := pattern.search(m["message"]):
             return LogEvent(site_id, "auth", _utc(ts), ip=s["ip"],

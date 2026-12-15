@@ -79,8 +79,11 @@ def pull_file(source, site_id: str, log: dict, cursor: dict | None, stats: dict[
     budget = MAX_BYTES
     last_ts = cursor["last_ts"] if cursor else None
     for index, (name, offset, inode, finish) in enumerate(segments):
+        # stat으로 본 크기까지만: SSH로 auth.log를 읽는 접속이 auth.log에 줄을 남겨서, 끝까지 읽으면 끝나지 않는다
+        stop = None if name.endswith(".gz") else stats[name].size     # .gz는 stat 크기가 압축 크기라 빈 응답까지
         while budget > 0:
-            data = source.read(name, offset, min(CHUNK, budget))
+            size = min(CHUNK, budget, stop - offset if stop is not None else CHUNK)
+            data = source.read(name, offset, size) if size > 0 else b""
             if not data:
                 if index + 1 < len(segments):      # 이전 파일을 다 읽었으면 지금 파일 처음으로 커서를 옮긴다
                     save([], {"path": path, "kind": kind, "inode": segments[index + 1][2], "offset": 0,
@@ -103,7 +106,7 @@ def pull_file(source, site_id: str, log: dict, cursor: dict | None, stats: dict[
                 line = raw.decode("utf-8", "replace")
                 if not line.strip():
                     continue
-                event = parse(line, site_id, tz) if kind == "error" else parse(line, site_id)
+                event = parse(line, site_id, tz) if kind in ("error", "auth") else parse(line, site_id)
                 if event is None:
                     report.broken += 1
                 elif event is IGNORED:
@@ -124,7 +127,7 @@ def pull_file(source, site_id: str, log: dict, cursor: dict | None, stats: dict[
 
 
 def pull_site(source, site: dict, cursors: dict[str, dict], save) -> list[FileReport]:
-    """사이트의 로그 전부. 접근 로그를 먼저 읽어 서버 시간대를 알아낸 뒤 error.log에 쓴다. 파일 하나가 실패해도 나머지는 읽는다."""
+    """사이트의 로그 전부. 접근 로그를 먼저 읽어 서버 시간대를 알아낸 뒤 error.log·auth.log(시간대 없는 형식)에 쓴다. 파일 하나가 실패해도 나머지는 읽는다."""
     logs = sorted(site["logs"], key=lambda log: log["kind"] != "access")
     names = [n for log in logs for n in [log["path"], *rotated_names(log["path"])]]
     stats = source.stat(names)       # 접속 실패는 여기서 SourceError → 부르는 쪽이 사이트 전체 실패로

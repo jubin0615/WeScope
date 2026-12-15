@@ -53,13 +53,14 @@ def test_error_auth_modsec_parsers():
     assert error[1].extra["level"] == "crit" and error[1].path is None
 
     now = datetime(2026, 12, 15, 3, 0, tzinfo=timezone.utc)
-    auth = [parse.auth(line, "s1", now) for line in lines("auth.log")]
+    auth = [parse.auth(line, "s1", now=now) for line in lines("auth.log")]
     kept = [e for e in auth if isinstance(e, parse.LogEvent)]
     assert [e.extra["result"] for e in kept] == ["failed", "invalid_user", "accepted", "failed"]
     assert kept[0].extra["user"] == "admin" and kept[0].ip == "198.51.100.23" and kept[0].ts == "2026-12-15T02:40:01+00:00"
     assert kept[3].ts == "2026-12-15T02:40:08+00:00"                           # ISO 형식은 시간대까지
     assert auth[3] is parse.IGNORED and auth[4] is parse.IGNORED and auth[6] is None
-    assert parse.auth("Dec 31 23:59:00 lab sshd[1]: Invalid user x from 1.2.3.4", "s1", now).ts.startswith("2025-")
+    assert parse.auth("Dec 31 23:59:00 lab sshd[1]: Invalid user x from 1.2.3.4", "s1", now=now).ts.startswith("2025-")
+    assert parse.auth(lines("auth.log")[0], "s1", tz, now).ts == "2026-12-14T17:40:01+00:00"   # 서버가 KST면 9시간 앞
 
     modsec = [parse.modsec(line, "s1") for line in lines("modsec.log")]
     assert modsec[1] is None
@@ -323,3 +324,20 @@ def test_site_log_api(site_repo, monkeypatch):
         assert client.get(f"/api/repos/{repo}/site").json()["last_pull"]["new"] == 9
         history.save_site(repo, "http://192.168.152.128/", None, [], None)
         assert client.post(f"/api/repos/{repo}/site/pull").status_code == 400
+
+
+def test_one_pull_stops_at_the_size_seen_by_stat(tmp_path):
+    """SSH로 auth.log를 읽으면 그 접속이 auth.log에 줄을 남긴다: 읽을 때마다 늘어나도 한 회차는 끝나야 한다."""
+    s = Server(tmp_path)
+    s.write(3)
+    real = s.source.read
+
+    def growing(path, offset, limit):
+        data = real(path, offset, limit)
+        s.write(1)                                                             # 읽을 때마다 한 줄씩 늘어난다
+        return data
+    s.source.read = growing
+    assert s.pull()[0].new == 3
+    s.source.read = real
+    s.pull()
+    s.assert_all_once()
