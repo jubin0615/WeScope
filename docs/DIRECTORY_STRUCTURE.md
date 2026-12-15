@@ -137,12 +137,13 @@ WeScope/
 │       │   ├── __init__.py       #   run_checks(): 첫 화면·없는 경로 기준선 → 점검 12종 (하나가 실패해도 계속)
 │       │   ├── http.py           #   SiteHTTP: 요청 출구 하나 — 대상 제한·속도 제한·리다이렉트 매번 확인·DNS 내부망 차단
 │       │   ├── checks.py         #   점검 항목 (RULES.md §9), 항목마다 관측(observed) → 판단(verdict)
-│       │   └── deploy.py         #   🛠 배포 감지 (page_hash, S3)
+│       │   └── deploy.py         #   배포 감지용 첫 화면 지문 page_hash (S3)
 │       │
-│       ├── logs/                 # 🛠 운영 로그 관제
-│       │   ├── ssh.py            #   OpenSSH로 새 줄만 읽기·배포 커밋 읽기 (고정 명령, 개인키 내용 안 읽음)
-│       │   ├── cursor.py         #   (inode, offset), 로그 교체 따라잡기 (.1·.gz)
-│       │   ├── parse.py          #   access·error·auth·modsec·app 파서 → LogEvent
+│       ├── logs/                 # 운영 로그 관제 (S3: 가져오기·파싱, S4부터 규칙·알림)
+│       │   ├── source.py         #   읽는 곳 인터페이스(stat·read·deploy_commit) + LocalSource(이 PC 파일, 테스트용)
+│       │   ├── ssh.py            #   SSHSource: OpenSSH로 읽기·배포 커밋·[연결 확인] (고정 명령, 개인키 내용 안 읽음)
+│       │   ├── pull.py           #   커서 (inode, offset)부터 새 줄만, 로그 교체 따라잡기 (.1·.1.gz·copytruncate)
+│       │   ├── parse.py          #   access·error·auth·modsec 파서 → LogEvent (쿼리 비밀값 가림)
 │       │   ├── sigma.py          #   Sigma 일부 해석 (RULES.md §10)
 │       │   └── alerts.py         #   묶기 · 판정(attempt / suspected_success) · 알림
 │       │

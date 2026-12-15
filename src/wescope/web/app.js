@@ -82,15 +82,25 @@ function render() {
 // 사이트 점검: 주소·[다시 점검] 줄 아래에 코드 검사와 같은 요약·목록·상세 (결과 형식이 같다)
 function liveView() {
   const job = jobHere();
-  const liveJob = job?.kind === "live" ? job : null;
+  const siteJob = job?.kind === "live" || job?.kind === "logs" ? job : null;
   const pane = h("div", { className: "site-pane" });
-  renderSitePanel(pane, { api, repo: repo(), site: state.site, result: state.live, job: liveJob, failed: state.liveFailed,
-    busy: Boolean(job || state.offline), onCheck: () => guard(checkSite), onSaved: (saved, check) => guard(async () => {
+  renderSitePanel(pane, { api, repo: repo(), site: state.site, result: state.live, job: siteJob, failed: state.liveFailed,
+    logsFailed: state.logsFailed, busy: Boolean(job || state.offline), onCheck: () => guard(checkSite),
+    onPull: pullLogs,   // 패널이 오류를 그 자리에 보인다
+    onSaved: (saved, check, quiet) => guard(async () => {   // quiet: 연결 확인 결과를 지우지 않게 다시 그리지 않는다
       state.site = saved;
       state.repos = await api("/api/repos");
-      if (check) await checkSite(); else render();
+      if (check) await checkSite(); else if (!quiet) render();
     }) });
-  return [pane, ...(state.live && !liveJob ? dashboard(state.live) : [])];
+  return [pane, ...(state.live && job?.kind !== "live" ? dashboard(state.live) : [])];
+}
+
+async function pullLogs() {
+  const repoId = state.repoId;
+  const { scan_id } = await api(`/api/repos/${repoId}/site/pull`, { method: "POST" });
+  if (state.repoId === repoId) state.logsFailed = null;
+  watch({ scan_id, repo_id: repoId, status: "queued", stage: null, kind: "logs" });
+  render();
 }
 
 async function checkSite() {
@@ -304,14 +314,14 @@ function watch(job) {
   source.addEventListener("progress", ({ data }) => {
     const now = state.jobs[job.repo_id] = JSON.parse(data);
     if (job.repo_id !== state.repoId) return;
-    state.result && !(state.view === "live" && now.kind === "live") ? renderTop() : render();
+    state.result && !(state.view === "live" && ["live", "logs"].includes(now.kind)) ? renderTop() : render();
   });
   const finish = (failed) => ({ data }) => guard(async () => {
     stop();
     delete state.jobs[job.repo_id];
     state.repos = await api("/api/repos");
     const mine = job.repo_id === state.repoId;   // 목록을 받는 사이 프로젝트를 바꿨을 수 있어 받은 뒤에 본다
-    const slot = job.kind === "live" ? "liveFailed" : "failed";   // 사이트 점검 실패는 사이트 점검 보기에만
+    const slot = { live: "liveFailed", logs: "logsFailed" }[job.kind] ?? "failed";   // 사이트 점검·로그 실패는 사이트 점검 보기에만
     if (mine && failed) state[slot] = JSON.parse(data).error || "알 수 없는 오류";
     if (mine && !failed) { state[slot] = null; await loadResult(); }
     render();

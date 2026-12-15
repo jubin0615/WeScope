@@ -8,7 +8,7 @@ import threading
 from dataclasses import asdict, dataclass
 
 from wescope.engine.aggregate import new_scan_id
-from wescope.scan import check_site, fix_group, scan_repo
+from wescope.scan import check_site, fix_group, pull_logs, scan_repo
 
 
 @dataclass
@@ -22,7 +22,7 @@ class Job:
     summary: dict | None = None
     rule_id: str | None = None        # 수정안 작업이면 그 묶음의 규칙
     retry: bool = False               # [다른 수정안]
-    kind: str = "code"                # code (코드 검사·수정안) / live (사이트 점검)
+    kind: str = "code"                # code (코드 검사·수정안) / live (사이트 점검) / logs (로그 가져오기)
     version: int = 0                  # 바뀔 때마다 1 증가 (SSE가 변화를 알아챈다)
 
     def view(self) -> dict:
@@ -32,10 +32,11 @@ class Job:
 
 
 class Jobs:
-    def __init__(self, run=scan_repo, fix=fix_group, check=check_site):
+    def __init__(self, run=scan_repo, fix=fix_group, check=check_site, pull=pull_logs):
         self._run = run
         self._fix = fix
         self._check = check
+        self._pull = pull
         self._lock = threading.Lock()            # 큐(pending·stopping)
         self._state = threading.Lock()           # 작업 상태 필드
         self._wake = threading.Event()
@@ -104,6 +105,10 @@ class Jobs:
                     result = self._fix(job.repo_id, job.scan_id, job.rule_id, retry=job.retry, progress=progress)
                 elif job.kind == "live":
                     result = self._check(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
+                elif job.kind == "logs":
+                    result = self._pull(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
+                    if result.summary.get("deploy_changed"):   # 새 배포 → 사이트 점검 (커밋이 아니라 배포가 트리거)
+                        self.submit(job.repo_id, "deploy", kind="live")
                 else:
                     result = self._run(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
                 self._update(job, status="done", summary=result.summary)

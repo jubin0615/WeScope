@@ -269,3 +269,12 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 .tag-good { color: var(--sev-low); } .tag-warn { color: var(--sev-medium); }
 .observed { margin-bottom: var(--s4); }
 .site-pane { display: contents; }
+.logs-panel { flex: none; margin: var(--s3) var(--s6) 0; padding: var(--s3) var(--s4); font-size: 13px; }
+.logs-panel > summary { cursor: pointer; }
+.logs-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; gap: var(--s3); }
+.logs-grid .field, .logs-panel .field { margin-top: var(--s3); }
+.logs-panel textarea, .logs-panel select, .logs-deploy input { width: 100%; padding: 8px var(--s3); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.logs-deploy { display: grid; grid-template-columns: 1fr 2fr; gap: var(--s3); }
+.logs-test { list-style: none; padding: 0; margin: var(--s3) 0; }
+.logs-events { margin-top: var(--s3); }
+.logs-events table { margin-top: var(--s2); }

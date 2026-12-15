@@ -191,3 +191,17 @@ test("사이트 점검: 위치는 요청으로, 진행은 점검 단계로", asy
   assert.equal(progressLabel({ status: "running", stage: "check", kind: "live" }), "사이트 점검 중…");
   assert.equal(progressLabel({ status: "running", stage: "collect" }), "파일 수집 중…");
 });
+
+test("서버 로그: 'kind 경로' 줄 읽기, 마지막 가져오기 문장, 진행 단계", async () => {
+  const { parseLogLines, pullSummary } = await load("components/site.js");
+  assert.deepEqual(parseLogLines(" access /var/log/nginx/access.log\r\n\nauth   /var/log/auth.log\n/var/log/x.log"), [
+    { kind: "access", path: "/var/log/nginx/access.log" }, { kind: "auth", path: "/var/log/auth.log" },
+    { kind: "access", path: "/var/log/x.log" }]);
+  assert.equal(pullSummary(null), "아직 가져온 적 없어요");
+  assert.equal(pullSummary({ error: "시간 초과" }), "가져오지 못함 (시간 초과)");
+  const recent = new Date().toISOString();
+  assert.equal(pullSummary({ pulled_at: recent, new: 9, broken: 2, deploy_changed: true }),
+    "마지막 가져오기 방금 · 새 이벤트 9건 · 형식이 다른 줄 2 · 새 배포 감지 → 사이트 점검");
+  const { progressLabel } = await load("components/topbar.js");
+  assert.equal(progressLabel({ status: "running", stage: "pull", kind: "logs" }), "로그 가져오기 중…");
+});
