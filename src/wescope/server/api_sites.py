@@ -1,0 +1,112 @@
+"""사이트 등록·수정·해제 (프로젝트마다 0~1개, ARCHITECTURE §4-2).
+
+여기서 받은 값은 나중에 PC의 `ssh` 명령 인자와 서버에서 실행할 원격 명령에 들어간다. 그래서 저장하기 전에
+옵션으로 읽힐 값(`-`로 시작)과 셸 특수문자를 막는다. SSH 개인키는 경로만 받고 파일 내용은 읽지 않는다.
+"""
+import re
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, Field
+
+from wescope.server.api_repos import get_or_404
+from wescope.store import history
+
+router = APIRouter(prefix="/api")
+HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:-]*")          # 호스트 이름·IPv4·IPv6. '-'로 시작하면 ssh 옵션이 된다
+USER = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
+SERVER_PATH = re.compile(r"/[A-Za-z0-9._/-]*")            # 원격 명령에 들어간다: 공백·따옴표·$·; 같은 글자 없이
+
+
+class SshIn(BaseModel):
+    host: str = Field(max_length=253)
+    port: int = Field(22, ge=1, le=65535)
+    user: str = Field(max_length=64)
+    key_path: str | None = Field(None, max_length=500)
+
+
+class LogIn(BaseModel):
+    kind: Literal["access", "error", "auth", "modsec"]
+    path: str = Field(max_length=500)
+
+
+class DeployIn(BaseModel):
+    source: Literal["git", "file"]
+    path: str = Field(max_length=500)
+
+
+class SiteIn(BaseModel):
+    url: str = Field(max_length=500)
+    ssh: SshIn | None = None
+    logs: list[LogIn] = Field(default_factory=list, max_length=10)
+    deploy: DeployIn | None = None
+
+
+@router.get("/repos/{repo_id}/site")
+def get_site(repo_id: str):
+    get_or_404(repo_id)
+    return history.get_site(repo_id)
+
+
+@router.post("/repos/{repo_id}/site")
+def save_site(repo_id: str, body: SiteIn):
+    get_or_404(repo_id)
+    url = _url(body.url)
+    ssh = _ssh(body.ssh) if body.ssh else None
+    if (body.logs or body.deploy) and not ssh:
+        raise HTTPException(400, "로그·배포 커밋을 읽으려면 SSH 접속 정보가 필요해요")
+    logs = [{"kind": log.kind, "path": _server_path(log.path, "로그 경로")} for log in body.logs]
+    if len({log["path"] for log in logs}) < len(logs):
+        raise HTTPException(400, "같은 로그 경로를 두 번 넣었어요")
+    deploy = {"source": body.deploy.source, "path": _server_path(body.deploy.path, "배포 경로")} if body.deploy else None
+    return history.save_site(repo_id, url, ssh, logs, deploy)
+
+
+@router.delete("/repos/{repo_id}/site", status_code=204)
+def remove_site(repo_id: str):
+    get_or_404(repo_id)
+    if history.get_site(repo_id) is None:
+        raise HTTPException(404, "등록된 사이트가 없어요")
+    history.remove_site(repo_id)
+    return Response(status_code=204)
+
+
+def _url(text: str) -> str:
+    url = text.strip()
+    try:
+        parts = urlsplit(url)
+        parts.port                                     # 숫자가 아니거나 범위 밖이면 ValueError
+    except ValueError:
+        raise HTTPException(400, "사이트 주소를 해석할 수 없어요") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise HTTPException(400, "http:// 또는 https://로 시작하는 사이트 주소를 입력하세요")
+    if parts.username or parts.password:
+        raise HTTPException(400, "주소에 사용자 이름·암호를 넣지 마세요 (We-Scope는 로그인하지 않아요)")
+    if parts.fragment:
+        raise HTTPException(400, "주소에서 # 뒤 부분을 빼 주세요")
+    return url
+
+
+def _ssh(ssh: SshIn) -> dict:
+    if not HOST.fullmatch(ssh.host):
+        raise HTTPException(400, "SSH 호스트는 도메인 이름이나 IP 주소로 입력하세요")
+    if not USER.fullmatch(ssh.user):
+        raise HTTPException(400, "SSH 사용자 이름에 쓸 수 없는 글자가 있어요")
+    key = ssh.key_path.strip() if ssh.key_path else None
+    if key:
+        path = Path(key)
+        # 내용은 열지 않는다: 경로가 맞는지만 보고 ssh -i에 넘긴다
+        if key.startswith("-") or any(c in key for c in "\0\r\n") or not path.is_absolute():
+            raise HTTPException(400, "SSH 키는 PC의 개인키 파일 전체 경로로 입력하세요 (비우면 ssh-agent를 써요)")
+        if not path.is_file():
+            raise HTTPException(400, f"SSH 키 파일을 찾을 수 없어요: {key}")
+    return {"host": ssh.host, "port": ssh.port, "user": ssh.user, "key_path": key}
+
+
+def _server_path(text: str, label: str) -> str:
+    path = text.strip()
+    if not SERVER_PATH.fullmatch(path) or ".." in path.split("/"):
+        raise HTTPException(400, f"{label}는 /로 시작하는 서버의 전체 경로로, 글자·숫자·._/-만 써 주세요: {path}")
+    return path

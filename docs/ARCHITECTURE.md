@@ -38,7 +38,7 @@ We-Scope는 **대시보드 하나로 쓰는 로컬 도구**다. 사용자가 터
            │
            └─ 코드 연결 ── 알림 경로 → 같은 커밋의 검사 결과 → 라우트 → 코드 발견 → [수정안 만들기]
 
-  ~/.wescope/history.sqlite ── sites · deploys · live_checks · log_events · alerts · log_cursors
+  ~/.wescope/history.sqlite ── sites · deploys · log_events · alerts · log_cursors (사이트 점검 결과는 results/)
 ```
 
 - 서버에 프로그램을 깔지 않는다(에이전트 없음). PC가 꺼져 있던 동안의 로그는 다음에 켤 때 교체된 파일까지 읽어 채운다.
@@ -298,55 +298,57 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 `profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown}`. 🛠 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
 
-### 4-2. 🛠 사이트·로그 형식 (초안, S1에서 확정)
+### 4-2. 사이트·로그 형식 (S1 확정)
 
-트랙 사이의 약속이다. SQLite는 `MIGRATIONS`에 v3 하나로 더한다.
+트랙 사이의 약속이다. 바꾸려면 이 절 → 코드 → 샘플·테스트 순으로 바꾼다. SQLite 테이블은 그 형식을 처음 쓰는 단계에서 `MIGRATIONS`에 하나씩 더한다: `sites`(S1, v3) → `scans.kind`·`scans.site_id`(S2) → `log_cursors`·`log_events`·`deploys`(S3) → `alerts`(S4).
 
-**Site** — 사이트 하나 (프로젝트 하나에 0~1개로 시작)
+**Site** — 프로젝트 하나에 사이트 0~1개 (`sites.repo_id`가 UNIQUE). 프로젝트 연결을 해제하면 함께 지운다
 
 | 필드 | 설명 |
 |---|---|
 | `id`, `repo_id` | 식별, 연결된 프로젝트 (코드 연결에 씀) |
-| `url` | 점검 주소. 이 스킴·호스트·포트 밖으로는 요청하지 않는다 |
-| `ssh` | `{host, port, user, key_path}` — `key_path`는 경로만, 비우면 `ssh-agent`. 개인키 내용·암호는 저장하지 않는다 |
-| `logs` | `[{kind: access\|error\|auth\|modsec\|app, path}]` |
-| `deploy` | `{source: git\|file\|none, path}` — 배포 커밋 읽는 법 |
-| `options` | 코드 기반 확인 켜기(기본 끔), 웹훅 주소 등 |
+| `url` | 점검 주소 (`http`·`https`, 사용자·암호를 넣은 주소는 거절). 이 스킴·호스트·포트 밖으로는 요청하지 않는다 |
+| `ssh` | `{host, port, user, key_path}` 또는 `null` — `key_path`는 PC의 개인키 파일 **절대 경로**만, `null`이면 `ssh-agent`. 개인키 내용·암호는 읽지도 저장하지도 않는다. 호스트·사용자·경로는 `-`로 시작할 수 없다 (`ssh` 옵션으로 읽히지 않게) |
+| `logs` | `[{kind: access\|error\|auth\|modsec, path}]` (최대 10개) — `path`는 서버의 절대 경로, 글자·숫자·`._/-`만 (원격 명령에 셸 특수문자가 들어가지 않게). `ssh`가 있어야 한다 |
+| `deploy` | `{source: git\|file, path}` 또는 `null` — 배포된 커밋을 읽는 법. `git`이면 `git -C path rev-parse HEAD`, `file`이면 그 파일(예: `REVISION`)의 첫 줄. `ssh`가 있어야 한다 |
+| `created_at`, `updated_at` | UTC ISO 시각 |
 
-**LiveCheck** — 사이트 점검 한 번의 발견 하나. 관측과 판단을 나눈다
-
-| 필드 | 설명 |
-|---|---|
-| `check_id`, `severity`, `category`, `cwe` | 점검 항목 메타 (코드 규칙과 같은 분류 체계) |
-| `observed` | `{method, url, status, headers(관련된 것만), size, signature_match}` — 본 그대로. 응답 본문·비밀값은 저장하지 않는다 |
-| `verdict` | `confirmed`(내용 서명까지 맞음) / `needs_review`(상태만 맞음, 로그인 화면일 수 있음 등) |
-| `verdict_reason_ko` | 판단 근거 한 문장 |
-| `fingerprint`, `change` | 직전 점검과 비교 (NEW / 그대로 / FIXED) |
-| `related` | 같은 원인의 코드 발견 지문 (예: 디버그 화면 ↔ `config-debug`) |
-
-**LogEvent** — 로그 한 줄을 정규화한 것 (14일 보관)
+**사이트 점검 결과** — 코드 검사와 같은 `ScanResult`(§4)를 쓴다. 그래야 지문·비교·저장·목록 화면을 그대로 쓴다
 
 | 필드 | 설명 |
 |---|---|
-| `site_id`, `kind`, `ts` | 출처·종류·시각 |
-| `ip`, `method`, `path`, `query`, `status`, `bytes`, `ua`, `referer` | 접근 로그 필드. `query`의 토큰·비밀번호 같은 값은 가림 |
-| `extra` | 종류별 (error: 메시지 / auth: 사용자·결과 / modsec: CRS 규칙 id·점수) |
+| `kind`, `site_id` | `"live"`와 사이트 id (코드 검사는 `"code"`·`null`). 직전 결과는 **같은 kind·같은 사이트**에서만 찾는다 — 코드 검사와 사이트 점검이 서로를 "고쳐짐"으로 만들지 않게 |
+| 발견 | `source: "live"`, `location.file` = 요청 경로(`/.env`), `line` = 0, `scope.route` = `GET /.env` |
+| `extra.observed` | `{method, url, status, headers(관련된 것만), size, signature_match}` — 본 그대로. 응답 본문·비밀값은 저장하지 않는다 (증거 조각은 마스킹한 200자 이하) |
+| `extra.verdict` | `confirmed`(내용 서명까지 맞음) / `needs_review`(상태·헤더만 맞음, 로그인 화면일 수 있음 등). 기준선(없는 경로) 응답과 같으면 발견이 아니다 |
+| `extra.verdict_reason_ko` | 판단 근거 한 문장 |
+| `related` | 같은 원인의 코드 발견 지문 (예: 디버그 화면 ↔ `config-debug`, S5) |
 
-**Alert** — 같은 규칙·IP·라우트를 묶은 알림
+**LogEvent** — 로그 한 줄을 정규화한 것 (14일 보관, 사이트를 지우면 함께 지움)
 
 | 필드 | 설명 |
 |---|---|
-| `rule_id`, `severity`, `first_seen`, `last_seen`, `count` | 규칙·심각도·기간·횟수 |
-| `observed` | `{source(어느 로그), samples(가린 요청 최대 5개), statuses, bytes}` — 본 그대로 |
+| `site_id`, `kind`, `ts` | 출처·로그 종류·시각(UTC) |
+| `ip`, `method`, `path`, `query`, `status`, `bytes`, `ua`, `referer` | 접근 로그 필드. `query`의 토큰·비밀번호 같은 값은 가림. 접근 로그에는 **POST 본문이 없다** |
+| `extra` | 종류별 (error: 수준·메시지 / auth: 사용자·결과 / modsec: CRS 규칙 id·메시지·심각도, 본문 없음) |
+
+**LogCursor** — 어디까지 읽었는지 (로그 파일마다 하나): `{site_id, kind, path, inode, offset, last_ts}`. 이벤트 저장과 같은 트랜잭션으로 갱신한다.
+
+**Deploy** — 배포 감지 기록: `{site_id, seen_at, commit, page_hash}`. `commit`은 `Site.deploy`로 읽은 커밋(모르면 `null`), `page_hash`는 첫 화면의 JS 파일 이름·`ETag`·`Last-Modified`로 만든다. 둘 중 하나가 바뀌면 사이트 점검을 다시 한다. 커밋 자체는 배포가 아니라서 트리거로 쓰지 않는다.
+
+**Alert** — 같은 규칙·IP·경로를 1시간 창 안에서 묶은 알림
+
+| 필드 | 설명 |
+|---|---|
+| `id`, `site_id`, `rule_id`, `severity`, `first_seen`, `last_seen`, `count`, `ip` | 규칙·심각도·기간·횟수·출발지 |
+| `observed` | `{source(access\|error\|auth\|modsec), samples(가린 요청 줄 최대 3개), statuses, bytes}` — 로그에 있는 사실 그대로 |
 | `verdict` | `attempt` / `suspected_success` / `confirmed` — 로그만으로는 `suspected_success`까지. `confirmed`는 사이트 점검이 내용 서명을 확인한 경우만 |
 | `verdict_reason_ko` | 예: "같은 경로 평소 응답보다 40배 큰 200 응답" |
-| `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 null) |
+| `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 `null`) |
 | `scan_id` | 코드 연결에 쓴 검사 |
-| `version_match` | 그 검사의 커밋 = 배포 커밋이면 true, 다르면 false("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르면 null |
-| `route`, `related` | 매칭한 라우트(파일·줄·함수), 핸들러 안의 관련 코드 발견 지문 |
-| `status` | `open` / `acknowledged` / `resolved` |
-
-**Deploy** — 배포 감지 기록: `{site_id, seen_at, commit, page_hash}`. `page_hash`는 첫 화면의 JS 파일 이름·`ETag`·`Last-Modified`로 만든다. `commit`이나 `page_hash`가 바뀌면 사이트 점검을 다시 한다. 커밋 자체는 배포가 아니라서 트리거로 쓰지 않는다.
+| `version_match` | 그 검사의 커밋 = 배포 커밋이면 `true`, 다르면 `false`("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르거나 커밋하지 않은 변경을 검사했으면 `null` |
+| `route`, `related` | 매칭한 라우트(`{file, line, function, label}`, `profile.routes`에서), 핸들러 안의 관련 코드 발견 지문 |
+| `status` | `open` / `dismissed` (사용자가 [무시]). We-Scope는 알림을 "해결됨"으로 판정하지 않는다 |
 
 ---
 
@@ -384,7 +386,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 ├── history.sqlite       # 프로젝트·프로젝트별 설정·스캔·발견·오탐 표시 이력
 ├── repos/               # GitHub 주소로 clone한 저장소 (We-Scope 전용, 검사 때 최신으로 맞춤)
 ├── ai-cache/            # ChatGPT 수정안 캐시 (코드 해시 기준, 비밀값 없음)
-│                        # 🛠 history.sqlite에 sites·deploys·live_checks·log_events(14일)·alerts·log_cursors 추가
+│                        # 사이트: history.sqlite의 sites(S1) · deploys·log_events(14일)·log_cursors(S3) · alerts(S4)
 └── results/
     └── <repo-id>/<scan-id>.json
 ```
@@ -415,12 +417,12 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | GET/POST | `/api/repos/{id}/settings` | 프로젝트 설정 (제외 패턴, 꺼 둔 규칙) |
 | POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth` | ChatGPT 로그인 |
 | POST | `/api/hook-trigger` | hook이 호출 (로컬 전용) |
-| 🛠 GET/POST/DELETE | `/api/repos/{id}/site` | 사이트 등록·수정·해제 (SSH 키는 경로만) |
+| GET/POST/DELETE | `/api/repos/{id}/site` | 사이트 등록·수정·해제 (SSH 키는 경로만) — §7-1 |
 | 🛠 POST | `/api/sites/{id}/check` | [사이트 점검] → 작업 큐 |
 | 🛠 POST | `/api/sites/{id}/pull` | 지금 로그 가져오기 → 작업 큐 |
 | 🛠 GET | `/api/sites/{id}` | 최신 점검 결과·알림 목록·관제 범위 |
 | 🛠 GET | `/api/sites/{id}/timeline` | 커밋·검사 → 배포 → 점검 → 알림 → 수정 |
-| 🛠 POST | `/api/alerts/{id}/status` | 알림 확인·해결 표시 |
+| 🛠 POST | `/api/alerts/{id}/dismiss` | 알림 무시 (다시 열기는 `DELETE`) |
 
 모든 요청은 Host·Origin을 `127.0.0.1`로 제한하고, 실행마다 발급하는 티켓을 확인한다.
 
@@ -458,6 +460,11 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `POST /api/auth/logout` (B8) | `204` — 이 PC의 토큰만 지운다 (등록·ChatGPT 쪽 앱 연결은 그대로) | — |
 | `POST /api/scans/{scan_id}/groups/{rule_id}/fix` `{"retry"?: bool}` (B8) | `202 {"scan_id"}` — [수정안 만들기]·`retry`면 [다른 수정안](지금 diff를 채택하지 않음으로 넘김). 작업 큐에서 지금 파일 기준으로 만들고 그 검사의 결과 JSON 대표 발견 `fix`에 붙여 다시 저장한다. 진행은 같은 `/api/scans/{scan_id}/events` (Job `rule_id`가 채워짐) | 404 (검사 없음, 그 규칙의 열린 발견 없음 — 오탐으로 표시한 발견은 다음 검사 전에도 뺀다), 409 (가장 최근 검사가 아님, ChatGPT 연결 전) |
 
+| `GET /api/repos/{id}/site` (S1) | Site 또는 `null` (등록 전) | 404 (프로젝트 없음) |
+| `POST /api/repos/{id}/site` `{"url", "ssh"?: {"host", "port"?: 22, "user", "key_path"?}, "logs"?: [{"kind", "path"}], "deploy"?: {"source", "path"}}` (S1) | Site — 없으면 등록, 있으면 통째로 바꿈(`id`·`created_at` 유지) | 400 (주소 형식·주소 속 사용자·암호, `-`로 시작하는 호스트·사용자·키 경로, 상대 키 경로·없는 키 파일, 서버 경로에 `._/-` 밖 글자·`..`, 같은 로그 경로 두 번, SSH 없이 로그·배포), 422 (모르는 로그 종류, 로그 10개 초과), 404 |
+| `DELETE /api/repos/{id}/site` (S1) | `204` | 404 (프로젝트·사이트 없음) |
+
+- **Site**: `{"id", "repo_id", "url", "ssh": {"host", "port", "user", "key_path"} | null, "logs": [{"kind", "path"}], "deploy": {"source", "path"} | null, "created_at", "updated_at"}` (§4-2)
 - **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null}` — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
 - **ScanSummary**: `{"id", "scanned_at", "trigger", "commit_sha", "baseline", "risk_score", "summary"}`
 - **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null

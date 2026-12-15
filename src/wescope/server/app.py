@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from wescope.server import api_auth, api_repos, api_scans, api_state
+from wescope.server import api_auth, api_repos, api_scans, api_sites, api_state
 from wescope.server.jobs import Jobs
 from wescope.server.state import COOKIE
 WEB_DIR = Path(__file__).parent.parent / "web"
@@ -71,7 +71,7 @@ def create_app(ticket: str, port: int, jobs: Jobs | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")   # CSS·JS·폰트. 위 guard(티켓 쿠키)를 똑같이 거친다
 
-    for module in (api_state, api_repos, api_scans, api_auth):
+    for module in (api_state, api_repos, api_scans, api_sites, api_auth):
         app.include_router(module.router)
     return app
 
