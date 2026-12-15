@@ -233,7 +233,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 필드 | 설명 |
 |---|---|
 | `root` | 스냅샷 임시 폴더 경로 (검사 대상 원본이 아님) |
-| `source` | 종류(`folder` / `github`), 원래 경로 또는 URL, Git 여부, 커밋 SHA·브랜치(있으면) |
+| `source` | 종류(`folder` / `github`), 원래 경로 또는 URL, Git 여부, 커밋 SHA·브랜치(있으면), `dirty`(추적하는 파일에 커밋하지 않은 변경이 있었는지) |
 | `files` | 텍스트 파일 상대 경로 목록 (Track A) |
 | `all_files` | 전체 파일 경로 (Track B) |
 | `ignore` | `.gitignore`·`.wescopeignore` 매처 (Track C) |
@@ -285,7 +285,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 |---|---|
 | `schema_version` | `1` |
 | `scan_id`, `scanned_at`, `trigger` | 식별·시각·`manual`([다시 스캔]) / `hook`(커밋 자동 검사) |
-| `source` | `folder` / `github`, 경로 또는 URL, Git 여부 |
+| `source` | `folder` / `github`, 경로 또는 URL, Git 여부, 커밋·브랜치·`dirty`(커밋하지 않은 변경) |
 | `repo`, `commit`, `baseline_scan` | 대상, 커밋(있으면), 비교 기준이 된 직전 검사 |
 | `profile` | 앱 프로파일 요약 |
 | `analyzers` | Analyzer별 status·소요 시간·사유 |
@@ -296,7 +296,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 예전 결과의 `ai`·`ai_coverage`(최상위)·`triage`(발견)는 ChatGPT 분석을 없앤 뒤(2026-12-12) 읽을 때 버린다. 키를 빼기만 해서 `schema_version`은 그대로 1이다.
 
-`profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown}`. 🛠 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
+`profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown}`. 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
 
 ### 4-2. 사이트·로그 형식 (S1 확정)
 
@@ -336,19 +336,20 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 **Deploy** — 배포 감지 기록: `{site_id, seen_at, commit, page_hash}`. `commit`은 `Site.deploy`로 읽은 커밋(모르면 `null`), `page_hash`는 첫 화면의 JS 파일 이름·`ETag`·`Last-Modified`로 만든다. 둘 중 하나가 바뀌면 사이트 점검을 다시 한다. 커밋 자체는 배포가 아니라서 트리거로 쓰지 않는다.
 
-**Alert** — 같은 규칙·IP·경로를 시계의 한 시간마다 하나로 묶은 알림 (14일 보관). `id`는 사이트·규칙·IP·경로·시간대로 정해져서, 나눠 가져오거나 다시 계산해도 같은 알림이다. `route`·`related`·`scan_id`·`version_match`는 S5에서 채운다
+**Alert** — 같은 규칙·IP·경로를 시계의 한 시간마다 하나로 묶은 알림 (14일 보관). `id`는 사이트·규칙·IP·경로·시간대로 정해져서, 나눠 가져오거나 다시 계산해도 같은 알림이다. 코드 연결(`scan_id`·`scan_commit`·`version_match`·`route`·`related`)은 저장하지 않고 API가 줄 때마다 계산한다(`correlate.py`). 그래서 다시 검사하거나 오탐으로 표시하면 바로 바뀐다
 
 | 필드 | 설명 |
 |---|---|
 | `id`, `site_id`, `rule_id`, `severity`, `first_seen`, `last_seen`, `count`, `ip` | 규칙·심각도·기간·횟수·출발지 (`log-error-spike`는 사이트 전체라 `ip`가 `null`) |
-| `method`, `path` | 공격받은 요청. 개수 규칙처럼 IP로만 묶은 알림과, 한 IP가 한 시간에 경로 20개를 넘긴 나머지는 `null` |
+| `method`, `path` | 공격받은 요청. IP로만 묶는 개수 규칙은 한 경로에만 몰렸을 때 그 경로, 여러 경로면 `null`. 한 IP가 한 시간에 경로 20개를 넘긴 나머지도 `null` |
 | `observed` | `{source(access\|error\|auth\|modsec), samples, statuses: {"200": 3}, bytes(가장 큰 응답)}` — 로그에 있는 사실 그대로. `samples`는 가린 요청 줄 `{ts, line}` 최대 3개이고, 응답이 다른 것부터 고른다(2xx · 5xx · 가장 큰 응답) |
 | `verdict` | `attempt` / `suspected_success` / `confirmed` — 로그만으로는 `suspected_success`까지. `confirmed`는 사이트 점검이 내용 서명을 확인한 경우만 |
 | `verdict_reason_ko` | 예: "같은 경로 평소 응답보다 40배 큰 200 응답" |
-| `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 `null`) |
-| `scan_id` | 코드 연결에 쓴 검사 |
-| `version_match` | 그 검사의 커밋 = 배포 커밋이면 `true`, 다르면 `false`("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르거나 커밋하지 않은 변경을 검사했으면 `null` |
-| `route`, `related` | 매칭한 라우트(`{file, line, function, label}`, `profile.routes`에서), 핸들러 안의 관련 코드 발견 지문 |
+| `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 `null`). 배포는 로그를 가져올 때 알아채므로, 마지막 확인과 이번 확인 사이에 커밋이 바뀌었으면 그 사이의 알림은 `null` |
+| `scan_id`, `scan_commit` | 코드 연결에 쓴 검사와 그 커밋. 배포 커밋을 검사한 결과, 없으면 최신 검사. 코드 검사가 없거나 라우트를 모으지 않은 예전 결과뿐이면 `null` |
+| `version_match` | 그 검사의 커밋 = 배포 커밋이고 커밋하지 않은 변경이 없었으면(`source.dirty: false`) `true`, 다르면 `false`("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르거나 커밋하지 않은 변경을 검사했으면 `null` |
+| `route` | 매칭한 라우트 `{file, line, function, label, prefix_unknown}` (`profile.routes`에서 가장 구체적인 것). 맞는 것이 없거나 서로 다른 파일의 라우트가 똑같이 맞으면 `null` |
+| `related` | 핸들러 함수 안의 열린 코드 발견 `[{fingerprint, rule_id, title_ko, severity, file, line, same_kind}]`. 알림과 같은 종류(`same_kind`, RULES.md §10 대응표)가 앞 |
 | `status` | `open` / `dismissed` (사용자가 [무시]). We-Scope는 알림을 "해결됨"으로 판정하지 않는다 |
 
 ---
@@ -427,6 +428,8 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 🛠 GET | `/api/sites/{id}/timeline` | 커밋·검사 → 배포 → 점검 → 알림 → 수정 |
 | GET | `/api/repos/{id}/site/alerts` | 공격 알림 최근 것부터 (무시한 것 포함, 규칙 설명 포함) |
 | POST/DELETE | `/api/alerts/{id}/dismiss` | 알림 무시 / 다시 열기 |
+| GET | `/api/alerts/{id}/events` | 이 알림의 요청 전체 |
+| GET | `/api/repos/{id}/site/timeline` | 코드 검사 · 배포 · 사이트 점검 · 공격을 시각 순으로 |
 
 모든 요청은 Host·Origin을 `127.0.0.1`로 제한하고, 실행마다 발급하는 티켓을 확인한다.
 
@@ -472,6 +475,8 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `POST /api/repos/{id}/site/pull` (S3) | `202 {"scan_id"}` — 작업 큐에 로그 가져오기. 진행 단계 `pull → deploy → detect`. 새 배포를 감지하면 사이트 점검(`trigger: "deploy"`)을 큐에 더한다 | 400 (SSH 정보·로그 경로 없음), 404 |
 | `GET /api/repos/{id}/site/alerts` (S4) | `[Alert + {"rule": {"title_ko", "why_ko", "fix_ko", "avoid_ko", "fix_example", "limitations_ko", "cwe", "asvs"}}]` 최근 것부터 | 404 |
 | `POST`·`DELETE /api/alerts/{id}/dismiss` (S4) | `204` — `status`를 `dismissed`·`open`으로. 무시한 알림도 시도만 보이던 것에 성공 정황이 생기면 다시 열린다 | 404 |
+| `GET /api/alerts/{id}/events` (S5) | `{"total", "events": [LogEvent]}` 시각 순, 최대 1,000줄. 알림을 만들 때와 같은 계산으로 다시 찾는다. 14일이 지나 로그가 지워졌으면 빈 목록 | 404 |
+| `GET /api/repos/{id}/site/timeline` (S5) | 최근 것부터 100개. `kind`가 `scan`·`check`면 `{ts, scan_id, commit, trigger, first, new, fixed, severity}`, `deploy`면 `{ts, commit, first}`, `attack`이면 `{ts, ip, severity, alerts: [id], titles}` (같은 IP의 한 시간을 한 줄로, 무시한 알림 제외) | 404 |
 | `GET /api/repos/{id}/site/events?limit=50` (S3) | `{"total", "events": [LogEvent − site_id]}` 최근 것부터, `limit` 1~200 | 404 |
 
 - **Site**: `{"id", "repo_id", "url", "ssh": {"host", "port", "user", "key_path"} | null, "logs": [{"kind", "path"}], "deploy": {"source", "path"} | null, "created_at", "updated_at", "last_pull": PullSummary | null}` (§4-2)

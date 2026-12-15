@@ -64,6 +64,7 @@ def take(target: Target, dest: Path) -> Snapshot:
     if status is not None:
         source["commit"] = _try_git("rev-parse", "HEAD", cwd=src)
         source["branch"] = _try_git("rev-parse", "--abbrev-ref", "HEAD", cwd=src)
+        source["dirty"] = _dirty(src)
     snapshot = _copy(src, dest, source, status, target.excludes)
     if status is not None:
         snapshot.git_ignores = _outer_gitignore(src)
@@ -84,7 +85,8 @@ def _github(target: Target, dest: Path) -> Snapshot:
         git("archive", "--format=tar", "-o", str(archive), commit, cwd=local)
         with tarfile.open(archive) as tar:
             tar.extractall(staging, filter="data")
-        source = {"kind": "github", "location": target.location, "git": True, "commit": commit, "branch": branch}
+        source = {"kind": "github", "location": target.location, "git": True, "commit": commit, "branch": branch,
+                  "dirty": False}
         return _copy(staging, dest, source, None, target.excludes, all_committed=True)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -144,6 +146,14 @@ def _try_git(*args, cwd) -> str | None:
         return git(*args, cwd=cwd)
     except subprocess.CalledProcessError:
         return None   # 커밋이 하나도 없는 저장소
+
+
+def _dirty(src: Path) -> bool | None:
+    """커밋하지 않은 변경이 있는가 (추적하는 파일만). 알림을 '배포된 커밋과 같은 코드'에 이었는지 말할 때 쓴다.
+    --no-optional-locks: git status가 원본의 .git/index를 고쳐 쓰지 않게. fsmonitor: 저장소 설정 속 프로그램을 실행하지 않게."""
+    changed = _try_git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=no",
+                       "--", ".", cwd=src)
+    return None if changed is None else bool(changed)
 
 
 def _outer_gitignore(src: Path):

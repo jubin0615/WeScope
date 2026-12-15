@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from wescope import correlate, scan
 from wescope.logs.source import SourceError
 from wescope.logs.ssh import HOST, SERVER_PATH, USER, SSHSource
 from wescope.server.api_repos import get_or_404
@@ -18,6 +19,7 @@ from wescope.taxonomy import catalog
 
 router = APIRouter(prefix="/api")
 RULE_TEXT = ("title_ko", "why_ko", "fix_ko", "avoid_ko", "fix_example", "limitations_ko", "cwe", "asvs")
+MAX_ALERT_EVENTS = 1000
 source_for = SSHSource            # 테스트가 가짜 SSH로 바꾼다 (pytest는 실제 SSH에 접속하지 않는다)
 
 
@@ -74,11 +76,16 @@ def start_check(repo_id: str, request: Request):
     return {"scan_id": request.app.state.jobs.submit(repo_id, kind="live").scan_id}
 
 
-def _ssh_site(repo_id: str) -> dict:
+def _site(repo_id: str) -> dict:
     get_or_404(repo_id)
     site = history.get_site(repo_id)
     if site is None:
         raise HTTPException(404, "등록된 사이트가 없어요")
+    return site
+
+
+def _ssh_site(repo_id: str) -> dict:
+    site = _site(repo_id)
     if not site["ssh"]:
         raise HTTPException(400, "SSH 접속 정보를 먼저 저장하세요")
     return site
@@ -107,24 +114,35 @@ def start_pull(repo_id: str, request: Request):
 @router.get("/repos/{repo_id}/site/events")
 def site_events(repo_id: str, limit: int = 50):
     """가져온 로그 이벤트 최근 것부터 (14일 보관). 쿼리의 토큰·비밀번호 값은 가려져 있다."""
-    get_or_404(repo_id)
-    site = history.get_site(repo_id)
-    if site is None:
-        raise HTTPException(404, "등록된 사이트가 없어요")
+    site = _site(repo_id)
     return {"total": history.count_events(site["id"]),
             "events": history.recent_events(site["id"], max(1, min(limit, 200)))}
 
 
 @router.get("/repos/{repo_id}/site/alerts")
 def site_alerts(repo_id: str):
-    """공격 알림 최근 것부터 (14일 보관, 무시한 것 포함). 규칙 설명을 붙여 준다."""
-    get_or_404(repo_id)
-    site = history.get_site(repo_id)
-    if site is None:
-        raise HTTPException(404, "등록된 사이트가 없어요")
+    """공격 알림 최근 것부터 (14일 보관, 무시한 것 포함). 규칙 설명과 코드 연결(라우트·관련 발견)을 붙여 준다."""
+    site = _site(repo_id)
     known = catalog.rules()
     return [{**a, "rule": {k: known[a["rule_id"]][k] for k in RULE_TEXT}}
-            for a in history.list_alerts(site["id"]) if a["rule_id"] in known]
+            for a in correlate.link_alerts(repo_id, history.list_alerts(site["id"])) if a["rule_id"] in known]
+
+
+@router.get("/repos/{repo_id}/site/timeline")
+def site_timeline(repo_id: str):
+    """코드 검사 · 배포 · 사이트 점검 · 공격을 시각 순으로 (최근 100개)."""
+    site = _site(repo_id)
+    return correlate.timeline(repo_id, site["id"], {r: text["title_ko"] for r, text in catalog.rules().items()})
+
+
+@router.get("/alerts/{alert_id}/events")
+def alert_events(alert_id: str):
+    """이 알림에 든 로그 줄 전체 (시각 순, 많으면 앞에서부터 MAX_ALERT_EVENTS줄)."""
+    alert = history.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(404, "알림을 찾을 수 없어요")
+    events = scan.alert_events(alert)
+    return {"total": len(events), "events": events[:MAX_ALERT_EVENTS]}
 
 
 @router.post("/alerts/{alert_id}/dismiss", status_code=204)

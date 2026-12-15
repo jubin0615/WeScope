@@ -21,7 +21,7 @@ from wescope.engine.runner import run_all
 from wescope.live import run_checks
 from wescope.live.deploy import page_hash
 from wescope.live.http import USER_AGENT, LiveError, SiteHTTP
-from wescope.logs.detect import Past, detect, is_attack
+from wescope.logs.detect import Past, detect, grouped, is_attack
 from wescope.logs.pull import pull_site
 from wescope.logs.source import SourceError
 from wescope.logs.ssh import SSHSource
@@ -132,10 +132,21 @@ def detect_alerts(site: dict, disabled=frozenset()) -> list[str]:
         return []
     start = datetime.fromisoformat(oldest).replace(minute=0, second=0) - timedelta(hours=1)
     events = history.events_since(site["id"], (start - timedelta(hours=1)).isoformat(timespec="seconds"))
-    sizes = cache(lambda path: [e["bytes"] for e in history.ok_responses(site["id"], path) if not is_attack(e)])
-    past = Past(sizes, history.first_logins(site["id"]), history.learned_until(site["id"]), history.errors_by_hour(site["id"]))
-    alerts = detect(site["id"], events, past, since_hour=start.isoformat()[:13], disabled=disabled)
+    alerts = detect(site["id"], events, _past(site["id"]), since_hour=start.isoformat()[:13], disabled=disabled)
     return history.save_alerts(site["id"], alerts)
+
+
+def _past(site_id: str) -> Past:
+    sizes = cache(lambda path: [e["bytes"] for e in history.ok_responses(site_id, path) if not is_attack(e)])
+    return Past(sizes, history.first_logins(site_id), history.learned_until(site_id), history.errors_by_hour(site_id))
+
+
+def alert_events(alert: dict) -> list[dict]:
+    """[이 알림의 요청 전체 보기]: 알림에 든 로그 줄을 시각 순으로. 알림을 만들 때와 같은 계산으로 다시 찾는다."""
+    hour = datetime.fromisoformat(alert["first_seen"]).replace(minute=0, second=0)
+    events = history.events_since(alert["site_id"], (hour - timedelta(hours=1)).isoformat(), (hour + timedelta(hours=1)).isoformat())
+    found = grouped(alert["site_id"], events, _past(alert["site_id"]), since_hour=hour.isoformat()[:13])
+    return found[alert["id"]][3] if alert["id"] in found else []
 
 
 def _detect_deploy(site, source, http):

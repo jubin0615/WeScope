@@ -190,8 +190,8 @@ def samples(events: list[dict]) -> list[dict]:
     return [{"ts": e["ts"], "line": _line(e)} for e in sorted(picked, key=lambda e: e["ts"])]
 
 
-def detect(site_id: str, events: list[dict], past: Past, *, since_hour: str = "", disabled=frozenset()) -> list[dict]:
-    """since_hour("2026-12-15T02") 이후 시간대의 알림. events는 그보다 1시간 앞부터 시각 순으로 (개수 규칙이 앞을 보게)."""
+def grouped(site_id: str, events: list[dict], past: Past, *, since_hour: str = "", disabled=frozenset()) -> dict[str, tuple]:
+    """알림 id → (rule_id, ip, path, 그 알림에 든 이벤트들)."""
     groups: dict[tuple, list[dict]] = defaultdict(list)
     paths: dict[tuple, set] = defaultdict(set)
     mine = [e for e in events if not e["extra"].get("own")]      # We-Scope 자신의 로그인·사이트 점검은 공격이 아니다
@@ -204,16 +204,26 @@ def detect(site_id: str, events: list[dict], past: Past, *, since_hour: str = ""
             path = None
         seen.add(path)
         groups[rule_id, ip, path, hour].append(event)
-    alerts = []
+    found = {}
     for (rule_id, ip, path, hour), group in groups.items():
+        key = "|".join([site_id, rule_id, ip or "", path or "", hour])
+        if path is None and len({e["path"] for e in group}) == 1:
+            path = group[0]["path"]       # 개수 규칙도 한 경로에만 몰렸으면 그 경로를 알린다 (로그인·AI 호출 → 코드 위치)
+        found[hashlib.sha256(key.encode()).hexdigest()[:16]] = rule_id, ip, path, group
+    return found
+
+
+def detect(site_id: str, events: list[dict], past: Past, *, since_hour: str = "", disabled=frozenset()) -> list[dict]:
+    """since_hour("2026-12-15T02") 이후 시간대의 알림. events는 그보다 1시간 앞부터 시각 순으로 (개수 규칙이 앞을 보게)."""
+    alerts = []
+    for alert_id, (rule_id, ip, path, group) in grouped(site_id, events, past, since_hour=since_hour, disabled=disabled).items():
         verdict, severity, reason = judge(rule_id, group, past)
         statuses = defaultdict(int)
         for event in group:
             if event["status"]:
                 statuses[str(event["status"])] += 1
-        key = "|".join([site_id, rule_id, ip or "", path or "", hour])
         alerts.append({
-            "id": hashlib.sha256(key.encode()).hexdigest()[:16], "rule_id": rule_id, "severity": severity,
+            "id": alert_id, "rule_id": rule_id, "severity": severity,
             "verdict": verdict, "verdict_reason_ko": reason, "ip": ip, "path": path,
             "method": group[0]["method"] if path else None, "first_seen": group[0]["ts"], "last_seen": group[-1]["ts"],
             "count": sum(map(_weight, group)),

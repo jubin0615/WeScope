@@ -147,7 +147,7 @@ WeScope/
 │       │   ├── sigma.py          #   Sigma 일부 해석 (RULES.md §10)
 │       │   └── detect.py         #   개수·급증·SSH·ModSecurity 규칙, 묶기 · 판정(attempt / suspected_success)
 │       │
-│       ├── correlate/            # 🛠 배포 커밋 ↔ 검사, 경로 ↔ 라우트, 알림·점검 ↔ 코드 발견
+│       ├── correlate.py          # 배포 커밋 ↔ 검사, 경로 ↔ 라우트, 알림 ↔ 코드 발견, 타임라인
 │       │
 │       ├── sensors/              # 🛠 (선택) 앱 기록 장치 — Flask·Express·Django 미들웨어 (본문·비밀번호 안 남김)
 │       │
@@ -307,7 +307,7 @@ collector  analyzers  engine  llm   report / store
 - 아래쪽(models·taxonomy)은 위쪽을 import하지 않는다.
 - analyzers는 engine·llm·server를 import하지 않는다.
 - llm은 analyzers를 import하지 않는다 (Finding과 ScanContext만 받음).
-- 🛠 live·logs는 analyzers·llm·server를 import하지 않는다 (`live-bundle-secret`이 쓰는 비밀값 패턴만 예외로 `analyzers/secrets/patterns.py`). correlate만 store의 검사 결과와 live·logs 결과를 함께 본다. 모두 `tests/test_layers.py`에 추가한다.
+- live·logs는 analyzers·llm·server를 import하지 않는다 (`live-bundle-secret`이 쓰는 비밀값 패턴만 예외로 `analyzers/secrets/patterns.py`). correlate만 store의 검사 결과와 live·logs 결과를 함께 본다. `store`도 correlate를 import하지 않는다. `tests/test_layers.py`가 확인한다.
 
 ---
 

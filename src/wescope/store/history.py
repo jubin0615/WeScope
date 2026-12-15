@@ -326,6 +326,13 @@ def last_deploy(site_id: str) -> dict | None:
         return {"seen_at": row["seen_at"], "commit": row["commit_sha"], "page_hash": row["page_hash"]} if row else None
 
 
+def deploys(site_id: str) -> list[dict]:
+    """감지한 배포 (오래된 것부터)."""
+    with _db() as db:
+        return [{"seen_at": r["seen_at"], "commit": r["commit_sha"]} for r in
+                db.execute("SELECT * FROM deploys WHERE site_id = ? ORDER BY rowid", (site_id,))]
+
+
 def add_deploy(site_id: str, commit: str | None, page_hash: str | None) -> dict:
     deploy = {"seen_at": _now(), "commit": commit, "page_hash": page_hash}
     with _db() as db:
@@ -343,10 +350,11 @@ def oldest_undetected(site_id: str) -> str | None:
                           (site_id, cutoff)).fetchone()[0]
 
 
-def events_since(site_id: str, ts: str) -> list[dict]:
+def events_since(site_id: str, ts: str, until: str = "9") -> list[dict]:
+    """ts 이상 until 미만의 이벤트를 시각 순으로."""
     with _db() as db:
-        return [_event(r) for r in db.execute("SELECT * FROM log_events WHERE site_id = ? AND ts >= ? ORDER BY ts, id",
-                                              (site_id, ts))]
+        return [_event(r) for r in db.execute("SELECT * FROM log_events WHERE site_id = ? AND ts >= ? AND ts < ? ORDER BY ts, id",
+                                              (site_id, ts, until))]
 
 
 def learned_until(site_id: str) -> str | None:
@@ -375,24 +383,36 @@ def errors_by_hour(site_id: str) -> dict[str, int]:
                                "AND kind = 'access' AND status >= 500 GROUP BY 1", (site_id,)).fetchall())
 
 
+def _commit_at(db, site_id: str, ts: str) -> str | None:
+    """그때 배포돼 있던 커밋. 배포는 로그를 가져올 때 알아채므로, 마지막으로 확인한 뒤에 커밋이 바뀌었으면
+    그 사이의 일은 어느 쪽이었는지 알 수 없다 (None)."""
+    known = db.execute("SELECT commit_sha FROM deploys WHERE site_id = ? AND seen_at <= ? ORDER BY rowid DESC LIMIT 1",
+                       (site_id, ts)).fetchone()
+    after = db.execute("SELECT commit_sha FROM deploys WHERE site_id = ? AND seen_at > ? ORDER BY rowid LIMIT 1",
+                       (site_id, ts)).fetchone()
+    if not known or not after or known[0] == after[0]:
+        return known[0] if known else None
+    pulled = json.loads(db.execute("SELECT last_pull FROM sites WHERE id = ?", (site_id,)).fetchone()[0] or "{}")
+    return known[0] if not pulled.get("error") and ts <= pulled.get("pulled_at", "") else None
+
+
 def save_alerts(site_id: str, alerts: list[dict]) -> list[str]:
     """알림을 넣거나 고치고 이벤트를 '계산함'으로 표시한다 (한 트랜잭션). 돌려주는 값: 새로 생긴 알림 id.
     무시한 알림은 그대로 두되, 시도만 보이던 것에 성공 정황이 생기면 다시 연다."""
     with _db() as db:
         known = {r[0] for r in db.execute("SELECT id FROM alerts WHERE site_id = ?", (site_id,))}
         for a in alerts:
-            commit = db.execute("SELECT commit_sha FROM deploys WHERE site_id = ? AND seen_at <= ? ORDER BY rowid DESC LIMIT 1",
-                                (site_id, a["first_seen"])).fetchone()
             db.execute(
                 "INSERT INTO alerts (id, site_id, rule_id, severity, verdict, verdict_reason_ko, ip, method, path, first_seen, "
                 "last_seen, count, observed, deploy_commit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(id) DO UPDATE SET status = CASE WHEN alerts.verdict = 'attempt' AND "
                 "excluded.verdict != 'attempt' THEN 'open' ELSE alerts.status END, severity = excluded.severity, "
                 "verdict = excluded.verdict, verdict_reason_ko = excluded.verdict_reason_ko, first_seen = excluded.first_seen, "
-                "last_seen = excluded.last_seen, count = excluded.count, observed = excluded.observed",
+                "last_seen = excluded.last_seen, count = excluded.count, observed = excluded.observed, "
+                "path = excluded.path, method = excluded.method",
                 (a["id"], site_id, a["rule_id"], a["severity"], a["verdict"], a["verdict_reason_ko"], a["ip"], a["method"],
                  a["path"], a["first_seen"], a["last_seen"], a["count"], json.dumps(a["observed"], ensure_ascii=False),
-                 commit[0] if commit else None))
+                 _commit_at(db, site_id, a["first_seen"])))
         db.execute("UPDATE sites SET learned_until = COALESCE(learned_until, (SELECT MAX(ts) FROM log_events WHERE site_id = ?)) "
                    "WHERE id = ?", (site_id, site_id))
         db.execute("UPDATE log_events SET detected = 1 WHERE site_id = ? AND detected = 0", (site_id,))
@@ -404,6 +424,12 @@ def list_alerts(site_id: str) -> list[dict]:
     with _db() as db:
         return [{**dict(r), "observed": json.loads(r["observed"])} for r in db.execute(
             "SELECT * FROM alerts WHERE site_id = ? ORDER BY last_seen DESC, id", (site_id,))]
+
+
+def get_alert(alert_id: str) -> dict | None:
+    with _db() as db:
+        row = db.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+        return {**dict(row), "observed": json.loads(row["observed"])} if row else None
 
 
 def set_alert_status(alert_id: str, status: str) -> bool:
