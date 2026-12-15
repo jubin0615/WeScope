@@ -341,3 +341,35 @@ def test_one_pull_stops_at_the_size_seen_by_stat(tmp_path):
     s.source.read = real
     s.pull()
     s.assert_all_once()
+
+
+def test_server_timezone_survives_pulls_without_new_access_lines(tmp_path):
+    """접근 로그에 새 줄이 없는 회차에도 error.log를 같은 서버 시간대(+0900)로 읽는다."""
+    root = tmp_path / "server"
+    (root / "var/log/nginx").mkdir(parents=True)
+    access, error = root / "var/log/nginx/access.log", root / "var/log/nginx/error.log"
+    access.write_text('1.2.3.4 - - [15/Dec/2026:11:40:01 +0900] "GET / HTTP/1.1" 200 1 "-" "ua"\n', "utf-8")
+    error.write_text("2026/12/15 11:40:03 [error] 1#1: *1 a, client: 1.2.3.4\n", "utf-8")
+    site = {"id": "s1", "logs": [{"kind": "access", "path": "/var/log/nginx/access.log"},
+                                 {"kind": "error", "path": "/var/log/nginx/error.log"}]}
+    cursors, stamps = {}, []
+
+    def save(events, cursor, report):
+        stamps.extend(e.ts for e in events if e.kind == "error")
+        cursors[cursor["path"]] = cursor
+    source = LocalSource(str(root))
+    pull.pull_site(source, site, dict(cursors), save)
+    with open(error, "a", encoding="utf-8") as f:
+        f.write("2026/12/15 11:40:04 [error] 1#1: *2 b, client: 1.2.3.4\n")
+    pull.pull_site(source, site, dict(cursors), save)
+    assert stamps == ["2026-12-15T02:40:03+00:00", "2026-12-15T02:40:04+00:00"]
+
+
+def test_error_page_is_not_a_deploy_fingerprint():
+    from wescope.live.deploy import page_hash
+
+    def http(status, body=b'<script src="/app.1.js"></script>'):
+        response = SimpleNamespace(status=status, headers={}, text=lambda: body.decode())
+        return SimpleNamespace(base_url="http://x/", get=lambda url: response)
+    assert page_hash(http(503)) is None and page_hash(http(404)) is None
+    assert page_hash(http(200)) == page_hash(http(200)) and page_hash(http(200)) is not None
