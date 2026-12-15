@@ -120,7 +120,7 @@ WeScope/
 │       │       ├── authz-jwt-no-verify.yml
 │       │       ├── config-cors.yml        # JS 쪽 CORS·쿠키·오류 노출
 │       │       └── llm-flows.yml          # (M3) llm-prompt-injection · llm-output-sink
-│       │   └── logs/                 # 🛠 로그 탐지 규칙 (Sigma 일부 YAML)
+│       │   └── logs/                 # 로그 탐지 규칙 (Sigma 일부 YAML, 설명은 catalog/logs.yml)
 │       │
 │       ├── llm/                  # ChatGPT 수정안 — AI.md 기준 (검사에는 쓰지 않음)
 │       │   ├── __init__.py
@@ -139,13 +139,13 @@ WeScope/
 │       │   ├── checks.py         #   점검 항목 (RULES.md §9), 항목마다 관측(observed) → 판단(verdict)
 │       │   └── deploy.py         #   배포 감지용 첫 화면 지문 page_hash (S3)
 │       │
-│       ├── logs/                 # 운영 로그 관제 (S3: 가져오기·파싱, S4부터 규칙·알림)
+│       ├── logs/                 # 운영 로그 관제 (S3: 가져오기·파싱, S4: 규칙·알림)
 │       │   ├── source.py         #   읽는 곳 인터페이스(stat·read·deploy_commit) + LocalSource(이 PC 파일, 테스트용)
 │       │   ├── ssh.py            #   SSHSource: OpenSSH로 읽기·배포 커밋·[연결 확인] (고정 명령, 개인키 내용 안 읽음)
 │       │   ├── pull.py           #   커서 (inode, offset)부터 새 줄만, 로그 교체 따라잡기 (.1·.1.gz·copytruncate)
 │       │   ├── parse.py          #   access·error·auth·modsec 파서 → LogEvent (쿼리 비밀값 가림)
 │       │   ├── sigma.py          #   Sigma 일부 해석 (RULES.md §10)
-│       │   └── alerts.py         #   묶기 · 판정(attempt / suspected_success) · 알림
+│       │   └── detect.py         #   개수·급증·SSH·ModSecurity 규칙, 묶기 · 판정(attempt / suspected_success)
 │       │
 │       ├── correlate/            # 🛠 배포 커밋 ↔ 검사, 경로 ↔ 라우트, 알림·점검 ↔ 코드 발견
 │       │

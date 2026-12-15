@@ -42,7 +42,7 @@ We-Scope는 **대시보드 하나로 쓰는 로컬 도구**다. 사용자가 터
 ```
 
 - 서버에 프로그램을 깔지 않는다(에이전트 없음). PC가 꺼져 있던 동안의 로그는 다음에 켤 때 교체된 파일까지 읽어 채운다.
-- SSH 개인키 내용은 읽지도 저장하지도 않는다. `ssh -i <경로>`로 경로만 넘기거나 `ssh-agent`를 쓴다. 원격 명령은 고정 목록(로그 읽기, 배포 커밋 읽기)만 쓴다.
+- SSH 개인키 내용은 읽지도 저장하지도 않는다. `ssh -i <경로>`로 경로만 넘기거나 `ssh-agent`를 쓴다. 원격 명령은 고정 목록(로그 읽기, 배포 커밋 읽기, 내 접속 IP 확인)만 쓴다.
 
 ### 1-1. 서버 수명
 
@@ -336,12 +336,13 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 **Deploy** — 배포 감지 기록: `{site_id, seen_at, commit, page_hash}`. `commit`은 `Site.deploy`로 읽은 커밋(모르면 `null`), `page_hash`는 첫 화면의 JS 파일 이름·`ETag`·`Last-Modified`로 만든다. 둘 중 하나가 바뀌면 사이트 점검을 다시 한다. 커밋 자체는 배포가 아니라서 트리거로 쓰지 않는다.
 
-**Alert** — 같은 규칙·IP·경로를 1시간 창 안에서 묶은 알림
+**Alert** — 같은 규칙·IP·경로를 시계의 한 시간마다 하나로 묶은 알림 (14일 보관). `id`는 사이트·규칙·IP·경로·시간대로 정해져서, 나눠 가져오거나 다시 계산해도 같은 알림이다. `route`·`related`·`scan_id`·`version_match`는 S5에서 채운다
 
 | 필드 | 설명 |
 |---|---|
-| `id`, `site_id`, `rule_id`, `severity`, `first_seen`, `last_seen`, `count`, `ip` | 규칙·심각도·기간·횟수·출발지 |
-| `observed` | `{source(access\|error\|auth\|modsec), samples(가린 요청 줄 최대 3개), statuses, bytes}` — 로그에 있는 사실 그대로 |
+| `id`, `site_id`, `rule_id`, `severity`, `first_seen`, `last_seen`, `count`, `ip` | 규칙·심각도·기간·횟수·출발지 (`log-error-spike`는 사이트 전체라 `ip`가 `null`) |
+| `method`, `path` | 공격받은 요청. 개수 규칙처럼 IP로만 묶은 알림과, 한 IP가 한 시간에 경로 20개를 넘긴 나머지는 `null` |
+| `observed` | `{source(access\|error\|auth\|modsec), samples, statuses: {"200": 3}, bytes(가장 큰 응답)}` — 로그에 있는 사실 그대로. `samples`는 가린 요청 줄 `{ts, line}` 최대 3개이고, 응답이 다른 것부터 고른다(2xx · 5xx · 가장 큰 응답) |
 | `verdict` | `attempt` / `suspected_success` / `confirmed` — 로그만으로는 `suspected_success`까지. `confirmed`는 사이트 점검이 내용 서명을 확인한 경우만 |
 | `verdict_reason_ko` | 예: "같은 경로 평소 응답보다 40배 큰 200 응답" |
 | `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 `null`) |
@@ -424,7 +425,8 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | GET | `/api/repos/{id}/site/events?limit=` | 가져온 로그 이벤트 최근 것부터 |
 | 🛠 GET | `/api/sites/{id}` | 최신 점검 결과·알림 목록·관제 범위 |
 | 🛠 GET | `/api/sites/{id}/timeline` | 커밋·검사 → 배포 → 점검 → 알림 → 수정 |
-| 🛠 POST | `/api/alerts/{id}/dismiss` | 알림 무시 (다시 열기는 `DELETE`) |
+| GET | `/api/repos/{id}/site/alerts` | 공격 알림 최근 것부터 (무시한 것 포함, 규칙 설명 포함) |
+| POST/DELETE | `/api/alerts/{id}/dismiss` | 알림 무시 / 다시 열기 |
 
 모든 요청은 Host·Origin을 `127.0.0.1`로 제한하고, 실행마다 발급하는 티켓을 확인한다.
 
@@ -467,14 +469,16 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `DELETE /api/repos/{id}/site` (S1) | `204` | 404 (프로젝트·사이트 없음) |
 | `POST /api/repos/{id}/site/check` (S2) | `202 {"scan_id"}` — 작업 큐에 사이트 점검(같은 프로젝트에 기다리는 점검이 있으면 그것). 진행 단계 `check → organize → save` | 404 (프로젝트·사이트 없음) |
 | `POST /api/repos/{id}/site/ssh-test` (S3) | `{"ok", "results": [{"target", "ok", "message"}]}` — 저장된 설정으로 바로 접속해 본다(작업 큐 아님). 접속 실패도 200 + `ok: false` (호스트 키 없음·바뀜, 로그인 거부, 권한, 시간 초과를 구분한 문장) | 400 (SSH 정보 없음), 404 |
-| `POST /api/repos/{id}/site/pull` (S3) | `202 {"scan_id"}` — 작업 큐에 로그 가져오기. 진행 단계 `pull → deploy`. 새 배포를 감지하면 사이트 점검(`trigger: "deploy"`)을 큐에 더한다 | 400 (SSH 정보·로그 경로 없음), 404 |
+| `POST /api/repos/{id}/site/pull` (S3) | `202 {"scan_id"}` — 작업 큐에 로그 가져오기. 진행 단계 `pull → deploy → detect`. 새 배포를 감지하면 사이트 점검(`trigger: "deploy"`)을 큐에 더한다 | 400 (SSH 정보·로그 경로 없음), 404 |
+| `GET /api/repos/{id}/site/alerts` (S4) | `[Alert + {"rule": {"title_ko", "why_ko", "fix_ko", "avoid_ko", "fix_example", "limitations_ko", "cwe", "asvs"}}]` 최근 것부터 | 404 |
+| `POST`·`DELETE /api/alerts/{id}/dismiss` (S4) | `204` — `status`를 `dismissed`·`open`으로. 무시한 알림도 시도만 보이던 것에 성공 정황이 생기면 다시 열린다 | 404 |
 | `GET /api/repos/{id}/site/events?limit=50` (S3) | `{"total", "events": [LogEvent − site_id]}` 최근 것부터, `limit` 1~200 | 404 |
 
 - **Site**: `{"id", "repo_id", "url", "ssh": {"host", "port", "user", "key_path"} | null, "logs": [{"kind", "path"}], "deploy": {"source", "path"} | null, "created_at", "updated_at", "last_pull": PullSummary | null}` (§4-2)
-- **PullSummary** (S3): `{"pulled_at", "trigger", "error", "new", "broken", "files": [{"path", "kind", "new", "broken", "ignored", "notes", "error"}], "deploy": Deploy | null, "deploy_changed"}` — 접속이 실패하면 `error`에 사유, 커서는 그대로(다음에 이어 읽기)
+- **PullSummary** (S3): `{"pulled_at", "trigger", "error", "new", "broken", "files": [{"path", "kind", "new", "broken", "ignored", "notes", "error"}], "deploy": Deploy | null, "deploy_changed", "alerts"}` (`alerts`는 이번에 새로 생긴 알림 수) — 접속이 실패하면 `error`에 사유, 커서는 그대로(다음에 이어 읽기)
 - **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null, "site": url | null, "last_check": ScanSummary | null}` — `last_scan`은 코드 검사만, `last_check`는 마지막 사이트 점검(S2) — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
 - **ScanSummary**: `{"id", "scanned_at", "trigger", "commit_sha", "baseline", "risk_score", "summary"}`
-- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 사이트 점검이면 `check`→`organize`→`save`, 로그 가져오기면 `pull`→`deploy`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
+- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 사이트 점검이면 `check`→`organize`→`save`, 로그 가져오기면 `pull`→`deploy`→`detect`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
 - SSE는 0.2초마다 **현재 상태**를 보낸다. 빠른 스캔에서는 중간 단계가 생략될 수 있으니 화면은 마지막으로 받은 `stage`만 보여 준다.
 - 작업 큐는 한 번에 1개만 돈다. 서버를 끄면(Ctrl+C) 돌던 스캔은 끝까지 마치고 대기 작업은 버린다.
 
@@ -527,7 +531,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 새 보고서 형식 | `report/`에 Reporter 추가 (ScanResult만 입력) + 내려받기 메뉴 항목 |
 | 새 화면 요소 | `web/`만 수정 (결과 JSON 필드가 충분하면 서버·엔진 수정 없음) |
 | 🛠 새 사이트 점검 항목 | `live/checks/`에 항목 추가 (요청은 공용 `SiteHTTP`로만) + 관측·판단 표본 테스트 |
-| 🛠 새 로그 규칙 | `rules/logs/*.yml`(Sigma 일부) + `bench/logs/`에 공격·정상 표본 |
+| 새 로그 규칙 | `rules/logs/*.yml`(Sigma 일부) + `rules/catalog/logs.yml` 설명 + `standards.yml` 근거 + `tests/fixtures/logs/`의 공격·정상 표본 |
 | 🛠 새 로그 형식 | `logs/parse.py`에 파서 추가 (`kind` 하나) |
 
 ---

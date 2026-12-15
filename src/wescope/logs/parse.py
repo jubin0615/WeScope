@@ -15,7 +15,7 @@ _ACCESS = re.compile(r'(?P<ip>\S+) \S+ (?P<user>\S+) \[(?P<ts>[^\]]+)\] "(?P<req
                      r'(?P<status>\d{3}) (?P<bytes>\d+|-)(?: "(?P<referer>(?:[^"\\]|\\.)*)" "(?P<ua>(?:[^"\\]|\\.)*)")?')
 _REQUEST = re.compile(r"(?P<method>[A-Z]{3,10}) (?P<target>\S+)(?: HTTP/[\d.]+)?")
 _ERROR = re.compile(r"(?P<ts>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] \d+#\d+: (?:\*\d+ )?(?P<message>.*)")
-_ERROR_FIELD = re.compile(r', (client|server|request|upstream|host|referrer): "?([^",]*)"?')
+_ERROR_FIELD = re.compile(r', (client|server|request|upstream|host|referrer): (?:"([^"]*)"|([^",]*))')   # 따옴표 안의 쉼표는 값
 _SYSLOG = re.compile(r"(?:(?P<old>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2})|(?P<iso>\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})))"
                      r" \S+ sshd(?:-session)?\[\d+\]: (?P<message>.*)")
 _SSH = [
@@ -23,8 +23,11 @@ _SSH = [
     ("accepted", re.compile(r"Accepted (?P<method>password|publickey|keyboard-interactive/pam) for (?P<user>\S+) from (?P<ip>\S+)")),
     ("invalid_user", re.compile(r"Invalid user (?P<user>\S*) from (?P<ip>\S+)")),
 ]
-SECRET_KEYS = re.compile(r"(pass(word|wd)?|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|auth|session|sid|jwt|"
-                         r"code|signature|sig|credential)", re.I)
+_REPEATED = re.compile(r"message repeated (\d+) times: \[")      # rsyslog가 같은 줄을 합친 것
+# 붙여 쓴 이름(PHPSESSID·userpass·authkey)도 가린다. 낱말 끝의 pass·sid는 비밀값으로 본다 (inside·passage는 아님)
+_SECRET_PART = re.compile(r"passw|passphrase|passcode|passkey|pwd|secret|token|apikey|accesskey|authkey|oauth|jwt|sigv|"
+                          r"signature|credential|session|(auth|reset|verify|verification|login|invite)code|(pass|sid)$")
+_SECRET_WORDS = {"pass", "pwd", "auth", "authorization", "sid", "code", "sig", "key", "otp"}
 
 
 @dataclass
@@ -43,6 +46,12 @@ class LogEvent:
     extra: dict = field(default_factory=dict)
 
 
+def _secret(key: str) -> bool:
+    """긴 낱말은 어디에 있든, 짧은 낱말은 따로 떨어져 있을 때만. author·postcode까지 가리면 그 칸의 공격을 못 본다."""
+    words = re.findall(r"[A-Z]?[a-z]+|[A-Z]+", key)
+    return bool(_SECRET_PART.search("".join(words).lower())) or any(w.lower() in _SECRET_WORDS for w in words)
+
+
 def mask_query(query: str) -> str:
     """토큰·비밀번호처럼 보이는 키의 값은 ***로. 공격 문자열은 남긴다 (탐지에 필요)."""
     if not query:
@@ -50,9 +59,14 @@ def mask_query(query: str) -> str:
     pairs = parse_qsl(query, keep_blank_values=True)
     if not pairs:
         return query
-    if not any(SECRET_KEYS.search(k) for k, _ in pairs):
+    if not any(_secret(k) for k, _ in pairs):
         return query                  # 바꿀 것이 없으면 원문 그대로 (인코딩 차이를 만들지 않게)
-    return urlencode([(k, "***" if SECRET_KEYS.search(k) else v) for k, v in pairs], safe="/:'\"<>()*;,=")
+    return urlencode([(k, "***" if _secret(k) else v) for k, v in pairs], safe="/:'\"<>()*;,=")
+
+
+def _mask_url(url: str | None) -> str | None:
+    base, mark, query = (url or "").partition("?")
+    return base + mark + mask_query(query) if url else None
 
 
 def _unescape(value: str | None) -> str | None:
@@ -83,7 +97,7 @@ def access(line: str, site_id: str) -> LogEvent | None:
     return LogEvent(site_id, "access", _utc(ts), ip=m["ip"], method=method, path=path[:2000] or None,
                     query=mask_query(query)[:2000] or None, status=int(m["status"]),
                     bytes=None if m["bytes"] == "-" else int(m["bytes"]),
-                    ua=_field(m["ua"], 500), referer=_field(m["referer"], 500))
+                    ua=_field(m["ua"], 500), referer=_mask_url(_field(m["referer"], 500)))
 
 
 def error(line: str, site_id: str, tz=timezone.utc) -> LogEvent | None:
@@ -92,7 +106,7 @@ def error(line: str, site_id: str, tz=timezone.utc) -> LogEvent | None:
     if not m:
         return None
     ts = datetime.strptime(m["ts"], "%Y/%m/%d %H:%M:%S").replace(tzinfo=tz)
-    fields = dict(_ERROR_FIELD.findall(m["message"]))
+    fields = {name: quoted or bare for name, quoted, bare in _ERROR_FIELD.findall(m["message"])}
     message = _ERROR_FIELD.split(m["message"], 1)[0][:500]
     method = path = query = None
     if r := _REQUEST.fullmatch(fields.get("request", "")):
@@ -116,8 +130,10 @@ def auth(line: str, site_id: str, tz=timezone.utc, now: datetime | None = None) 
         # shortcut: 서버 시간대는 접근 로그에서 알아낸다. 접근 로그를 등록하지 않으면 UTC로 봐서 몇 시간 어긋날 수 있다
     for result, pattern in _SSH:
         if s := pattern.search(m["message"]):
-            return LogEvent(site_id, "auth", _utc(ts), ip=s["ip"],
-                            extra={"result": result, "user": s["user"][:64], "method": s.groupdict().get("method")})
+            extra = {"result": result, "user": s["user"][:64], "method": s.groupdict().get("method")}
+            if repeated := _REPEATED.match(m["message"]):
+                extra["repeat"] = int(repeated[1])
+            return LogEvent(site_id, "auth", _utc(ts), ip=s["ip"], extra=extra)
     return IGNORED
 
 

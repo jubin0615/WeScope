@@ -1,0 +1,12 @@
+title: OS command injection pattern in path or query
+id: log-cmd-injection
+logsource: {category: webserver}
+detection:
+  selection_query:
+    cs-uri-query|re: &patterns
+      - '(?i)(;|\||&&|`|\$\(|\n)\s*(/\w+)*/?(cat|ls|curl|wget|nc|ping|rm|sleep|python3?|perl|bash|sh)\s+[-/\w.]'
+      - '(?i)(;|\||&&|`|\$\(|\n)\s*(/\w+)*/?(id|whoami|uname|ifconfig|env|ls)\s*($|[;|&`)\s])'
+      - '(?i)/bin/(ba|z|da)?sh\b'
+  selection_path:
+    cs-uri-stem|re: *patterns
+  condition: 1 of selection_*

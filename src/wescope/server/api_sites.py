@@ -14,8 +14,10 @@ from wescope.logs.source import SourceError
 from wescope.logs.ssh import HOST, SERVER_PATH, USER, SSHSource
 from wescope.server.api_repos import get_or_404
 from wescope.store import history
+from wescope.taxonomy import catalog
 
 router = APIRouter(prefix="/api")
+RULE_TEXT = ("title_ko", "why_ko", "fix_ko", "avoid_ko", "fix_example", "limitations_ko", "cwe", "asvs")
 source_for = SSHSource            # 테스트가 가짜 SSH로 바꾼다 (pytest는 실제 SSH에 접속하지 않는다)
 
 
@@ -111,6 +113,34 @@ def site_events(repo_id: str, limit: int = 50):
         raise HTTPException(404, "등록된 사이트가 없어요")
     return {"total": history.count_events(site["id"]),
             "events": history.recent_events(site["id"], max(1, min(limit, 200)))}
+
+
+@router.get("/repos/{repo_id}/site/alerts")
+def site_alerts(repo_id: str):
+    """공격 알림 최근 것부터 (14일 보관, 무시한 것 포함). 규칙 설명을 붙여 준다."""
+    get_or_404(repo_id)
+    site = history.get_site(repo_id)
+    if site is None:
+        raise HTTPException(404, "등록된 사이트가 없어요")
+    known = catalog.rules()
+    return [{**a, "rule": {k: known[a["rule_id"]][k] for k in RULE_TEXT}}
+            for a in history.list_alerts(site["id"]) if a["rule_id"] in known]
+
+
+@router.post("/alerts/{alert_id}/dismiss", status_code=204)
+def dismiss_alert(alert_id: str):
+    return _set_alert(alert_id, "dismissed")
+
+
+@router.delete("/alerts/{alert_id}/dismiss", status_code=204)
+def reopen_alert(alert_id: str):
+    return _set_alert(alert_id, "open")
+
+
+def _set_alert(alert_id: str, status: str) -> Response:
+    if not history.set_alert_status(alert_id, status):
+        raise HTTPException(404, "알림을 찾을 수 없어요")
+    return Response(status_code=204)
 
 
 @router.delete("/repos/{repo_id}/site", status_code=204)

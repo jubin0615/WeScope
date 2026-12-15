@@ -1,0 +1,12 @@
+title: Known scanner User-Agent
+name: scanner_ua
+logsource: {category: webserver}
+detection:
+  selection:
+    c-useragent|contains: [sqlmap, nikto, nuclei, zaproxy, owasp zap, ffuf, fuzz faster, gobuster, dirbuster, feroxbuster,
+                           wpscan, masscan, nmap scripting engine, acunetix, nessus, commix, xsstrike, dalfox, hydra]
+  condition: selection
+---
+title: Known scanner from one IP
+id: log-scanner-ua
+correlation: {type: event_count, rules: [scanner_ua], group-by: [c-ip], timespan: 1h, condition: {gte: 1}}

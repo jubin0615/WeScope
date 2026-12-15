@@ -1,0 +1,11 @@
+title: Failed SSH login
+name: ssh_failed
+logsource: {service: sshd}
+detection:
+  selection:
+    result: [failed, invalid_user]
+  condition: selection
+---
+title: Many failed SSH logins from one IP
+id: log-ssh-brute-force
+correlation: {type: event_count, rules: [ssh_failed], group-by: [c-ip], timespan: 10m, condition: {gte: 10}}

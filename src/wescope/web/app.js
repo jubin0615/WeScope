@@ -21,7 +21,7 @@ const EMPTY = {
 };
 
 const state = {
-  repos: [], repoId: null, result: null, live: null, site: null, liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
+  repos: [], repoId: null, result: null, live: null, site: null, alerts: [], liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
   names: { owasp: {}, rules: {}, basis: {}, standards: null },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
   settings: { theme: "system" },   // GET /api/settings
@@ -87,6 +87,12 @@ function liveView() {
   renderSitePanel(pane, { api, repo: repo(), site: state.site, result: state.live, job: siteJob, failed: state.liveFailed,
     logsFailed: state.logsFailed, busy: Boolean(job || state.offline), onCheck: () => guard(checkSite),
     onPull: pullLogs,   // 패널이 오류를 그 자리에 보인다
+    alerts: state.alerts, setAlert: async (id, dismissed) => {
+      const repoId = state.repoId;
+      await api(`/api/alerts/${id}/dismiss`, { method: dismissed ? "POST" : "DELETE" });
+      const alerts = await api(`/api/repos/${repoId}/site/alerts`);
+      if (state.repoId === repoId) { state.alerts = alerts; render(); }
+    },
     onSaved: (saved, check, quiet) => guard(async () => {   // quiet: 연결 확인 결과를 지우지 않게 다시 그리지 않는다
       state.site = saved;
       state.repos = await api("/api/repos");
@@ -235,9 +241,14 @@ async function loadResult() {
   const id = state.repoId;
   const last = repo()?.last_scan;
   const check = repo()?.last_check;
-  const [result, ignores, live, site] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {},
-    check ? api(`/api/scans/${check.id}`) : null, id ? api(`/api/repos/${id}/site`) : null]);
-  if (state.repoId === id) Object.assign(state, { result, ignores, live, site });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
+  const [result, ignores, live, [site, alerts]] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {},
+    check ? api(`/api/scans/${check.id}`) : null, id ? loadSite(id) : [null, []]]);
+  if (state.repoId === id) Object.assign(state, { result, ignores, live, site, alerts });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
+}
+
+async function loadSite(repoId) {
+  const site = await api(`/api/repos/${repoId}/site`);
+  return [site, site ? await api(`/api/repos/${repoId}/site/alerts`) : []];
 }
 
 const loadIgnores = async (repoId) =>

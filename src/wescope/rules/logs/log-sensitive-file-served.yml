@@ -1,0 +1,15 @@
+title: Sensitive file served with success status
+id: log-sensitive-file-served
+logsource: {category: webserver}
+detection:
+  selection:
+    cs-method: GET
+    sc-status: [200, 206]
+    cs-uri-stem|re:
+      - '(?i)/\.env(\.[\w-]+)*$'
+      - '(?i)/\.(git|svn|hg|aws|ssh)/'
+      - '(?i)/(\.htpasswd|\.npmrc|\.netrc|id_rsa|wp-config\.php\.\w+)$'
+      - '(?i)\.(sql|sqlite3?|bak|pem)(\.gz|\.zip)?$'
+  filter:
+    cs-uri-stem|re: '(?i)/\.env\.(example|sample|template)$'
+  condition: selection and not filter
