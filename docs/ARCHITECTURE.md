@@ -233,7 +233,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 필드 | 설명 |
 |---|---|
 | `root` | 스냅샷 임시 폴더 경로 (검사 대상 원본이 아님) |
-| `source` | 종류(`folder` / `github`), 원래 경로 또는 URL, Git 여부, 커밋 SHA·브랜치(있으면), `dirty`(추적하는 파일에 커밋하지 않은 변경이 있었는지) |
+| `source` | 종류(`folder` / `github`), 원래 경로 또는 URL, Git 여부, 커밋 SHA·브랜치(있으면), `dirty`(커밋하지 않은 변경이나 커밋에 없는 코드 파일이 함께 검사됐는지) |
 | `files` | 텍스트 파일 상대 경로 목록 (Track A) |
 | `all_files` | 전체 파일 경로 (Track B) |
 | `ignore` | `.gitignore`·`.wescopeignore` 매처 (Track C) |
@@ -285,7 +285,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 |---|---|
 | `schema_version` | `1` |
 | `scan_id`, `scanned_at`, `trigger` | 식별·시각·`manual`([다시 스캔]) / `hook`(커밋 자동 검사) |
-| `source` | `folder` / `github`, 경로 또는 URL, Git 여부, 커밋·브랜치·`dirty`(커밋하지 않은 변경) |
+| `source` | `folder` / `github`, 경로 또는 URL, Git 여부, 커밋·브랜치·`dirty`(커밋하지 않은 변경·코드 파일) |
 | `repo`, `commit`, `baseline_scan` | 대상, 커밋(있으면), 비교 기준이 된 직전 검사 |
 | `profile` | 앱 프로파일 요약 |
 | `analyzers` | Analyzer별 status·소요 시간·사유 |
@@ -296,7 +296,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 예전 결과의 `ai`·`ai_coverage`(최상위)·`triage`(발견)는 ChatGPT 분석을 없앤 뒤(2026-12-12) 읽을 때 버린다. 키를 빼기만 해서 `schema_version`은 그대로 1이다.
 
-`profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown}`. 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
+`profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown, methods_guessed(메서드를 제한하지 않은 Django 함수 뷰처럼 다른 메서드도 받을 수 있음)}`. 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
 
 ### 4-2. 사이트·로그 형식 (S1 확정)
 
@@ -341,14 +341,14 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 필드 | 설명 |
 |---|---|
 | `id`, `site_id`, `rule_id`, `severity`, `first_seen`, `last_seen`, `count`, `ip` | 규칙·심각도·기간·횟수·출발지 (`log-error-spike`는 사이트 전체라 `ip`가 `null`) |
-| `method`, `path` | 공격받은 요청. IP로만 묶는 개수 규칙은 한 경로에만 몰렸을 때 그 경로, 여러 경로면 `null`. 한 IP가 한 시간에 경로 20개를 넘긴 나머지도 `null` |
+| `method`, `path` | 공격받은 요청. IP로만 묶는 개수 규칙은 한 경로에만 몰렸을 때 그 경로, 여러 경로면 `null`. 한 IP가 한 시간에 경로 20개를 넘긴 나머지도 `null`. `method`는 여러 메서드가 섞였으면 `null` |
 | `observed` | `{source(access\|error\|auth\|modsec), samples, statuses: {"200": 3}, bytes(가장 큰 응답)}` — 로그에 있는 사실 그대로. `samples`는 가린 요청 줄 `{ts, line}` 최대 3개이고, 응답이 다른 것부터 고른다(2xx · 5xx · 가장 큰 응답) |
 | `verdict` | `attempt` / `suspected_success` / `confirmed` — 로그만으로는 `suspected_success`까지. `confirmed`는 사이트 점검이 내용 서명을 확인한 경우만 |
 | `verdict_reason_ko` | 예: "같은 경로 평소 응답보다 40배 큰 200 응답" |
 | `deploy_commit` | 알림 당시 서버에 배포된 커밋 (모르면 `null`). 배포는 로그를 가져올 때 알아채므로, 마지막 확인과 이번 확인 사이에 커밋이 바뀌었으면 그 사이의 알림은 `null` |
 | `scan_id`, `scan_commit` | 코드 연결에 쓴 검사와 그 커밋. 배포 커밋을 검사한 결과, 없으면 최신 검사. 코드 검사가 없거나 라우트를 모으지 않은 예전 결과뿐이면 `null` |
 | `version_match` | 그 검사의 커밋 = 배포 커밋이고 커밋하지 않은 변경이 없었으면(`source.dirty: false`) `true`, 다르면 `false`("배포된 코드와 검사한 코드가 달라요"), 배포 커밋을 모르거나 커밋하지 않은 변경을 검사했으면 `null` |
-| `route` | 매칭한 라우트 `{file, line, function, label, prefix_unknown}` (`profile.routes`에서 가장 구체적인 것). 맞는 것이 없거나 서로 다른 파일의 라우트가 똑같이 맞으면 `null` |
+| `route` | 매칭한 라우트 `{file, line, function, label, prefix_unknown}` (`profile.routes`에서 가장 구체적인 것). 맞는 것이 없거나, 그 메서드를 받는 라우트가 없거나, 서로 다른 파일의 라우트가 똑같이 맞으면 `null` |
 | `related` | 핸들러 함수 안의 열린 코드 발견 `[{fingerprint, rule_id, title_ko, severity, file, line, same_kind}]`. 알림과 같은 종류(`same_kind`, RULES.md §10 대응표)가 앞 |
 | `status` | `open` / `dismissed` (사용자가 [무시]). We-Scope는 알림을 "해결됨"으로 판정하지 않는다 |
 

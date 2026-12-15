@@ -218,6 +218,7 @@ def detect(site_id: str, events: list[dict], past: Past, *, since_hour: str = ""
     alerts = []
     for alert_id, (rule_id, ip, path, group) in grouped(site_id, events, past, since_hour=since_hour, disabled=disabled).items():
         verdict, severity, reason = judge(rule_id, group, past)
+        methods = {"GET" if e["method"] == "HEAD" else e["method"] for e in group}
         statuses = defaultdict(int)
         for event in group:
             if event["status"]:
@@ -225,7 +226,7 @@ def detect(site_id: str, events: list[dict], past: Past, *, since_hour: str = ""
         alerts.append({
             "id": alert_id, "rule_id": rule_id, "severity": severity,
             "verdict": verdict, "verdict_reason_ko": reason, "ip": ip, "path": path,
-            "method": group[0]["method"] if path else None, "first_seen": group[0]["ts"], "last_seen": group[-1]["ts"],
+            "method": group[0]["method"] if path and len(methods) == 1 else None, "first_seen": group[0]["ts"], "last_seen": group[-1]["ts"],
             "count": sum(map(_weight, group)),
             "observed": {"source": group[0]["kind"], "samples": samples(group), "statuses": dict(statuses),
                          "bytes": max((e["bytes"] for e in group if e["bytes"]), default=None)}})

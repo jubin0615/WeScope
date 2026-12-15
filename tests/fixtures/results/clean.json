@@ -32,7 +32,8 @@
           34
         ],
         "function": "search",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -46,7 +47,8 @@
           41
         ],
         "function": "get_order",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -60,7 +62,8 @@
           50
         ],
         "function": "delete_user",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -74,7 +77,8 @@
           58
         ],
         "function": "add_comment",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -88,7 +92,8 @@
           64
         ],
         "function": "ping",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -102,7 +107,8 @@
           69
         ],
         "function": "files",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -116,7 +122,8 @@
           74
         ],
         "function": "preview",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -130,7 +137,8 @@
           84
         ],
         "function": "login",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -144,7 +152,8 @@
           89
         ],
         "function": "go_next",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -158,7 +167,8 @@
           30
         ],
         "function": "GET /api/orders/:id",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -172,7 +182,8 @@
           35
         ],
         "function": "DELETE /admin/users/:id",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -186,7 +197,8 @@
           40
         ],
         "function": "POST /api/posts",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -200,7 +212,8 @@
           45
         ],
         "function": "GET /api/search",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -214,7 +227,8 @@
           49
         ],
         "function": "GET /api/ping",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -228,7 +242,8 @@
           53
         ],
         "function": "GET /welcome",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -242,7 +257,8 @@
           57
         ],
         "function": "GET /me",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -256,7 +272,8 @@
           65
         ],
         "function": "POST /login",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -270,7 +287,8 @@
           16
         ],
         "function": "OrderAPI.delete",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -284,7 +302,8 @@
           24
         ],
         "function": "StaffUserAPI.delete",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -298,7 +317,8 @@
           31
         ],
         "function": "order_note",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -312,7 +332,8 @@
           17
         ],
         "function": "OrderDetailView.retrieve",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -326,7 +347,8 @@
           25
         ],
         "function": "CommentDeleteView.destroy",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -340,7 +362,8 @@
           32
         ],
         "function": "OrderUpdateAPI.destroy",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -354,7 +377,8 @@
           32
         ],
         "function": "OrderUpdateAPI.retrieve",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -368,7 +392,8 @@
           32
         ],
         "function": "OrderUpdateAPI.partial_update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -382,7 +407,8 @@
           32
         ],
         "function": "OrderUpdateAPI.update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -396,7 +422,8 @@
           38
         ],
         "function": "OrderViewSet.list",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -410,7 +437,8 @@
           38
         ],
         "function": "OrderViewSet.create",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -424,7 +452,8 @@
           38
         ],
         "function": "OrderViewSet.destroy",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -438,7 +467,8 @@
           38
         ],
         "function": "OrderViewSet.retrieve",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -452,7 +482,8 @@
           38
         ],
         "function": "OrderViewSet.partial_update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -466,7 +497,8 @@
           38
         ],
         "function": "OrderViewSet.update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -480,7 +512,8 @@
           43
         ],
         "function": "UserViewSet.list",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -494,7 +527,8 @@
           43
         ],
         "function": "UserViewSet.create",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -508,7 +542,8 @@
           43
         ],
         "function": "UserViewSet.destroy",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -522,7 +557,8 @@
           43
         ],
         "function": "UserViewSet.retrieve",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -536,7 +572,8 @@
           43
         ],
         "function": "UserViewSet.partial_update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -550,7 +587,8 @@
           43
         ],
         "function": "UserViewSet.update",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -564,7 +602,8 @@
           51
         ],
         "function": "CommentImportViewSet.bulk",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -578,7 +617,8 @@
           33
         ],
         "function": "search",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -592,7 +632,8 @@
           38
         ],
         "function": "product",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -606,7 +647,8 @@
           43
         ],
         "function": "cheap",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -620,7 +662,8 @@
           48
         ],
         "function": "greet",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -635,7 +678,8 @@
           52
         ],
         "function": "bio",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -650,7 +694,8 @@
           58
         ],
         "function": "ping",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -664,7 +709,8 @@
           64
         ],
         "function": "read_file",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -678,7 +724,8 @@
           69
         ],
         "function": "preview",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -692,7 +739,8 @@
           76
         ],
         "function": "go_next",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -706,7 +754,8 @@
           81
         ],
         "function": "load_cart",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -721,7 +770,8 @@
           88
         ],
         "function": "upload",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -735,7 +785,8 @@
           94
         ],
         "function": "order_detail",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -749,7 +800,8 @@
           101
         ],
         "function": "add_comment",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -763,7 +815,8 @@
           106
         ],
         "function": "staff_list",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -777,7 +830,8 @@
           106
         ],
         "function": "staff_list",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": true
       },
       {
         "methods": [
@@ -791,7 +845,8 @@
           114
         ],
         "function": "change_email",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -805,7 +860,8 @@
           120
         ],
         "function": "stripe_webhook",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -819,7 +875,8 @@
           128
         ],
         "function": "UserDeleteView.post",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       }
     ]
   },

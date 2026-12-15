@@ -28,7 +28,7 @@ export function versionNote(alert) {
   if (alert.version_match === false) {
     return `배포된 코드(${short(alert.deploy_commit)})와 검사한 코드(${short(alert.scan_commit)})가 달라요. 줄 번호가 다를 수 있어요`;
   }
-  return alert.deploy_commit ? "커밋하지 않은 변경이 있던 검사이거나 커밋을 알 수 없는 검사라, 배포된 코드와 같은지 알 수 없어요"
+  return alert.deploy_commit ? "커밋에 없는 변경이나 코드 파일까지 함께 검사한 결과라, 배포된 코드와 같은지 알 수 없어요"
     : "공격 때 배포된 커밋을 몰라 최신 검사와 이었어요. 줄 번호가 다를 수 있어요";
 }
 
@@ -38,7 +38,7 @@ function codeLink(alert, { inLatest, openCode }) {
   const title = h("strong", { textContent: "코드 위치 " });
   if (!alert.scan_id) return h("p", {}, title, "코드를 다시 스캔하면 이 경로를 처리하는 코드를 찾아 드려요");
   const { route, related } = alert;
-  if (!route) return h("p", {}, title, h("span", { className: "muted", textContent: "이 경로를 처리하는 코드를 찾지 못했어요 (정적 파일이나 없는 주소일 수 있어요)" }));
+  if (!route) return h("p", {}, title, h("span", { className: "muted", textContent: "이 요청을 처리하는 코드를 하나로 정하지 못했어요 (정적 파일·없는 주소이거나, 앱이 받지 않는 방식(GET·POST 등)의 요청일 수 있어요)" }));
   return h("div", { className: "alert-code" },
     h("p", {}, title, h("span", { className: "mono", textContent: `${route.file}:${route.line} ${route.function}` }),
       h("span", { className: "muted", textContent: ` · ${route.label}${route.prefix_unknown ? " (앞부분 주소를 정하지 못해 끝부분만 맞춰 봤어요)" : ""}` })),

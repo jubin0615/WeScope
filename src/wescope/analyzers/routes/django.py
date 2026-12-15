@@ -98,8 +98,9 @@ def routes(files: dict[str, tuple[str, ast.Module]]) -> list[Route]:
             text = files[file][0]
             guards = login + ([drf_default] if any(_name(d) == "api_view" for d in node.decorator_list)
                               and not any(_name(d) == "permission_classes" for d in node.decorator_list) else [])
-            found.append(_route(file, text, node, _methods(node, ast.get_source_segment(text, node) or ""), url,
-                                node.name, guards))
+            methods, guessed = _methods(node, ast.get_source_segment(text, node) or "")
+            found.append(_route(file, text, node, methods, url, node.name, guards))
+            found[-1].methods_guessed = guessed
     return found
 
 
@@ -252,19 +253,19 @@ def _login_middleware(files) -> bool:
     return False
 
 
-def _methods(node, body: str) -> list[str]:
-    """함수 view는 모든 메서드를 받는다. 제한 데코레이터가 없으면 본문에서 다루는 메서드를 추정한다."""
+def _methods(node, body: str) -> tuple[list[str], bool]:
+    """(메서드, 추정인지). 함수 view는 모든 메서드를 받는다. 제한 데코레이터가 없으면 본문에서 다루는 메서드를 추정한다."""
     for deco in node.decorator_list:
         name = _name(deco)
         if name in _ONLY:
-            return _ONLY[name]
+            return _ONLY[name], False
         if name in ("require_http_methods", "api_view") and isinstance(deco, ast.Call) and deco.args \
                 and isinstance(deco.args[0], (ast.List, ast.Tuple)):
-            return sorted({e.value.upper() for e in deco.args[0].elts if _str(e)})
+            return sorted({e.value.upper() for e in deco.args[0].elts if _str(e)}), False
     found = {"GET"} | {m.upper() for m in re.findall(r"request\.method\s*==\s*['\"](\w+)['\"]", body)}
     if re.search(r"request\.(POST|FILES|body)\b", body):
         found.add("POST")
-    return sorted(found)
+    return sorted(found), True
 
 
 def _module_file(files, module):

@@ -142,9 +142,10 @@ def _past(site_id: str) -> Past:
 
 
 def alert_events(alert: dict) -> list[dict]:
-    """[이 알림의 요청 전체 보기]: 알림에 든 로그 줄을 시각 순으로. 알림을 만들 때와 같은 계산으로 다시 찾는다."""
+    """[이 알림의 요청 전체 보기]: 알림에 든 로그 줄을 시각 순으로. 알림을 만들 때와 같은 계산으로 다시 찾는다.
+    앞뒤 한 시간씩 더 읽는다: 정각에 걸친 개수 규칙은 다음 시간대의 줄까지 합쳐져야 조건을 채운다 (timespan은 1시간 이하)."""
     hour = datetime.fromisoformat(alert["first_seen"]).replace(minute=0, second=0)
-    events = history.events_since(alert["site_id"], (hour - timedelta(hours=1)).isoformat(), (hour + timedelta(hours=1)).isoformat())
+    events = history.events_since(alert["site_id"], (hour - timedelta(hours=1)).isoformat(), (hour + timedelta(hours=2)).isoformat())
     found = grouped(alert["site_id"], events, _past(alert["site_id"]), since_hour=hour.isoformat()[:13])
     return found[alert["id"]][3] if alert["id"] in found else []
 

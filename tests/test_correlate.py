@@ -17,9 +17,9 @@ from wescope.store import history, results
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def route(path, file="app.py", methods=("GET",), function=None, unknown=False, line=1):
+def route(path, file="app.py", methods=("GET",), function=None, unknown=False, line=1, guessed=False):
     return {"methods": list(methods), "path": path, "file": file, "line": line, "span": [line, line + 5],
-            "function": function or path, "prefix_unknown": unknown}
+            "function": function or path, "prefix_unknown": unknown, "methods_guessed": guessed}
 
 
 def found(routes, path, method="GET"):
@@ -62,6 +62,16 @@ def test_most_specific_route_wins():
     assert Routes(both).match("/a", "HEAD")["function"] == "read"
 
 
+def test_route_that_rejects_the_method_is_not_the_handler():
+    get, post = route("/search", function="read"), route("/search", methods=["POST"], function="write")
+    assert Routes([get]).match("/search", "POST") is None                   # 앱이 405로 거절해 함수가 실행되지 않는다
+    assert Routes([route("/<path:p>", methods=["POST"]), get]).match("/search", "POST")["path"] == "/<path:p>"
+    django = route("/search", "views.py", function="view", guessed=True)     # 제한이 없는 Django 함수 뷰는 POST도 받는다
+    assert Routes([django]).match("/search", "POST")["function"] == "view"
+    assert Routes([get]).match("/search", None)["function"] == "read"       # 메서드가 섞인 알림은 경로만 본다
+    assert Routes([get, post]).match("/search", None) is None
+
+
 def test_unknown_prefix_matches_the_end_and_comes_last():
     routes = [route("/users/:id", "a.js", unknown=True)]
     assert found(routes, "/api/v2/users/3") == "/users/:id"
@@ -81,20 +91,29 @@ def test_long_path_is_fast():
     assert time.perf_counter() - started < 2
 
 
+def test_methods_the_analyzer_cannot_read_are_marked(tmp_path):
+    (tmp_path / "app.py").write_text("from flask import Flask\napp = Flask(__name__)\nM = ['POST']\n"
+                                     "@app.route('/a', methods=M)\ndef a():\n    return ''\n"
+                                     "@app.route('/b', methods=['POST'])\ndef b():\n    return ''\n", "utf-8")
+    routes = scan.run_scan(Target("folder", str(tmp_path))).profile["routes"]
+    assert {r["path"]: r["methods_guessed"] for r in routes} == {"/a": True, "/b": False}
+    assert Routes(routes).match("/a", "POST")["function"] == "a"
+
+
 # 실제 라우트 분석기가 만든 목록으로: 요청 → 처리하는 함수 (목표 90% 이상, 지금은 전부)
 REQUESTS = {
     "vuln_flask": [
         ("GET", "/search", "search"), ("GET", "/orders/7", "get_order"), ("DELETE", "/admin/users/3", "delete_user"),
         ("POST", "/comments", "add_comment"), ("GET", "/ping", "ping"), ("GET", "/files", "files"), ("GET", "/preview", "preview"),
         ("POST", "/import", "import_data"), ("POST", "/login", "login"), ("GET", "/next", "go_next"),
-        ("GET", "/.env", None), ("GET", "/wp-login.php", None), ("GET", "/static/app.js", None)],
+        ("POST", "/search", None), ("GET", "/login", None), ("GET", "/.env", None), ("GET", "/wp-login.php", None), ("GET", "/static/app.js", None)],
     "vuln_express": [
         ("GET", "/api/orders/5", "GET /api/orders/:id"), ("DELETE", "/admin/users/5", "DELETE /admin/users/:id"),
         ("GET", "/api/search", "GET /api/search"), ("POST", "/login", "POST /login"), ("GET", "/nope", None)],
     "vuln_django": [
         ("GET", "/shop/search/", "search"), ("GET", "/shop/products/red-shoes/", "product"), ("GET", "/shop/orders/3/", "order_detail"),
         ("GET", "/shop/api/v2/orders/3/", "OrderUpdateAPI.retrieve"), ("PATCH", "/shop/api/v2/orders/3/", "OrderUpdateAPI.partial_update"),
-        ("POST", "/shop/ping/", "ping"), ("GET", "/search/", None)],
+        ("POST", "/shop/ping/", "ping"), ("POST", "/shop/search/", "search"), ("GET", "/shop/comments/", None), ("GET", "/search/", None)],
 }
 
 
@@ -188,6 +207,18 @@ def test_only_dirty_scan_of_the_deployed_commit_is_unsure(shop):
     assert linked["scan_id"] == result.scan_id and linked["version_match"] is None
 
 
+@pytest.mark.parametrize("name, ignore, dirty", [("admin.py", "", True), ("admin.py", "admin.py", True), ("memo.txt", "", False)])
+def test_code_outside_the_commit_is_not_the_deployed_code(shop, name, ignore, dirty):
+    """커밋에 없는 코드 파일도 검사 결과에 들어가므로 배포된 코드와 같다고 하지 않는다. 메모 같은 파일은 상관없다."""
+    folder, repo, _ = shop
+    if ignore:
+        (folder / ".git" / "info" / "exclude").write_text(ignore, "utf-8")
+    (folder / name).write_text("x = 1\n", "utf-8")
+    result = scan.scan_repo(repo)
+    assert result.source["dirty"] is dirty
+    assert link(repo, deploy_commit=result.commit)["version_match"] is (None if dirty else True)
+
+
 def test_old_result_without_routes_is_skipped(shop):
     _, repo, _ = shop
     result = scan.scan_repo(repo)
@@ -246,6 +277,27 @@ def test_all_requests_of_an_alert(shop):
     first = min(history.list_alerts(site), key=lambda a: a["first_seen"])
     events = scan.alert_events(first)
     assert [e["query"] for e in events] == [attack.format(i).partition("?")[2] for i in range(5)] and first["count"] == 5
+
+
+def test_requests_of_a_burst_across_the_hour(shop):
+    """정각에 걸친 로그인 시도: 앞 시간대의 5건은 뒤의 5건과 합쳐져야 조건을 채운다."""
+    _, _, site = shop
+    rows = [vars(parse.LogEvent(site, "access", at(2400 + s), ip="198.51.100.23", method="POST", path="/login", status=401, bytes=1))
+            for s in (-50, -40, -30, -20, -10, 0, 10, 20, 30, 40)]          # 2400초 뒤가 정각
+    history.save_log_batch(site, rows, {"kind": "access", "path": "/a", "inode": 1, "offset": 1, "last_ts": None})
+    scan.detect_alerts({"id": site})
+    alerts = history.list_alerts(site)
+    assert [a["count"] for a in alerts] == [5, 5]
+    assert [len(scan.alert_events(a)) for a in alerts] == [5, 5]
+
+
+def test_alert_with_mixed_methods_has_no_single_method(shop):
+    _, _, site = shop
+    rows = [vars(parse.LogEvent(site, "access", at(s), ip="198.51.100.23", method=m, path=p, query="q=<script>", status=200, bytes=1))
+            for s, m, p in ((0, "GET", "/a"), (1, "POST", "/a"), (2, "GET", "/b"), (3, "HEAD", "/b"))]
+    history.save_log_batch(site, rows, {"kind": "access", "path": "/a", "inode": 1, "offset": 1, "last_ts": None})
+    scan.detect_alerts({"id": site})
+    assert {a["path"]: a["method"] for a in history.list_alerts(site)} == {"/a": None, "/b": "GET"}
 
 
 def test_timeline_and_api(shop):

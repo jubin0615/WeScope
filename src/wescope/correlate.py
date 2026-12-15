@@ -62,7 +62,8 @@ class Routes:
         self._routes = [(r, *route_pattern(r)) for r in routes]
 
     def match(self, path: str, method: str | None) -> dict | None:
-        """가장 구체적인 라우트. 접두어를 모르는 라우트는 끝부분만 맞춰 보고 맨 나중에 쓴다.
+        """이 요청을 처리하는 가장 구체적인 라우트. 그 메서드를 받지 않는 라우트는 실행되지 않으므로(405) 뺀다.
+        method가 None이면(알림에 여러 메서드가 섞임) 경로만 보고, 함수가 여럿이면 고르지 않는다. 접두어를 모르는 라우트는 끝부분만 맞춰 보고 맨 나중에 쓴다.
         서로 다른 파일의 라우트가 똑같이 맞으면 어느 쪽인지 알 수 없으므로 잇지 않는다."""
         path = re.sub(r"/+", "/", "/" + unquote(path)[:MAX_PATH])
         method = "GET" if method == "HEAD" else method
@@ -70,13 +71,15 @@ class Routes:
         for route, pattern, ranks in self._routes:
             if route["prefix_unknown"] and not re.search(r"\w", re.sub(_TOKEN, lambda m: m["text"] or "", route["path"])):
                 continue                                                # 글자가 없는 끝부분(/<id>)은 무엇에나 맞는다
-            if pattern.fullmatch(path):
-                found.append(((route["prefix_unknown"], method not in route["methods"], ranks), route))
+            listed = method is None or method in route["methods"]
+            if (listed or route.get("methods_guessed")) and pattern.fullmatch(path):
+                found.append(((route["prefix_unknown"], not listed, ranks), route))
         if not found:
             return None
         best = min(key for key, _ in found)
         tied = [route for key, route in found if key == best]
-        return tied[0] if len({r["file"] for r in tied}) == 1 else None
+        same = {(r["file"], r["function"] if method is None else None) for r in tied}
+        return tied[0] if len(same) == 1 else None
 
 
 def _same_commit(a: str | None, b: str | None) -> bool:
