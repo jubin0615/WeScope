@@ -283,4 +283,9 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 .alert > summary, .alert-more > summary { cursor: pointer; overflow-wrap: anywhere; }
 .alert > :not(summary) { margin: var(--s2) 0 0 var(--s4); }
 .alert-more { padding-top: var(--s2); border-top: 1px solid var(--border); }
+.alert-related { padding: 0; list-style: none; }
+.alert-related li { padding: var(--s1) 0; overflow-wrap: anywhere; }
+.timeline { border-top: 0; padding-top: 0; }
+.timeline ol { margin: var(--s2) 0 0; padding: 0; list-style: none; }
+.timeline li { display: grid; grid-template-columns: 180px 90px 1fr; gap: var(--s2); padding: var(--s1) 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .alert-samples { padding: 0; list-style: none; overflow-wrap: anywhere; white-space: pre-wrap; }

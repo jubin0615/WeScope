@@ -11,6 +11,7 @@ from pathlib import Path
 import pathspec
 
 from wescope.collector import sensitive
+from wescope.collector.inventory import language
 from wescope.paths import home
 
 EXCLUDED_DIRS = {
@@ -66,6 +67,8 @@ def take(target: Target, dest: Path) -> Snapshot:
         source["branch"] = _try_git("rev-parse", "--abbrev-ref", "HEAD", cwd=src)
     snapshot = _copy(src, dest, source, status, target.excludes)
     if status is not None:
+        # 커밋에 없는(추적하지 않거나 무시하는) 코드 파일도 검사 결과에 들어가므로 '커밋과 같은 코드'가 아니다
+        source["dirty"] = _dirty(src) or any(language(f) and snapshot.git_status[f] != "committed" for f in snapshot.files)
         snapshot.git_ignores = _outer_gitignore(src)
     return snapshot
 
@@ -84,7 +87,8 @@ def _github(target: Target, dest: Path) -> Snapshot:
         git("archive", "--format=tar", "-o", str(archive), commit, cwd=local)
         with tarfile.open(archive) as tar:
             tar.extractall(staging, filter="data")
-        source = {"kind": "github", "location": target.location, "git": True, "commit": commit, "branch": branch}
+        source = {"kind": "github", "location": target.location, "git": True, "commit": commit, "branch": branch,
+                  "dirty": False}
         return _copy(staging, dest, source, None, target.excludes, all_committed=True)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -144,6 +148,14 @@ def _try_git(*args, cwd) -> str | None:
         return git(*args, cwd=cwd)
     except subprocess.CalledProcessError:
         return None   # 커밋이 하나도 없는 저장소
+
+
+def _dirty(src: Path) -> bool:
+    """추적하는 파일에 커밋하지 않은 변경이 있는가 (확인하지 못하면 있다고 본다). 알림을 '배포된 커밋과 같은 코드'에 이었는지 말할 때 쓴다.
+    --no-optional-locks: git status가 원본의 .git/index를 고쳐 쓰지 않게. fsmonitor: 저장소 설정 속 프로그램을 실행하지 않게."""
+    changed = _try_git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=no",
+                       "--", ".", cwd=src)
+    return changed != ""
 
 
 def _outer_gitignore(src: Path):

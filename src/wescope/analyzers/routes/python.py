@@ -29,6 +29,9 @@ def routes(path: str, text: str, tree: ast.Module) -> list[Route]:
             found.append(Route(methods, deco.args[0].value, path, deco.lineno, (node.lineno, node.end_lineno),
                                node.name, guards, ast.get_source_segment(text, node) or "",
                                lines[deco.lineno - 1].strip(), ast.unparse(deco.func.value)))
+            # methods=METHODS처럼 값을 읽지 못하면 어떤 메서드를 받는지 모른다
+            found[-1].methods_guessed = any(k.arg == "methods" and not (isinstance(k.value, (ast.List, ast.Tuple, ast.Set))
+                                            and all(isinstance(e, ast.Constant) for e in k.value.elts)) for k in deco.keywords)
     return found
 
 

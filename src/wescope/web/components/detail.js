@@ -13,6 +13,7 @@ const CONFIDENCE_KO = {
   ai: "ChatGPT가 찾았어요",                           // 예전 결과
 };
 let current = "fix";   // 고른 상세 탭은 다른 묶음을 골라도 유지
+export const showFixTab = () => { current = "fix"; };
 
 const section = (title, ...body) => h("section", { className: "detail-section" }, h("h3", { textContent: title }), ...body);
 const para = (text) => h("p", { className: "prose", textContent: text });
@@ -51,6 +52,14 @@ function fixTab(f, fix) {
     fix.test_hint_ko && section("확인 방법", para(fix.test_hint_ko)),
     ...(fix.verification === "failed" ? basicFix(f) : []),
   ];
+}
+
+// 사이트 점검 발견: 같은 원인으로 보이는 코드 위치
+function causeView(causes, openCode) {
+  return section("코드에서 고칠 곳", h("ul", { className: "alert-related" }, ...causes.map((c) => h("li", {},
+    h("strong", { textContent: c.title_ko }), h("span", { className: "mono", textContent: ` ${place(c)} ` }),
+    h("button", { type: "button", className: "btn btn-small", textContent: "수정안 보기", onclick: () => openCode(c.rule_id) })))),
+  h("p", { className: "muted small", textContent: "종류가 같은 코드 발견이에요. 이 사이트 문제의 원인인지는 직접 확인하세요." }));
 }
 
 function whyTab(f) {
@@ -178,7 +187,7 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
   return [ignoreNotice(group, tab, marked, ignores), row, slot, error];
 }
 
-export function renderDetail(el, { group, tab, firstScan, names, repo, result, ignores = {}, busy = false, actions }) {
+export function renderDetail(el, { group, tab, firstScan, names, repo, result, ignores = {}, busy = false, causes = [], actions }) {
   const f = group.findings[0];
   const fix = groupFix(group);
   const suspect = fix?.instruction_suspect;
@@ -204,7 +213,7 @@ export function renderDetail(el, { group, tab, firstScan, names, repo, result, i
   const show = (key) => {
     current = key;
     for (const b of bar.children) b.ariaSelected = String(b.dataset.key === key);
-    body.replaceChildren(...{ fix: () => fixTab(f, fix), why: () => whyTab(f), where: () => whereTab(group, firstScan),
+    body.replaceChildren(...{ fix: () => [causes.length && causeView(causes, actions.openCode), ...fixTab(f, fix)], why: () => whyTab(f), where: () => whereTab(group, firstScan),
       meta: () => metaTab(f, names) }[key]().filter(Boolean));
   };
   bar.append(...DETAIL_TABS.map((key) => {

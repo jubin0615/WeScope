@@ -30,7 +30,8 @@
           37
         ],
         "function": "search",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -44,7 +45,8 @@
           45
         ],
         "function": "get_order",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -58,7 +60,8 @@
           54
         ],
         "function": "delete_user",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -72,7 +75,8 @@
           62
         ],
         "function": "add_comment",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -86,7 +90,8 @@
           69
         ],
         "function": "ping",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -100,7 +105,8 @@
           75
         ],
         "function": "files",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -114,7 +120,8 @@
           81
         ],
         "function": "preview",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -128,7 +135,8 @@
           89
         ],
         "function": "import_data",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -142,7 +150,8 @@
           105
         ],
         "function": "login",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       },
       {
         "methods": [
@@ -156,7 +165,8 @@
           111
         ],
         "function": "go_next",
-        "prefix_unknown": false
+        "prefix_unknown": false,
+        "methods_guessed": false
       }
     ]
   },

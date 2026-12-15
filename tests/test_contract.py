@@ -55,7 +55,7 @@ def test_live_sample_keeps_observation_apart_from_verdict():
     assert {r["code"] for r in data["owasp_coverage"]} >= {"A01:2025", "A02:2025"}
 
 
-ROUTE = ["methods", "path", "file", "line", "span", "function", "prefix_unknown"]
+ROUTE = ["methods", "path", "file", "line", "span", "function", "prefix_unknown", "methods_guessed"]
 
 
 def test_profile_routes_carry_location_but_no_code():

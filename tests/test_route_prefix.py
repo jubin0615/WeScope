@@ -123,4 +123,4 @@ def test_routes_land_in_context_without_handler_code(tmp_path):
         RoutesAnalyzer().run(ctx)
         assert [r.to_result() for r in ctx.routes] == [
             {"methods": ["POST"], "path": "/a", "file": "app.py", "line": 4, "span": [5, 6], "function": "a",
-             "prefix_unknown": False}]
+             "prefix_unknown": False, "methods_guessed": False}]

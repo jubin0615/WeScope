@@ -215,3 +215,25 @@ test("공격 알림: 볼 것은 열린 MEDIUM 이상을 심한 순으로, 가벼
   const { progressLabel } = await load("components/topbar.js");
   assert.equal(progressLabel({ status: "running", stage: "detect", kind: "logs" }), "공격 시도 찾기 중…");
 });
+
+test("알림과 코드 연결: 배포된 코드와 같다는 말은 확인했을 때만, 타임라인 문장", async () => {
+  const { versionNote, timelineText } = await load("components/alerts.js");
+  const alert = { deploy_commit: "a".repeat(40), scan_commit: "b".repeat(40) };
+  assert.match(versionNote({ ...alert, version_match: true }), /배포된 커밋 aaaaaaa/);
+  assert.match(versionNote({ ...alert, version_match: false }), /aaaaaaa.*bbbbbbb.*달라요/);
+  assert.match(versionNote({ ...alert, version_match: null }), /알 수 없어요/);
+  assert.match(versionNote({ ...alert, deploy_commit: null, version_match: null }), /커밋을 몰라/);
+  assert.equal(timelineText({ kind: "scan", first: false, new: 1, fixed: 2, commit: "c".repeat(40), severity: { HIGH: 3, LOW: 0 } }),
+    "HIGH 3 · NEW 1 · FIXED 2 · 커밋 ccccccc");
+  assert.equal(timelineText({ kind: "attack", ip: null, titles: ["가", "나"] }), "여러 IP · 가 · 나");
+});
+
+test("사이트 점검 발견 ↔ 코드 발견: 열려 있는 같은 원인만, 번들 키는 같은 종류만", async () => {
+  const { codeCauses } = await load("components/site.js");
+  const f = (rule_id, extra = {}) => ({ rule_id, status: "open", change: "existing", evidence: "", ...extra });
+  const code = [f("config-debug"), f("config-debug", { change: "fixed" }), f("config-debug", { status: "dismissed" }),
+    f("secret-hardcoded", { evidence: 'KEY = "sk-p••••"' }), f("secret-hardcoded", { evidence: 'KEY = "AKIA••••"' })];
+  assert.deepEqual(codeCauses(f("live-debug-page"), code), [code[0]]);
+  assert.deepEqual(codeCauses(f("live-bundle-secret", { extra: { kind: "openai:sk-p••••" } }), code), [code[3]]);
+  assert.deepEqual(codeCauses(f("live-header-missing"), code), []);
+});

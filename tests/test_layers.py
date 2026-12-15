@@ -23,7 +23,7 @@ FORBIDDEN = {
     "logs": ("wescope.engine", "wescope.scan", "wescope.store", "wescope.server", "wescope.llm", "wescope.report",
              "wescope.analyzers", "wescope.live", "wescope.collector"),
     # 저장·보고서는 결과를 옮길 뿐 판단하지 않는다
-    "store": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.report"),
+    "store": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.report", "wescope.correlate"),
     "report": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.store", "wescope.collector"),
 }
 # 금지 아래에서 예외로 허용하는 모듈: 프로세스 간 잠금은 저장 계층이 아니라 공용 도구다 (토큰 갱신을 hook과 나눠 잠근다)

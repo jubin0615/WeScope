@@ -5,10 +5,10 @@ import { renderTopbar, renderProgress } from "./components/topbar.js";
 import { renderSummary } from "./components/summary.js";
 import { renderTabs } from "./components/tabs.js";
 import { TABS, groups, tabCounts, keepSelection, renderList } from "./components/list.js";
-import { renderDetail } from "./components/detail.js";
+import { renderDetail, showFixTab } from "./components/detail.js";
 import { renderCoverage } from "./components/coverage.js";
 import { openSettings } from "./components/settings.js";
-import { VIEWS, renderViewSwitch, renderSitePanel } from "./components/site.js";
+import { VIEWS, codeCauses, renderViewSwitch, renderSitePanel } from "./components/site.js";
 
 const root = document.getElementById("app");
 const OFFLINE = "서버와 연결이 끊겼어요. 터미널에서 wescope를 다시 실행하세요.";
@@ -21,7 +21,7 @@ const EMPTY = {
 };
 
 const state = {
-  repos: [], repoId: null, result: null, live: null, site: null, alerts: [], liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
+  repos: [], repoId: null, result: null, live: null, site: null, alerts: [], timeline: [], liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
   names: { owasp: {}, rules: {}, basis: {}, standards: null },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
   settings: { theme: "system" },   // GET /api/settings
@@ -90,15 +90,27 @@ function liveView() {
     alerts: state.alerts, setAlert: async (id, dismissed) => {
       const repoId = state.repoId;
       await api(`/api/alerts/${id}/dismiss`, { method: dismissed ? "POST" : "DELETE" });
-      const alerts = await api(`/api/repos/${repoId}/site/alerts`);
-      if (state.repoId === repoId) { state.alerts = alerts; render(); }
+      const [, alerts, timeline] = await loadSite(repoId);
+      if (state.repoId === repoId) { Object.assign(state, { alerts, timeline }); render(); }
     },
+    timeline: state.timeline, openCode,
+    inLatest: (fingerprint) => openFindings().some((f) => f.fingerprint === fingerprint),
     onSaved: (saved, check, quiet) => guard(async () => {   // quiet: 연결 확인 결과를 지우지 않게 다시 그리지 않는다
       state.site = saved;
       state.repos = await api("/api/repos");
       if (check) await checkSite(); else if (!quiet) render();
     }) });
   return [pane, ...(state.live && job?.kind !== "live" ? dashboard(state.live) : [])];
+}
+
+const openFindings = () => (state.result?.findings ?? []).filter((f) => f.status === "open" && f.change !== "fixed");
+
+// 알림·사이트 점검 발견 → 코드 검사의 그 위험 (수정안 탭)
+function openCode(ruleId) {
+  Object.assign(state, { view: "code", tab: "all", severity: null, selected: ruleId });
+  showFixTab();
+  saveView();
+  render();
 }
 
 async function pullLogs() {
@@ -214,9 +226,11 @@ function renderPanes(list, tab, result) {
   }
   renderList(parts.list, { list, tab, selected: shown, firstScan: !result.baseline_scan,
     onSelect: (ruleId) => { state.selected = ruleId; renderPanes(list, tab, result); } });
-  renderDetail(parts.detail, { group: list.find((g) => g.rule_id === shown), tab, firstScan: !result.baseline_scan,
+  const group = list.find((g) => g.rule_id === shown);
+  const causes = result.kind === "live" ? [...new Set(group.findings.flatMap((f) => codeCauses(f, openFindings())))] : [];
+  renderDetail(parts.detail, { group, causes, tab, firstScan: !result.baseline_scan,
     names: state.names, repo: repo(), result, ignores: state.ignores, busy: Boolean(jobHere() || state.offline),
-    actions: { makeFix, ignore, unignore } });
+    actions: { makeFix, ignore, unignore, openCode } });
 }
 
 function setTab(tab) {
@@ -241,14 +255,14 @@ async function loadResult() {
   const id = state.repoId;
   const last = repo()?.last_scan;
   const check = repo()?.last_check;
-  const [result, ignores, live, [site, alerts]] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {},
-    check ? api(`/api/scans/${check.id}`) : null, id ? loadSite(id) : [null, []]]);
-  if (state.repoId === id) Object.assign(state, { result, ignores, live, site, alerts });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
+  const [result, ignores, live, [site, alerts, timeline]] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {},
+    check ? api(`/api/scans/${check.id}`) : null, id ? loadSite(id) : [null, [], []]]);
+  if (state.repoId === id) Object.assign(state, { result, ignores, live, site, alerts, timeline });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
 }
 
 async function loadSite(repoId) {
   const site = await api(`/api/repos/${repoId}/site`);
-  return [site, site ? await api(`/api/repos/${repoId}/site/alerts`) : []];
+  return [site, ...(site ? await Promise.all([api(`/api/repos/${repoId}/site/alerts`), api(`/api/repos/${repoId}/site/timeline`)]) : [[], []])];
 }
 
 const loadIgnores = async (repoId) =>

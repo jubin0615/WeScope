@@ -512,7 +512,7 @@ asvs:
 - **느린 공격·IP를 바꾸는 공격**: 개수 규칙이 잡지 못한다.
 - 벤치(CSIC 2010)와 실제 ModSecurity 확인은 S10에서 한다.
 
-### 코드 연결 대응표 (🛠 S5)
+### 코드 연결 대응표 (S5 구현, `correlate.py`)
 
 | 알림 | 앞에 세우는 코드 발견 |
 |---|---|
@@ -524,6 +524,11 @@ asvs:
 | `app-*` IDOR 의심 | `authz-idor` |
 
 알림을 라우트에 맞추기 전에 **배포된 커밋과 같은 커밋의 검사 결과**를 고른다. 없으면 최신 검사로 맞추고 `version_match: false`("배포된 코드와 검사한 코드가 달라요")를 표시한다. 형식은 [ARCHITECTURE.md](ARCHITECTURE.md) §4-2.
+
+- **경로 맞추기**: Flask `<int:id>`, FastAPI `{id}`, Express `:id`·`:id?`·`*`, Django `<int:pk>`·`re_path`. 여럿이 맞으면 고정 글자 → 숫자 → 한 조각 → 나머지 전체 순으로 구체적인 것을 고른다. 접두어를 정하지 못한 라우트는 끝부분만 맞추고 맨 나중에 쓴다.
+- **못 잇는 것**: 핸들러가 부르는 다른 함수·다른 파일·템플릿 안의 발견, nginx가 앱 앞에 붙이거나 뗀 접두어. 찾지 못했으면 추측하지 않고 그렇게 표시한다.
+
+사이트 점검 발견도 원인이 같은 코드 발견과 나란히 보여 준다(화면에서 최신 코드 검사와 비교): `live-debug-page` ↔ `config-debug`, `live-cookie-flags` ↔ `config-cookie-flags`, `live-cors-reflect` ↔ `config-cors-*`, `live-bundle-secret` ↔ 같은 종류 키의 `secret-*`(원문을 저장하지 않아 값이 같은지는 비교하지 못한다).
 
 ---
 
