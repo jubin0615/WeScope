@@ -1,0 +1,16 @@
+title: Request for a path scanners probe
+name: probe_not_found
+logsource: {category: webserver}
+detection:
+  selection:
+    sc-status: [403, 404]
+    cs-uri-stem|re:
+      - '(?i)/\.(env|git|svn|hg|aws|ssh|htpasswd|DS_Store|vscode|idea)\b'
+      - '(?i)/(wp-login\.php|wp-admin|wp-config|xmlrpc\.php|phpmyadmin|pma|adminer|phpinfo)'
+      - '(?i)/(actuator|server-status|cgi-bin|vendor/phpunit|solr|jenkins|manager/html)\b'
+      - '(?i)/(backup|dump|database|db)\.(sql|zip|tar\.gz|bak)$'
+  condition: selection
+---
+title: Many sensitive path probes from one IP
+id: log-scanner-probe
+correlation: {type: event_count, rules: [probe_not_found], group-by: [c-ip], timespan: 5m, condition: {gte: 5}}

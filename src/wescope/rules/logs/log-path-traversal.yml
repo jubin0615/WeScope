@@ -1,0 +1,15 @@
+title: Path traversal pattern in path or query
+id: log-path-traversal
+logsource: {category: webserver}
+detection:
+  selection_query:
+    cs-uri-query|re: &patterns
+      - '(\.\.[/\\]){2,}'
+      - '(?i)/etc/(passwd|shadow|hosts)\b'
+      - '(?i)/proc/self/'
+      - '(?i)\b(win|boot)\.ini\b'
+  selection_path:
+    cs-uri-stem|re: *patterns
+  selection_path_dots:
+    cs-uri-stem|re: '[/\\]\.\.[/\\]'
+  condition: 1 of selection_*

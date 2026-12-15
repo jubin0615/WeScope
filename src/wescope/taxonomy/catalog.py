@@ -44,9 +44,15 @@ def rules() -> dict[str, dict]:
     return found
 
 
+_KIND_PREFIXES = {"live": ("live-",), "logs": ("log-", "modsec-")}
+
+
 def rules_of(kind: str) -> dict[str, dict]:
-    """코드 검사(code)·사이트 점검(live) 규칙만. 검사 범위는 그 결과를 만든 쪽의 규칙으로만 정한다."""
-    return {i: r for i, r in rules().items() if i.startswith("live-") == (kind == "live")}
+    """코드 검사(code)·사이트 점검(live)·로그 탐지(logs) 규칙만. 검사 범위는 그 결과를 만든 쪽의 규칙으로만 정한다."""
+    if kind != "code":
+        return {i: r for i, r in rules().items() if i.startswith(_KIND_PREFIXES[kind])}
+    others = sum(_KIND_PREFIXES.values(), ())
+    return {i: r for i, r in rules().items() if not i.startswith(others)}
 
 
 def rule(rule_id: str) -> dict:

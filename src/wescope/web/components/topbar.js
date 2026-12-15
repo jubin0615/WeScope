@@ -4,7 +4,7 @@ import { h, SEVERITIES, sevClass } from "../dom.js";
 export const STAGES = [["collect", "파일 수집"], ["analyze", "정적 분석"], ["organize", "정리"], ["save", "저장"]];
 export const FIX_STAGES = [["fix", "ChatGPT 수정안"], ["save", "저장"]];
 export const LIVE_STAGES = [["check", "사이트 점검"], ["organize", "정리"], ["save", "저장"]];
-export const LOG_STAGES = [["pull", "로그 가져오기"], ["deploy", "배포 확인"]];
+export const LOG_STAGES = [["pull", "로그 가져오기"], ["deploy", "배포 확인"], ["detect", "공격 시도 찾기"]];
 const stagesOf = (job) => (job.rule_id ? FIX_STAGES : job.kind === "live" ? LIVE_STAGES : job.kind === "logs" ? LOG_STAGES : STAGES);   // 수정안 작업은 rule_id가 있다
 const KIND_KO = { folder: "프로젝트 폴더", github: "GitHub 저장소" };
 const OFFLINE = "서버와 연결이 끊겼어요. 터미널에서 wescope를 다시 실행하세요.";

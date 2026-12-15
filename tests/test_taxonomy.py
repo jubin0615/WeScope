@@ -26,15 +26,25 @@ LIVE_RULES = {
     "live-source-map": "A01:2025", "live-bundle-secret": "A07:2025", "live-cors-reflect": "A02:2025",
 }
 
+# RULES.md §10 로그 탐지 규칙. 주입 계열과 CWE가 분명한 것만 OWASP로 분류된다
+LOG_RULES = {
+    "log-sensitive-file-served": "A01:2025", "log-scanner-probe": None, "log-scanner-ua": None,
+    "log-sqli-attempt": "A05:2025", "log-xss-attempt": "A05:2025", "log-path-traversal": "A01:2025",
+    "log-cmd-injection": "A05:2025", "log-brute-force-login": "A07:2025", "log-error-spike": None,
+    "log-ai-route-spike": None, "log-ssh-brute-force": "A07:2025", "log-ssh-new-login": None,
+    "log-app-error-after-attack": None, "modsec-sqli": "A05:2025", "modsec-xss": "A05:2025", "modsec-rce": "A05:2025",
+    "modsec-lfi": "A01:2025", "modsec-other": None,
+}
 
 
 def test_catalog_has_exactly_the_m1_and_live_rules():
     assert set(catalog.rules_of("code")) == set(M1_RULES)
     assert set(catalog.rules_of("live")) == set(LIVE_RULES)
+    assert set(catalog.rules_of("logs")) == set(LOG_RULES)
 
 
 def test_owasp_is_derived_from_cwe_as_documented():
-    for rule_id, expected in {**M1_RULES, **LIVE_RULES}.items():
+    for rule_id, expected in {**M1_RULES, **LIVE_RULES, **LOG_RULES}.items():
         assert owasp.classify(catalog.rule(rule_id)["cwe"]) == expected, rule_id
     assert owasp.classify("CWE-1004") == "A02:2025" and owasp.classify("CWE-1275") == "A01:2025"   # 쿠키 세부 CWE
 

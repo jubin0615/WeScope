@@ -55,6 +55,9 @@ class LocalSource:
         except OSError as error:
             raise SourceError(f"{path}를 읽지 못했어요: {error.strerror or error}") from None
 
+    def client_ip(self) -> str | None:
+        return None           # 접속하지 않으므로 서버 로그에 남는 내 IP가 없다
+
     def deploy_commit(self, deploy: dict) -> str | None:
         if deploy["source"] == "file":
             try:

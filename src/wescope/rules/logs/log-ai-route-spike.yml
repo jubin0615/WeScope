@@ -1,0 +1,12 @@
+title: POST to an AI route
+name: ai_post
+logsource: {category: webserver}
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem|re: '(?i)/(chat|chatbot|completions?|generate|generation|ask|ai|llm|gpt|assistant|summarize)(/|$)'
+  condition: selection
+---
+title: Many AI route calls from one IP
+id: log-ai-route-spike
+correlation: {type: event_count, rules: [ai_post], group-by: [c-ip], timespan: 5m, condition: {gte: 30}}

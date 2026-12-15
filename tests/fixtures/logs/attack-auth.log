@@ -1,0 +1,6 @@
+Dec 15 08:00:00 lab sshd[70]: Accepted publickey for deploy from 203.0.113.60 port 1 ssh2: ED25519 SHA256:x
+Dec 15 12:50:00 lab sshd[77]: Failed password for root from 198.51.100.99 port 5 ssh2
+Dec 15 12:50:05 lab sshd[77]: Failed password for root from 198.51.100.99 port 5 ssh2
+Dec 15 12:50:10 lab sshd[77]: Failed password for root from 198.51.100.99 port 5 ssh2
+Dec 15 12:50:40 lab sshd[77]: message repeated 8 times: [ Failed password for root from 198.51.100.99 port 5 ssh2]
+Dec 15 12:55:00 lab sshd[77]: Accepted password for root from 198.51.100.99 port 6 ssh2

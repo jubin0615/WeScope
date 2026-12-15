@@ -1,0 +1,17 @@
+title: SQL injection pattern in path or query
+id: log-sqli-attempt
+logsource: {category: webserver}
+detection:
+  selection_query:
+    cs-uri-query|re: &patterns
+      - '(?i)\bunion[\s/*]+(all[\s/*]+)?select[\s/*]+(null\b|[\d''"(@*]|\w+\s*[,(]|\w+\s+from\b)'
+      - '(?i)[''"]\)*[\s/*]*(or|and)\b[\s/*(]+[''"\w]+[''"]?\s*(=|<|>|like\s*[''"%])'
+      - '(?i)\b(or|and)[\s/*]+\(?(\d+)(\s*=\s*\2\b|=\d)'
+      - '(?i)\b(sleep|benchmark|pg_sleep|extractvalue|updatexml|load_file)\s*\('
+      - '(?i)\bwaitfor\s+delay\b'
+      - '(?i)[;''"]\s*(drop|alter|truncate)\s+(table|database)\b'
+      - '(?i)\b(information_schema\.|sqlite_master\b)'
+      - '(?i)[''"]\)*\s*;?\s*(--|#|/\*)'
+  selection_path:
+    cs-uri-stem|re: *patterns
+  condition: 1 of selection_*

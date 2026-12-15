@@ -466,43 +466,53 @@ asvs:
 
 ---
 
-## 10. 🛠 로그 탐지 규칙 (v2 계획, M6~M7)
+## 10. 로그 탐지 규칙 (S4 구현, `logs/sigma.py`·`logs/detect.py` · `rules/logs/` · `rules/catalog/logs.yml`)
 
 규칙은 현업 표준 **Sigma 형식(YAML)의 일부**로 `rules/logs/*.yml`에 둔다. We-Scope가 직접 해석하고, 지원하지 않는 문법은 불러올 때 오류를 낸다.
 
-**지원하는 Sigma 범위**: `logsource: {category: webserver}` · 필드 `cs-method`·`cs-uri-stem`·`cs-uri-query`·`sc-status`·`c-useragent`·`c-ip`·`cs-referer` · 수식어 `|contains`·`|startswith`·`|endswith`·`|re`·`|all`(목록은 OR) · `condition` `selection`·`selection and not filter`·`1 of selection_*`·`all of selection_*` · 개수 규칙 `type: event_count` + `group-by: [c-ip]` + `timespan` + `gte`. 탐지 전에 경로·쿼리를 URL 디코딩(이중 인코딩 1회까지).
+**지원하는 Sigma 범위**: `logsource: {category: webserver}`(접근 로그)와 `{service: sshd}`(auth.log, 필드 `result`·`user`·`c-ip`) · 필드 `cs-method`·`cs-uri-stem`·`cs-uri-query`·`sc-status`·`c-useragent`·`c-ip`·`cs-referer` · 수식어 `|contains`·`|startswith`·`|endswith`·`|re`·`|all`(목록은 OR) · `condition` `selection`·`selection and not filter`·`1 of selection_*`·`all of selection_*` · 개수 규칙 `type: event_count` + `group-by: [c-ip]` + `timespan`(1시간 이하) + `gte`, 같은 파일의 두 번째 문서로. 탐지 전에 경로·쿼리를 URL 디코딩(이중 인코딩 1회까지).
+
+앞 24시간과 비교하는 `log-error-spike`, 지난 로그인과 비교하는 `log-ssh-new-login`, 두 로그를 잇는 `log-app-error-after-attack`, CRS 결과를 묶는 `modsec-*`는 Sigma로 쓸 수 없어 `detect.py`에 있다.
 
 | rule_id | 로그 | 찾는 것 | 심각도(초안) |
 |---|---|---|---|
-| `log-sensitive-file-served` | access | `/.env`·`/.git/` 등에 200 응답 | CRITICAL |
-| `log-scanner-probe` | access | 같은 IP가 민감 경로에 404를 짧은 시간에 여러 번 | LOW |
+| `log-sensitive-file-served` | access | `/.env`·`/.git/` 등에 200 응답 | CRITICAL (첫 화면과 응답 크기가 같으면 LOW) |
+| `log-scanner-probe` | access | 같은 IP가 민감 경로에 403·404를 5분에 5번 이상 | LOW |
 | `log-scanner-ua` | access | sqlmap·nikto·nuclei·ZAP·ffuf 등 User-Agent | LOW |
-| `log-sqli-attempt` | access | 쿼리·경로의 SQL 주입 패턴 | MEDIUM (5xx면 HIGH) |
+| `log-sqli-attempt` | access | 쿼리·경로의 SQL 주입 패턴 | MEDIUM (정황이 있으면 HIGH) |
 | `log-xss-attempt` | access | `<script`, `onerror=`, `javascript:` | MEDIUM |
-| `log-path-traversal` | access | `../`, `%2e%2e`, `/etc/passwd` | MEDIUM (200이면 HIGH) |
-| `log-cmd-injection` | access | `;`·`` ` ``·`$(` + 명령어 | MEDIUM |
-| `log-brute-force-login` | access | 로그인 경로 POST가 같은 IP에서 N회 이상 | MEDIUM |
-| `log-error-spike` | access | 5xx가 평소보다 급증 | MEDIUM |
-| `log-ai-route-spike` | access | `/api/chat` 같은 AI 경로 호출 급증 (남이 AI 요금을 쓰는 신호) | HIGH |
-| `log-ssh-brute-force` | auth | 같은 IP의 SSH 로그인 실패 N회 이상 | MEDIUM |
-| `log-ssh-new-login` | auth | 처음 보는 IP에서 SSH 로그인 성공 | HIGH |
+| `log-path-traversal` | access | `../`, `%2e%2e`, `/etc/passwd` | MEDIUM (평소·첫 화면과 크기가 다른 200, 5xx면 HIGH) |
+| `log-cmd-injection` | access | `;`·`` ` ``·`$(` + 명령어 | MEDIUM (정황이 있으면 HIGH) |
+| `log-brute-force-login` | access | 로그인 경로 POST가 같은 IP에서 5분에 10번 이상 | MEDIUM |
+| `log-error-spike` | access | 5xx가 시간당 20건 이상이고 앞 24시간 평균의 5배 이상 | MEDIUM |
+| `log-ai-route-spike` | access | `/api/chat` 같은 AI 경로 POST가 같은 IP에서 5분에 30번 이상 (남이 AI 요금을 쓰는 신호) | HIGH |
+| `log-ssh-brute-force` | auth | 같은 IP의 SSH 로그인 실패 10분에 10번 이상 (rsyslog가 합친 `message repeated N times`도 N번으로) | MEDIUM |
+| `log-ssh-new-login` | auth | 처음 보는 IP에서 SSH 로그인 성공 (처음 가져올 때 이미 있던 로그인은 원래 있던 것으로 본다) | HIGH |
 | `log-app-error-after-attack` | error + access | 공격 시도 직후 같은 경로에서 앱 오류(upstream 502·스택 트레이스) | HIGH |
-| `modsec-*` | modsec | ModSecurity + OWASP CRS(탐지만 모드)가 낸 경고를 공격 종류별로 묶음. 탐지는 CRS가, We-Scope는 묶기·판정·코드 연결만 | CRS 심각도 따라 |
-| `app-*` | app | (선택) 앱 기록 장치: 같은 사용자가 서로 다른 객체 id 다수 조회(IDOR 의심), 403 반복, 여러 계정에 로그인 실패 1회씩(크리덴셜 스터핑) | MEDIUM~HIGH |
+| `modsec-sqli`·`-xss`·`-rce`·`-lfi`·`-other` | modsec | ModSecurity + OWASP CRS(탐지만 모드)가 낸 경고를 공격 종류별로 묶음. 탐지는 CRS가, We-Scope는 묶기·판정·코드 연결만 | MEDIUM (`-other`는 LOW, 주입 계열은 정황이 있으면 HIGH) |
+| 🛠 `app-*` | app | (선택) 앱 기록 장치: 같은 사용자가 서로 다른 객체 id 다수 조회(IDOR 의심), 403 반복, 여러 계정에 로그인 실패 1회씩(크리덴셜 스터핑) | MEDIUM~HIGH |
 
 ### 판정 — 로그만으로는 성공을 알 수 없다
 
 | 판정 | 기준 |
 |---|---|
 | `attempt` | 공격 시도만 관측 (대부분의 알림) |
-| `suspected_success` | 정황: 200 + 같은 경로 평소보다 훨씬 큰 응답, 시도 직후 5xx·앱 오류, 민감 파일 200 |
+| `suspected_success` | 정황: 200 + 같은 경로 평소보다 10배·4KB 이상 큰 응답(공격이 아닌 요청 5건 이상과 비교), 시도 직후 5xx·앱 오류, 민감 파일 200 |
 | `confirmed` | 로그 규칙은 쓰지 않는다. 사이트 점검이 내용 서명까지 확인한 경우에만 |
 
 - 판정마다 근거 문장 `verdict_reason_ko`를 붙인다 (예: "응답이 평소 이 경로보다 40배 커요").
 - 403·차단 응답이어도 "방어 성공"으로 확정하지 않는다. 다른 경로·방식의 시도가 있었는지는 로그로 알 수 없다.
-- 같은 규칙·IP·경로는 1시간 창 안에서 알림 하나로 묶고 `count`만 올린다. LOW는 대시보드에만, 새로 생긴 MEDIUM 이상만 알림.
+- 같은 규칙·IP·경로는 시계의 한 시간마다 알림 하나로 묶고 `count`만 올린다. LOW는 대시보드에만, 새로 생긴 MEDIUM 이상만 알림.
 
-### 코드 연결 대응표 (초안)
+### 알리지 않는 것과 못 보는 것
+
+- **We-Scope 자신**: 로그를 가져오는 SSH 로그인과 사이트 점검 요청은 빼되, 이름(User-Agent·사용자)뿐 아니라 서버가 보는 이 PC의 IP(`SSH_CLIENT`)까지 같아야 뺀다. User-Agent만 흉내 낸 공격은 그대로 잡힌다.
+- **POST 본문**: 접근 로그에 없다. ModSecurity를 켜야 보인다.
+- **비밀값 칸**: `password`·`token` 같은 이름의 쿼리 값은 저장할 때 가리므로 그 안의 공격은 보지 못한다.
+- **느린 공격·IP를 바꾸는 공격**: 개수 규칙이 잡지 못한다.
+- 벤치(CSIC 2010)와 실제 ModSecurity 확인은 S10에서 한다.
+
+### 코드 연결 대응표 (🛠 S5)
 
 | 알림 | 앞에 세우는 코드 발견 |
 |---|---|

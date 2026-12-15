@@ -1,0 +1,12 @@
+title: POST to a login path
+name: login_post
+logsource: {category: webserver}
+detection:
+  selection:
+    cs-method: POST
+    cs-uri-stem|re: '(?i)/(login|log-in|signin|sign-in|authenticate|auth|session|sessions|token|wp-login\.php)/?$'
+  condition: selection
+---
+title: Many login attempts from one IP
+id: log-brute-force-login
+correlation: {type: event_count, rules: [login_post], group-by: [c-ip], timespan: 5m, condition: {gte: 10}}

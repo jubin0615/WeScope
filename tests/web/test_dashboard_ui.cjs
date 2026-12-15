@@ -205,3 +205,13 @@ test("서버 로그: 'kind 경로' 줄 읽기, 마지막 가져오기 문장, �
   const { progressLabel } = await load("components/topbar.js");
   assert.equal(progressLabel({ status: "running", stage: "pull", kind: "logs" }), "로그 가져오기 중…");
 });
+
+test("공격 알림: 볼 것은 열린 MEDIUM 이상을 심한 순으로, 가벼운 것·무시한 것은 따로", async () => {
+  const { alertGroups } = await load("components/alerts.js");
+  const alert = (id, severity, status = "open") => ({ id, severity, status });
+  const { main, low, dismissed } = alertGroups([alert("a", "MEDIUM"), alert("b", "LOW"), alert("c", "CRITICAL"),
+    alert("d", "HIGH", "dismissed"), alert("e", "MEDIUM")]);
+  assert.deepEqual([main, low, dismissed].map((list) => list.map((a) => a.id)), [["c", "a", "e"], ["b"], ["d"]]);
+  const { progressLabel } = await load("components/topbar.js");
+  assert.equal(progressLabel({ status: "running", stage: "detect", kind: "logs" }), "공격 시도 찾기 중…");
+});

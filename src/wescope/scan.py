@@ -6,7 +6,8 @@ llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여�
 """
 import threading
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from functools import cache
 from types import SimpleNamespace
 
 from wescope.analyzers.registry import analyzers
@@ -19,7 +20,8 @@ from wescope.engine.normalize import normalize
 from wescope.engine.runner import run_all
 from wescope.live import run_checks
 from wescope.live.deploy import page_hash
-from wescope.live.http import LiveError, SiteHTTP
+from wescope.live.http import USER_AGENT, LiveError, SiteHTTP
+from wescope.logs.detect import Past, detect, is_attack
 from wescope.logs.pull import pull_site
 from wescope.logs.source import SourceError
 from wescope.logs.ssh import SSHSource
@@ -82,7 +84,7 @@ def check_site(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet,
 
 
 def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, source=None, http=None):
-    """사이트 로그의 새 줄을 가져와 저장하고 배포를 감지한다 (진행: pull → deploy).
+    """사이트 로그의 새 줄을 가져와 저장하고, 배포를 감지하고, 공격 시도를 찾는다 (진행: pull → deploy → detect).
     돌려주는 값의 summary는 사이트의 last_pull로도 남는다. deploy_changed면 작업 큐가 사이트 점검을 넣는다.
     접속 자체가 실패하면 그 사유를 last_pull에 남기고 SourceError를 그대로 올린다 (커서는 그대로 → 다음에 이어 읽기)."""
     site = history.get_site(repo_id)
@@ -90,12 +92,17 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
         raise KeyError("SSH로 접속할 서버를 먼저 등록하세요")
     source = source or SSHSource(site["ssh"])
     summary = {"pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "trigger": trigger, "error": None,
-               "new": 0, "broken": 0, "files": [], "deploy": None, "deploy_changed": False}
+               "new": 0, "broken": 0, "files": [], "deploy": None, "deploy_changed": False, "alerts": 0}
     progress("pull")
     try:
-        reports = pull_site(source, site, history.log_cursors(site["id"]),
-                            lambda events, cursor, report: history.save_log_batch(
-                                site["id"], [asdict(e) for e in events], cursor))
+        my_ip = source.client_ip()
+
+        def save(events, cursor, report):
+            for event in events:
+                if _is_own(event, my_ip, site["ssh"]["user"]):
+                    event.extra["own"] = True
+            history.save_log_batch(site["id"], [asdict(e) for e in events], cursor)
+        reports = pull_site(source, site, history.log_cursors(site["id"]), save)
     except SourceError as error:
         summary["error"] = str(error)
         history.finish_pull(site["id"], summary, [log["path"] for log in site["logs"]])
@@ -104,8 +111,31 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
                    files=[asdict(r) for r in reports])
     progress("deploy")
     summary["deploy"], summary["deploy_changed"] = _detect_deploy(site, source, http)
+    progress("detect")
+    summary["alerts"] = len(detect_alerts(site, frozenset(history.get_repo(repo_id)["disabled_rules"])))
     history.finish_pull(site["id"], summary, [log["path"] for log in site["logs"]])
     return SimpleNamespace(summary=summary)
+
+
+def _is_own(event, my_ip, user) -> bool:
+    """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다."""
+    if not my_ip or event.ip != my_ip:
+        return False
+    return event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user
+
+
+def detect_alerts(site: dict, disabled=frozenset()) -> list[str]:
+    """새 이벤트가 든 시간대부터 알림을 다시 계산한다. 새로 생긴 알림 id를 돌려준다.
+    1시간 앞까지 다시 내는 이유: 개수 규칙은 앞 시간대의 줄과 합쳐져야 조건을 채울 수 있다."""
+    oldest = history.oldest_undetected(site["id"])
+    if oldest is None:
+        return []
+    start = datetime.fromisoformat(oldest).replace(minute=0, second=0) - timedelta(hours=1)
+    events = history.events_since(site["id"], (start - timedelta(hours=1)).isoformat(timespec="seconds"))
+    sizes = cache(lambda path: [e["bytes"] for e in history.ok_responses(site["id"], path) if not is_attack(e)])
+    past = Past(sizes, history.first_logins(site["id"]), history.learned_until(site["id"]), history.errors_by_hour(site["id"]))
+    alerts = detect(site["id"], events, past, since_hour=start.isoformat()[:13], disabled=disabled)
+    return history.save_alerts(site["id"], alerts)
 
 
 def _detect_deploy(site, source, http):

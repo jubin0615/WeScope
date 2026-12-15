@@ -1,6 +1,7 @@
 // 사이트 점검 보기: 코드 검사 ↔ 사이트 점검 전환, 사이트 주소 등록, 점검 시작, 서버 로그(SSH) 설정·가져오기 (ARCHITECTURE §4-2·§7-1)
 // 점검 결과는 코드 검사와 같은 ScanResult라 요약·목록·상세·검사 범위 화면을 그대로 쓴다.
 import { h } from "../dom.js";
+import { alertsPanel } from "./alerts.js";
 import { relTime, renderProgress } from "./topbar.js";
 
 export const VIEWS = [["code", "코드 검사"], ["live", "사이트 점검"]];
@@ -49,7 +50,7 @@ function urlForm({ api, repo, site, onSaved, onCancel }) {
 
 // 결과 위 한 줄: 주소 · 마지막 점검 · [다시 점검] [주소 바꾸기]. 결과가 없으면 가운데 판
 export function renderSitePanel(el, props) {
-  const { api, repo, site, result, job, failed, busy, onCheck, onSaved, onPull, logsFailed } = props;
+  const { api, repo, site, result, job, failed, busy, onCheck, onSaved, onPull, logsFailed, alerts, setAlert } = props;
   const edit = () => el.replaceChildren(h("section", { className: "center panel" },
     urlForm({ api, repo, site, onSaved, onCancel: () => renderSitePanel(el, props) })));
   if (!site) {
@@ -68,18 +69,19 @@ export function renderSitePanel(el, props) {
     h("span", { className: "spacer" }),
     h("button", { type: "button", className: "btn btn-ghost", textContent: "주소 바꾸기", disabled: Boolean(job), onclick: edit }),
     check);
-  const logs = logsPanel({ api, repo, site, job, busy, onSaved, onPull, logsFailed });
+  const logs = [logsPanel({ api, repo, site, job, busy, onSaved, onPull, logsFailed }),
+    ...(site.last_pull ? [alertsPanel({ alerts, setStatus: setAlert })] : [])];
   if (job?.kind === "logs") {
-    el.replaceChildren(bar, logs);
+    el.replaceChildren(bar, ...logs);
   } else if (job) {
     el.replaceChildren(bar, h("section", { className: "center panel" }, renderProgress(job)));
   } else if (!result) {
     check.textContent = "점검 시작";
-    el.replaceChildren(bar, logs, h("section", { className: "center panel" },
+    el.replaceChildren(bar, ...logs, h("section", { className: "center panel" },
       h("p", { className: failed ? "status-bad" : "", textContent: failed ? `점검하지 못했어요: ${failed}` : "아직 점검 결과가 없어요" }),
       h("p", { className: "muted small", textContent: SAFETY })));
   } else {
-    el.replaceChildren(bar, logs, ...(failed ? [h("p", { className: "status-bad", textContent: `점검하지 못했어요: ${failed}` })] : []));
+    el.replaceChildren(bar, ...logs, ...(failed ? [h("p", { className: "status-bad", textContent: `점검하지 못했어요: ${failed}` })] : []));
   }
 }
 
@@ -102,7 +104,8 @@ export function pullSummary(last) {
   if (!last) return "아직 가져온 적 없어요";
   if (last.error) return `가져오지 못함 (${last.error})`;
   const deploy = last.deploy_changed ? " · 새 배포 감지 → 사이트 점검" : "";
-  return `마지막 가져오기 ${relTime(last.pulled_at)} · 새 이벤트 ${last.new}건${last.broken ? ` · 형식이 다른 줄 ${last.broken}` : ""}${deploy}`;
+  const alerts = last.alerts ? ` · 새 알림 ${last.alerts}건` : "";
+  return `마지막 가져오기 ${relTime(last.pulled_at)} · 새 이벤트 ${last.new}건${alerts}${last.broken ? ` · 형식이 다른 줄 ${last.broken}` : ""}${deploy}`;
 }
 
 function logsPanel({ api, repo, site, job, busy, onSaved, onPull, logsFailed }) {

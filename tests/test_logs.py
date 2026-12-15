@@ -270,7 +270,7 @@ def test_pull_failure_is_recorded_and_cursor_kept(site_repo):
     repo, _ = site_repo
 
     class Down:
-        def stat(self, paths):
+        def client_ip(self):
             raise SourceError("서버에 연결하지 못했어요 (시간 초과)")
     with pytest.raises(SourceError):
         scan.pull_logs(repo, source=Down())
@@ -373,3 +373,14 @@ def test_error_page_is_not_a_deploy_fingerprint():
         return SimpleNamespace(base_url="http://x/", get=lambda url: response)
     assert page_hash(http(503)) is None and page_hash(http(404)) is None
     assert page_hash(http(200)) == page_hash(http(200)) and page_hash(http(200)) is not None
+
+
+def test_client_ip_and_request_with_commas():
+    run, calls = fake_run([(b"192.168.152.1 51656 22\n", b"", 0), (b"", b"", 1)])
+    source = SSHSource(SSH, run=run, binary="ssh")
+    assert source.client_ip() == "192.168.152.1" and calls[0][-1] == "printenv SSH_CLIENT"
+    assert source.client_ip() is None
+    line = ('2026/12/15 11:40:03 [error] 1#1: *1 upstream prematurely closed connection, client: 1.2.3.4, server: _, '
+            'request: "GET /s?q=1+UNION+SELECT+1,2,3 HTTP/1.1", host: "a"')
+    event = parse.error(line, "s1")
+    assert (event.path, event.query, event.ip) == ("/s", "q=1+UNION+SELECT+1,2,3", "1.2.3.4")

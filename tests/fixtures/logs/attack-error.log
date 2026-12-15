@@ -1,0 +1,2 @@
+2026/12/15 12:12:01 [error] 99#99: *7 upstream prematurely closed connection while reading response header from upstream, client: 198.51.100.23, server: _, request: "GET /search?q=1%2527%20UNION%20SELECT%201,2,3-- HTTP/1.1", upstream: "http://127.0.0.1:5000/search?q=1%2527%20UNION%20SELECT%201,2,3--", host: "shop.example.com"
+2026/12/15 12:40:00 [error] 99#99: *8 upstream prematurely closed connection while reading response header from upstream, client: 203.0.113.9, server: _, request: "GET /cart HTTP/1.1", upstream: "http://127.0.0.1:5000/cart", host: "shop.example.com"

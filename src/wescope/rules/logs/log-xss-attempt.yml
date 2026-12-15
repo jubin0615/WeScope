@@ -1,0 +1,13 @@
+title: Cross-site scripting pattern in path or query
+id: log-xss-attempt
+logsource: {category: webserver}
+detection:
+  selection_query:
+    cs-uri-query|re: &patterns
+      - '(?i)<\s*script\b'
+      - '(?i)<[a-z][^>]{0,200}[\s/"'']on[a-z]{3,20}\s*='
+      - '(?i)["'']\s*on[a-z]{3,20}\s*='
+      - '(?i)(^|[=\s"''])javascript:\S{0,200}[(`]'
+  selection_path:
+    cs-uri-stem|re: *patterns
+  condition: 1 of selection_*

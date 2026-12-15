@@ -3,7 +3,7 @@
 - 개인키 내용·암호는 읽지도 저장하지도 않는다: `-i <경로>`만 넘기거나 ssh-agent를 쓴다.
 - 처음 보는 호스트 키는 믿지 않는다 (StrictHostKeyChecking=yes). 사용자가 터미널에서 한 번 접속해 둔 서버만.
 - 암호를 묻지 않는다 (BatchMode=yes). 서버에 쓰지 않는다.
-- 원격 명령은 아래 고정 목록만 만든다: stat · tail|head · zcat|tail|head · git rev-parse · head -n 1.
+- 원격 명령은 아래 고정 목록만 만든다: stat · tail|head · zcat|tail|head · git rev-parse · head -n 1 · printenv SSH_CLIENT.
   경로는 한 번 더 검사하고 shlex.quote로 감싼다. 숫자는 int로만.
 """
 import os
@@ -120,6 +120,11 @@ class SSHSource:
         if not done.stdout and ("cannot open" in err or "No such file" in err):
             raise SourceError(f"{path}를 열지 못했어요")
         return done.stdout
+
+    def client_ip(self) -> str | None:
+        """서버가 보는 이 PC의 IP. We-Scope 자신의 로그인·사이트 점검을 공격으로 알리지 않는 데 쓴다."""
+        done = self._exec("printenv SSH_CLIENT")
+        return (done.stdout.decode("utf-8", "replace").split() or [None])[0]
 
     def deploy_commit(self, deploy: dict) -> str | None:
         """배포된 커밋 (모르면 None). git 폴더의 소유자가 다르면 git이 거부한다 (safe.directory)."""
