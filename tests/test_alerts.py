@@ -211,7 +211,11 @@ def test_first_pull_learns_logins_without_alerting():
 
 def test_masking_keeps_attacks_in_ordinary_fields():
     assert parse.mask_query("author=' OR 1=1--&postcode=1") == "author=' OR 1=1--&postcode=1"
-    for key in ("password", "userPassword", "access_token", "apiKey", "X-Auth", "code", "session_id", "jwt"):
+    for key in ("author", "postcode", "encode", "zipcode", "design", "signal", "passenger", "inside", "category"):
+        assert parse.mask_query(f"{key}=hunter2") == f"{key}=hunter2", key
+    for key in ("password", "userPassword", "access_token", "apiKey", "X-Auth", "code", "session_id", "jwt",
+                "PHPSESSID", "phpsessid", "JSESSIONID", "connect.sid", "sessid", "userpass", "passphrase", "dbpwd",
+                "authkey", "authcode", "oauth_verifier", "resetcode", "X-Amz-Signature"):
         assert parse.mask_query(f"{key}=hunter2") == f"{key}=***", key
     line = '1.2.3.4 - - [15/Dec/2026:11:40:01 +0900] "GET / HTTP/1.1" 200 1 "https://a.com/cb?code=hunter2&a=1" "ua"'
     assert parse.access(line, "s1").referer == "https://a.com/cb?code=***&a=1"

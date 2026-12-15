@@ -24,7 +24,9 @@ _SSH = [
     ("invalid_user", re.compile(r"Invalid user (?P<user>\S*) from (?P<ip>\S+)")),
 ]
 _REPEATED = re.compile(r"message repeated (\d+) times: \[")      # rsyslog가 같은 줄을 합친 것
-_SECRET_PART = re.compile(r"passw|secret|token|apikey|accesskey|jwt|signature|credential|session")
+# 붙여 쓴 이름(PHPSESSID·userpass·authkey)도 가린다. 낱말 끝의 pass·sid는 비밀값으로 본다 (inside·passage는 아님)
+_SECRET_PART = re.compile(r"passw|passphrase|passcode|passkey|pwd|secret|token|apikey|accesskey|authkey|oauth|jwt|sigv|"
+                          r"signature|credential|session|(auth|reset|verify|verification|login|invite)code|(pass|sid)$")
 _SECRET_WORDS = {"pass", "pwd", "auth", "authorization", "sid", "code", "sig", "key", "otp"}
 
 
