@@ -1,0 +1,2 @@
+{"transaction":{"client_ip":"198.51.100.23","time_stamp":"Tue Dec 15 02:40:03 2026","request":{"method":"POST","uri":"/login?password=hunter2","body":"user=admin&password=hunter2"},"response":{"http_code":403,"body":"denied"},"messages":[{"message":"SQL Injection Attack Detected via libinjection","details":{"ruleId":"942100","severity":"2"}}]}}
+not json

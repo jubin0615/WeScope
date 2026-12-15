@@ -1,9 +1,8 @@
-"""사이트 등록·수정·해제·점검 시작 (프로젝트마다 0~1개, ARCHITECTURE §4-2).
+"""사이트 등록·수정·해제·점검 시작·SSH 연결 확인·로그 가져오기 (프로젝트마다 0~1개, ARCHITECTURE §4-2).
 
 여기서 받은 값은 나중에 PC의 `ssh` 명령 인자와 서버에서 실행할 원격 명령에 들어간다. 그래서 저장하기 전에
 옵션으로 읽힐 값(`-`로 시작)과 셸 특수문자를 막는다. SSH 개인키는 경로만 받고 파일 내용은 읽지 않는다.
 """
-import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -11,13 +10,13 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from wescope.logs.source import SourceError
+from wescope.logs.ssh import HOST, SERVER_PATH, USER, SSHSource
 from wescope.server.api_repos import get_or_404
 from wescope.store import history
 
 router = APIRouter(prefix="/api")
-HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:-]*")          # 호스트 이름·IPv4·IPv6. '-'로 시작하면 ssh 옵션이 된다
-USER = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
-SERVER_PATH = re.compile(r"/[A-Za-z0-9._/-]*")            # 원격 명령에 들어간다: 공백·따옴표·$·; 같은 글자 없이
+source_for = SSHSource            # 테스트가 가짜 SSH로 바꾼다 (pytest는 실제 SSH에 접속하지 않는다)
 
 
 class SshIn(BaseModel):
@@ -71,6 +70,47 @@ def start_check(repo_id: str, request: Request):
     if history.get_site(repo_id) is None:
         raise HTTPException(404, "점검할 사이트를 먼저 등록하세요")
     return {"scan_id": request.app.state.jobs.submit(repo_id, kind="live").scan_id}
+
+
+def _ssh_site(repo_id: str) -> dict:
+    get_or_404(repo_id)
+    site = history.get_site(repo_id)
+    if site is None:
+        raise HTTPException(404, "등록된 사이트가 없어요")
+    if not site["ssh"]:
+        raise HTTPException(400, "SSH 접속 정보를 먼저 저장하세요")
+    return site
+
+
+@router.post("/repos/{repo_id}/site/ssh-test")
+def ssh_test(repo_id: str):
+    """[연결 확인]: 저장한 SSH 설정으로 접속 → 로그 파일 읽기 → 배포 커밋. 항목마다 결과와 할 일을 한국어로."""
+    site = _ssh_site(repo_id)
+    try:
+        results = source_for(site["ssh"]).check([log["path"] for log in site["logs"]], site["deploy"])
+    except SourceError as error:
+        results = [{"target": "접속", "ok": False, "message": str(error)}]
+    return {"ok": all(r["ok"] for r in results), "results": results}
+
+
+@router.post("/repos/{repo_id}/site/pull", status_code=202)
+def start_pull(repo_id: str, request: Request):
+    """[로그 가져오기]. 진행은 /api/scans/{scan_id}/events, 결과는 사이트의 last_pull."""
+    site = _ssh_site(repo_id)
+    if not site["logs"] and not site["deploy"]:
+        raise HTTPException(400, "가져올 로그 경로를 먼저 넣으세요")
+    return {"scan_id": request.app.state.jobs.submit(repo_id, kind="logs").scan_id}
+
+
+@router.get("/repos/{repo_id}/site/events")
+def site_events(repo_id: str, limit: int = 50):
+    """가져온 로그 이벤트 최근 것부터 (14일 보관). 쿼리의 토큰·비밀번호 값은 가려져 있다."""
+    get_or_404(repo_id)
+    site = history.get_site(repo_id)
+    if site is None:
+        raise HTTPException(404, "등록된 사이트가 없어요")
+    return {"total": history.count_events(site["id"]),
+            "events": history.recent_events(site["id"], max(1, min(limit, 200)))}
 
 
 @router.delete("/repos/{repo_id}/site", status_code=204)

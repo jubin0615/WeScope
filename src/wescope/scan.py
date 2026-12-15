@@ -5,6 +5,8 @@
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
 import threading
+from dataclasses import asdict
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from wescope.analyzers.registry import analyzers
@@ -16,7 +18,11 @@ from wescope.engine.compare import compare
 from wescope.engine.normalize import normalize
 from wescope.engine.runner import run_all
 from wescope.live import run_checks
-from wescope.live.http import SiteHTTP
+from wescope.live.deploy import page_hash
+from wescope.live.http import LiveError, SiteHTTP
+from wescope.logs.pull import pull_site
+from wescope.logs.source import SourceError
+from wescope.logs.ssh import SSHSource
 from wescope.llm import fixer
 from wescope.llm import client as llm_client
 from wescope.llm.cache import Session
@@ -73,6 +79,56 @@ def check_site(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet,
         results.save(result)
         history.record_scan(result)
     return result
+
+
+def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, source=None, http=None):
+    """사이트 로그의 새 줄을 가져와 저장하고 배포를 감지한다 (진행: pull → deploy).
+    돌려주는 값의 summary는 사이트의 last_pull로도 남는다. deploy_changed면 작업 큐가 사이트 점검을 넣는다.
+    접속 자체가 실패하면 그 사유를 last_pull에 남기고 SourceError를 그대로 올린다 (커서는 그대로 → 다음에 이어 읽기)."""
+    site = history.get_site(repo_id)
+    if site is None or not site["ssh"]:
+        raise KeyError("SSH로 접속할 서버를 먼저 등록하세요")
+    source = source or SSHSource(site["ssh"])
+    summary = {"pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "trigger": trigger, "error": None,
+               "new": 0, "broken": 0, "files": [], "deploy": None, "deploy_changed": False}
+    progress("pull")
+    try:
+        reports = pull_site(source, site, history.log_cursors(site["id"]),
+                            lambda events, cursor, report: history.save_log_batch(
+                                site["id"], [asdict(e) for e in events], cursor))
+    except SourceError as error:
+        summary["error"] = str(error)
+        history.finish_pull(site["id"], summary, [log["path"] for log in site["logs"]])
+        raise
+    summary.update(new=sum(r.new for r in reports), broken=sum(r.broken for r in reports),
+                   files=[asdict(r) for r in reports])
+    progress("deploy")
+    summary["deploy"], summary["deploy_changed"] = _detect_deploy(site, source, http)
+    history.finish_pull(site["id"], summary, [log["path"] for log in site["logs"]])
+    return SimpleNamespace(summary=summary)
+
+
+def _detect_deploy(site, source, http):
+    """배포 커밋(SSH)과 첫 화면 지문. 둘 중 하나라도 직전 기록과 달라지면 새 배포. 처음엔 기록만 한다."""
+    commit = None
+    if site["deploy"]:
+        try:
+            commit = source.deploy_commit(site["deploy"])
+        except SourceError:
+            pass
+    try:
+        page = page_hash(http or SiteHTTP(site["url"], limit=2))
+    except LiveError:
+        page = None
+    last = history.last_deploy(site["id"])
+    if last is None:
+        return (history.add_deploy(site["id"], commit, page) if commit or page else None), False
+    pairs = ((commit, last["commit"]), (page, last["page_hash"]))
+    changed = any(new is not None and old is not None and new != old for new, old in pairs)
+    learned = any(new is not None and old is None for new, old in pairs)   # 전에 몰랐던 값을 처음 알게 됨
+    if changed or learned:   # 잠깐 못 읽은 값(None)은 기록하지 않는다: 사이트가 잠시 내려가도 배포로 보지 않게
+        return history.add_deploy(site["id"], commit or last["commit"], page or last["page_hash"]), changed
+    return last, False
 
 
 def run_scan(target: Target, *, previous: ScanResult | None = None, ignored=frozenset(), disabled=frozenset(),

@@ -1,4 +1,4 @@
-"""~/.wescope/history.sqlite — 연결한 저장소·프로젝트 설정·검사 이력·발견 이력·오탐 표시·사이트.
+"""~/.wescope/history.sqlite — 연결한 저장소·프로젝트 설정·검사 이력·발견 이력·오탐 표시·사이트·로그 이벤트(14일).
 
 코드 원문은 저장하지 않는다 (발견은 지문·규칙·위치·상태만).
 """
@@ -6,7 +6,7 @@ import json
 import sqlite3
 import uuid
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from wescope.collector.snapshot import Target
@@ -45,7 +45,24 @@ MIGRATIONS = [
     ALTER TABLE scans ADD COLUMN kind TEXT NOT NULL DEFAULT 'code';
     ALTER TABLE scans ADD COLUMN site_id TEXT;
     """,
+    # v5: 로그 가져오기 (S3). 커서는 로그 파일마다, 이벤트는 14일 보관, 배포 감지 기록, 사이트별 마지막 가져오기 결과
+    """
+    CREATE TABLE log_cursors (
+        site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, kind TEXT NOT NULL, path TEXT NOT NULL,
+        inode INTEGER NOT NULL, offset_bytes INTEGER NOT NULL, last_ts TEXT, PRIMARY KEY (site_id, path));
+    CREATE TABLE log_events (
+        id INTEGER PRIMARY KEY, site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+        ts TEXT NOT NULL, ip TEXT, method TEXT, path TEXT, query TEXT, status INTEGER, bytes INTEGER, ua TEXT,
+        referer TEXT, extra TEXT NOT NULL DEFAULT '{}');
+    CREATE INDEX log_events_by_site ON log_events(site_id, ts);
+    CREATE TABLE deploys (
+        site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, seen_at TEXT NOT NULL, commit_sha TEXT,
+        page_hash TEXT);
+    CREATE INDEX deploys_by_site ON deploys(site_id, seen_at);
+    ALTER TABLE sites ADD COLUMN last_pull TEXT;
+    """,
 ]
+EVENT_DAYS = 14
 
 
 def _migrate(db):
@@ -211,7 +228,7 @@ def ignored(repo_id: str) -> frozenset[str]:
 def _site(row) -> dict | None:
     if not row:
         return None
-    return {**dict(row), **{key: json.loads(row[key]) if row[key] else None for key in ("ssh", "deploy")},
+    return {**dict(row), **{key: json.loads(row[key]) if row[key] else None for key in ("ssh", "deploy", "last_pull")},
             "logs": json.loads(row["logs"])}
 
 
@@ -219,7 +236,8 @@ def save_site(repo_id: str, url: str, ssh: dict | None, logs: list[dict], deploy
     """프로젝트의 사이트를 등록하거나 바꾼다 (id·created_at은 유지). 검증은 부르는 쪽(API)이 한다."""
     now = _now()
     with _db() as db:
-        db.execute("INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_id) DO UPDATE SET "
+        db.execute("INSERT INTO sites (id, repo_id, url, ssh, logs, deploy, created_at, updated_at) "
+                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_id) DO UPDATE SET "
                    "url = excluded.url, ssh = excluded.ssh, logs = excluded.logs, deploy = excluded.deploy, "
                    "updated_at = excluded.updated_at",
                    (uuid.uuid4().hex[:12], repo_id, url, json.dumps(ssh) if ssh else None,
@@ -235,3 +253,60 @@ def get_site(repo_id: str) -> dict | None:
 def remove_site(repo_id: str):
     with _db() as db:
         db.execute("DELETE FROM sites WHERE repo_id = ?", (repo_id,))
+
+
+# ---------- 로그 (S3) ----------
+
+def log_cursors(site_id: str) -> dict[str, dict]:
+    """로그 경로 → {path, kind, inode, offset, last_ts}."""
+    with _db() as db:
+        rows = db.execute("SELECT * FROM log_cursors WHERE site_id = ?", (site_id,))
+        return {r["path"]: {"path": r["path"], "kind": r["kind"], "inode": r["inode"], "offset": r["offset_bytes"],
+                            "last_ts": r["last_ts"]} for r in rows}
+
+
+def save_log_batch(site_id: str, events: list[dict], cursor: dict):
+    """이벤트와 커서를 한 트랜잭션으로 (중간에 끊겨도 같은 줄을 두 번 넣거나 빠뜨리지 않는다)."""
+    with _db() as db:
+        db.executemany("INSERT INTO log_events (site_id, kind, ts, ip, method, path, query, status, bytes, ua, referer, "
+                       "extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       [(site_id, e["kind"], e["ts"], e["ip"], e["method"], e["path"], e["query"], e["status"],
+                         e["bytes"], e["ua"], e["referer"], json.dumps(e["extra"], ensure_ascii=False)) for e in events])
+        db.execute("INSERT INTO log_cursors VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(site_id, path) DO UPDATE SET "
+                   "kind = excluded.kind, inode = excluded.inode, offset_bytes = excluded.offset_bytes, "
+                   "last_ts = excluded.last_ts",
+                   (site_id, cursor["kind"], cursor["path"], cursor["inode"], cursor["offset"], cursor["last_ts"]))
+
+
+def finish_pull(site_id: str, report: dict, paths: list[str], now: str | None = None):
+    """마지막 가져오기 결과를 사이트에 남기고, 등록에서 뺀 로그의 커서와 14일 지난 이벤트를 지운다."""
+    cutoff = (datetime.fromisoformat(now) if now else datetime.now(timezone.utc)) - timedelta(days=EVENT_DAYS)
+    with _db() as db:
+        db.execute("UPDATE sites SET last_pull = ? WHERE id = ?", (json.dumps(report, ensure_ascii=False), site_id))
+        marks = ",".join("?" * len(paths))
+        db.execute(f"DELETE FROM log_cursors WHERE site_id = ? AND path NOT IN ({marks or 'SELECT NULL WHERE 0'})", (site_id, *paths))
+        db.execute("DELETE FROM log_events WHERE site_id = ? AND ts < ?", (site_id, cutoff.isoformat(timespec="seconds")))
+
+
+def recent_events(site_id: str, limit: int = 50) -> list[dict]:
+    with _db() as db:
+        rows = db.execute("SELECT * FROM log_events WHERE site_id = ? ORDER BY ts DESC, id DESC LIMIT ?", (site_id, limit))
+        return [{**{k: r[k] for k in r.keys() if k not in ("id", "site_id")}, "extra": json.loads(r["extra"])} for r in rows]
+
+
+def count_events(site_id: str) -> int:
+    with _db() as db:
+        return db.execute("SELECT COUNT(*) FROM log_events WHERE site_id = ?", (site_id,)).fetchone()[0]
+
+
+def last_deploy(site_id: str) -> dict | None:
+    with _db() as db:
+        row = db.execute("SELECT * FROM deploys WHERE site_id = ? ORDER BY rowid DESC LIMIT 1", (site_id,)).fetchone()
+        return {"seen_at": row["seen_at"], "commit": row["commit_sha"], "page_hash": row["page_hash"]} if row else None
+
+
+def add_deploy(site_id: str, commit: str | None, page_hash: str | None) -> dict:
+    deploy = {"seen_at": _now(), "commit": commit, "page_hash": page_hash}
+    with _db() as db:
+        db.execute("INSERT INTO deploys VALUES (?, ?, ?, ?)", (site_id, deploy["seen_at"], commit, page_hash))
+    return deploy
