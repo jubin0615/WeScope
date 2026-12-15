@@ -40,6 +40,15 @@ def test_sample_matches_current_schema(path):
     assert not re.search(r"[A-Za-z]:\\\\Users|/tmp/|AppData", text), "샘플에 실제 PC 경로가 남았어요"
 
 
+ROUTE = ["methods", "path", "file", "line", "span", "function", "prefix_unknown"]
+
+
+def test_profile_routes_carry_location_but_no_code():
+    """profile.routes: 알림 경로를 코드 위치로 잇는 라우트 목록. 핸들러 원문·가드는 싣지 않는다."""
+    data = json.loads((Path(__file__).parent / "fixtures/results/first-scan.json").read_text("utf-8"))
+    assert data["profile"]["routes"] and all(list(r) == ROUTE for r in data["profile"]["routes"])
+
+
 def test_rescan_sample_covers_change_states():
     data = json.loads((Path(__file__).parent / "fixtures/results/rescan-new-fixed-dismissed.json").read_text("utf-8"))
     assert {f["change"] for f in data["findings"]} == {"new", "existing", "fixed"}

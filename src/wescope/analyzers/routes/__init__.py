@@ -52,7 +52,7 @@ class RoutesAnalyzer(Analyzer):
         return bool(FRAMEWORKS & set(ctx.profile.frameworks))
 
     def run(self, ctx) -> AnalyzerResult:
-        hits, failed, python_files = [], 0, {}
+        failed, python_files, js_files = 0, {}, {}
         for path in ctx.text_files():
             lang = language(path)
             if lang == "python":
@@ -61,23 +61,25 @@ class RoutesAnalyzer(Analyzer):
                     failed += 1
                     continue
                 python_files[path] = (ctx.text(path), tree)
-                found = python.routes(path, ctx.text(path), tree)
             elif lang in ("javascript", "typescript"):
-                found = express.routes(path, ctx.text(path))
-            else:
-                continue
-            for route in found:
-                hits += judge(route)
+                js_files[path] = ctx.text(path)
+        # 접두어는 저장소 전체를 본 뒤에 붙인다 (Blueprint·router를 다른 파일에서 등록한다)
+        found = [r for path, (text, tree) in python_files.items() for r in python.routes(path, text, tree)]
+        python.add_prefixes(found, python_files)
+        js_routes = [r for path, text in js_files.items() for r in express.routes(path, text)]
+        express.add_prefixes(js_routes, js_files)
+        hits = [h for route in found + js_routes for h in judge(route)]
+        django_routes = django.routes(python_files) if "django" in ctx.profile.frameworks else []
         seen = set()   # Django는 한 view를 여러 URL에 걸 수 있어 URL마다 판정하고 같은 위치·규칙 발견은 하나로
-        for route in django.routes(python_files) if "django" in ctx.profile.frameworks else []:
+        for route in django_routes:
             for h in judge(route):
                 if (h.rule_id, h.file, h.line) not in seen:
                     seen.add((h.rule_id, h.file, h.line))
                     hits.append(h)
+        ctx.routes = found + js_routes + django_routes
         if failed:
             return AnalyzerResult(hits, "partial", f"Python 파일 {failed}개를 해석하지 못함")
         return AnalyzerResult(hits)
-
 
 def _signup(route) -> bool:
     return route.methods == ["POST"] and bool(SIGNUP.search(route.path)) and bool(_PASSWORD_INPUT.search(route.body))

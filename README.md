@@ -463,7 +463,7 @@ wescope
 
 - Java(Spring), Next.js 라우트, Supabase·Firebase 규칙, 의존성 점검은 아직 지원하지 않습니다.
 - 정적 분석은 같은 함수 안의 흐름을 기준으로 합니다. 파일을 넘나드는 흐름은 찾지 못할 수 있습니다.
-- 라우트 접두어는 Django `include`만 반영합니다. Flask Blueprint·FastAPI `include_router`·Express `app.use('/api', router)`의 접두어는 아직 붙이지 않습니다 (🛠 로그 ↔ 코드 연결 전에 보완).
+- 라우트 접두어(Django `include`, Flask Blueprint, FastAPI `include_router`, Express `app.use('/api', router)`)는 등록 코드를 정적으로 따라갈 수 있을 때만 붙입니다. 변수로 준 접두어, 인자로 받은 app에 건 라우트는 접두어를 모르는 것으로 표시합니다.
 - 범위 밖: 실행 중인 서비스에 대한 공격·침투, 실시간 차단, 배포, 서버 침입 뒤의 행동 탐지, CLI 검사 명령·CI 연동, 중앙 서버·회원 관리, 수정안 자동 적용, OpenAI 외 LLM 연동.
 
 ---

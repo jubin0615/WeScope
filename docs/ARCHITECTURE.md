@@ -296,7 +296,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 예전 결과의 `ai`·`ai_coverage`(최상위)·`triage`(발견)는 ChatGPT 분석을 없앤 뒤(2026-12-12) 읽을 때 버린다. 키를 빼기만 해서 `schema_version`은 그대로 1이다.
 
-🛠 코드 연결을 위해 `profile`에 `routes`(메서드·접두어를 합친 경로·파일·줄·핸들러 범위·`prefix_unknown`)를 저장할 계획이다. 필드를 더하기만 해서 `schema_version`은 1을 유지한다.
+`profile.routes`는 라우트 목록이다: `{methods, path(접두어를 합친 경로), file, line, span(핸들러 범위), function, prefix_unknown}`. 🛠 알림 경로를 코드 위치로 잇는 데 쓴다. 핸들러 원문·가드는 싣지 않는다. 필드를 더하기만 해서 `schema_version`은 1을 유지하고, `profile.routes`가 없는 예전 결과는 라우트를 모으지 않은 것으로 본다.
 
 ### 4-2. 🛠 사이트·로그 형식 (초안, S1에서 확정)
 

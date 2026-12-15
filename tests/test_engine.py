@@ -60,7 +60,7 @@ def test_risk_score_examples_from_rules_md():
 
 
 def test_dismissed_and_fixed_are_kept_but_not_counted():
-    ctx = SimpleNamespace(source={}, profile=AppProfile(), skipped={}, rule_languages={})
+    ctx = SimpleNamespace(source={}, profile=AppProfile(), skipped={}, rule_languages={}, routes=[])
     kept = finding("inject-sql", "HIGH", "Likely", "keep")
     ignored = finding("inject-xss", "HIGH", "Likely", "ignored")
     fixed = finding("inject-code", "HIGH", "Likely", "fixed")
