@@ -251,9 +251,16 @@ WeScope/
 │   ├── ground_truth.yml          # 표본 id · WS · 기대(취약/안전) · 파일 · 줄
 │   ├── run.py                    # 탐지율·오탐 계산, WS·OWASP별 표
 │   ├── report.md                 # 최근 벤치 결과
-│   └── logs/                     # 🛠 로그 규칙 벤치 (공격·정상 표본, CSIC 2010 변환)
+│   └── logs/                     # 로그 규칙 벤치
+│       ├── csic.py               #   CSIC 2010 → 접근 로그 → 규칙, 탐지율·오탐·속도
+│       └── REPORT.md             #   측정값 (데이터셋은 저장소에 넣지 않음)
 │
-└── lab/                          # 팀 실험 VM 전용 — setup-vm.sh(일부러 잘못 설정한 nginx 사이트), 🛠 ModSecurity·공격 재현
+└── lab/                          # 팀 실험 VM 전용 (패키지에는 안 들어감)
+    ├── setup-vm.sh               #   잘못 설정한 nginx + 취약 앱(vuln_flask) 자리, 앱은 격리해 띄움
+    ├── deploy.sh                 #   취약 앱을 VM에 배포 (커밋된 내용만, REVISION 남김)
+    ├── modsec.sh                 #   ModSecurity + OWASP CRS 탐지만 모드 on/off
+    ├── attack.sh                 #   시연 공격 (팀 VM 대상 고정, 깊은 SQLi는 sqlmap)
+    └── cleanup-vm.sh             #   되돌리기
 ```
 
 ---

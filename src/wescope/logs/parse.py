@@ -23,6 +23,7 @@ _SSH = [
     ("accepted", re.compile(r"Accepted (?P<method>password|publickey|keyboard-interactive/pam) for (?P<user>\S+) from (?P<ip>\S+)")),
     ("invalid_user", re.compile(r"Invalid user (?P<user>\S*) from (?P<ip>\S+)")),
 ]
+_ESCAPED = re.compile(r'\\(?:x([2-6][0-9A-Fa-f]|7[0-9A-Ea-e])|(["\\]))')   # nginx는 "를 \x22로, Apache는 \"로 적는다
 _REPEATED = re.compile(r"message repeated (\d+) times: \[")      # rsyslog가 같은 줄을 합친 것
 # 붙여 쓴 이름(PHPSESSID·userpass·authkey)도 가린다. 낱말 끝의 pass·sid는 비밀값으로 본다 (inside·passage는 아님)
 _SECRET_PART = re.compile(r"passw|passphrase|passcode|passkey|pwd|secret|token|apikey|accesskey|authkey|oauth|jwt|sigv|"
@@ -70,7 +71,8 @@ def _mask_url(url: str | None) -> str | None:
 
 
 def _unescape(value: str | None) -> str | None:
-    return None if value in (None, "-") else value.replace('\\"', '"').replace("\\\\", "\\")
+    """로그가 바꿔 적은 글자를 되돌린다 (안 하면 따옴표를 그대로 보낸 주입을 놓친다). 제어 문자·깨진 바이트는 적힌 그대로 둔다."""
+    return None if value in (None, "-") else _ESCAPED.sub(lambda m: chr(int(m[1], 16)) if m[1] else m[2], value)
 
 
 def _field(value: str | None, limit: int) -> str | None:
@@ -137,19 +139,22 @@ def auth(line: str, site_id: str, tz=timezone.utc, now: datetime | None = None) 
     return IGNORED
 
 
-def modsec(line: str, site_id: str) -> LogEvent | None:
-    """ModSecurity v3 JSON audit log (한 줄 = 거래 하나). 요청·응답 본문은 저장하지 않는다."""
+def modsec(line: str, site_id: str, tz=timezone.utc) -> LogEvent | None:
+    """ModSecurity v3 JSON audit log (한 줄 = 거래 하나). 시각은 서버 시간대로 적힌다(ctime). 본문은 저장하지 않고,
+    헤더는 User-Agent만 본다 (We-Scope 자신의 사이트 점검을 가려내려고)."""
     try:
         tx = json.loads(line)["transaction"]
-        ts = datetime.strptime(tx["time_stamp"], "%a %b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+        ts = datetime.strptime(tx["time_stamp"], "%a %b %d %H:%M:%S %Y").replace(tzinfo=tz)
     except (ValueError, KeyError, TypeError):
         return None
     request, response = tx.get("request", {}), tx.get("response", {})
     path, _, query = str(request.get("uri", "")).partition("?")
+    ua = next((str(v)[:500] for k, v in (request.get("headers") or {}).items() if k.lower() == "user-agent"), None)
     rules = [{"id": str(m.get("details", {}).get("ruleId", "")), "message": str(m.get("message", ""))[:200],
               "severity": str(m.get("details", {}).get("severity", ""))} for m in tx.get("messages", [])][:20]
     return LogEvent(site_id, "modsec", _utc(ts), ip=tx.get("client_ip"), method=request.get("method"), path=path[:2000] or None,
-                    query=mask_query(query)[:2000] or None, status=response.get("http_code"), extra={"rules": rules})
+                    query=mask_query(query)[:2000] or None, status=response.get("http_code"), ua=ua,
+                    extra={"rules": rules})
 
 
 PARSERS = {"access": access, "error": error, "auth": auth, "modsec": modsec}

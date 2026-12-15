@@ -106,7 +106,7 @@ def pull_file(source, site_id: str, log: dict, cursor: dict | None, stats: dict[
                 line = raw.decode("utf-8", "replace")
                 if not line.strip():
                     continue
-                event = parse(line, site_id, tz) if kind in ("error", "auth") else parse(line, site_id)
+                event = parse(line, site_id) if kind == "access" else parse(line, site_id, tz)
                 if event is None:
                     report.broken += 1
                 elif event is IGNORED:
@@ -128,7 +128,7 @@ def pull_file(source, site_id: str, log: dict, cursor: dict | None, stats: dict[
 
 def _initial_tz(source, logs: list[dict], stats: dict[str, FileStat]):
     """접근 로그 끝부분(막 교체돼 비었으면 .1)에서 서버 시간대. 커서와 따로 읽는다: 이번 회차에 새 접근 줄이 없어도
-    error.log·auth.log를 지난 회차와 같은 시간대로 읽어야 해서."""
+    나머지 로그를 지난 회차와 같은 시간대로 읽어야 해서."""
     if not any(log["kind"] != "access" for log in logs):
         return timezone.utc
     for log in logs:
@@ -144,7 +144,7 @@ def _initial_tz(source, logs: list[dict], stats: dict[str, FileStat]):
 
 
 def pull_site(source, site: dict, cursors: dict[str, dict], save) -> list[FileReport]:
-    """사이트의 로그 전부. 접근 로그로 서버 시간대를 알아낸 뒤 error.log·auth.log(시간대 없는 형식)에 쓴다. 파일 하나가 실패해도 나머지는 읽는다."""
+    """사이트의 로그 전부. 접근 로그로 서버 시간대를 알아낸 뒤 나머지 로그(시간대가 없는 형식)에 쓴다. 파일 하나가 실패해도 나머지는 읽는다."""
     logs = sorted(site["logs"], key=lambda log: log["kind"] != "access")
     names = [n for log in logs for n in [log["path"], *rotated_names(log["path"])]]
     stats = source.stat(names)       # 접속 실패는 여기서 SourceError → 부르는 쪽이 사이트 전체 실패로
