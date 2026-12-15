@@ -44,6 +44,11 @@ def rules() -> dict[str, dict]:
     return found
 
 
+def rules_of(kind: str) -> dict[str, dict]:
+    """코드 검사(code)·사이트 점검(live) 규칙만. 검사 범위는 그 결과를 만든 쪽의 규칙으로만 정한다."""
+    return {i: r for i, r in rules().items() if i.startswith("live-") == (kind == "live")}
+
+
 def rule(rule_id: str) -> dict:
     return rules()[rule_id]
 

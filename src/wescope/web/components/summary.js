@@ -29,5 +29,5 @@ export function renderSummary(el, { result, severity, showChanges, onSeverity, o
       `위험 점수 ${summary.risk_score} ⓘ`),
     h("details", { className: "report-menu popover" },
       h("summary", { textContent: "보고서 ↓" }),
-      h("div", { className: "menu menu-right" }, file("md", "한국어 보고서 (Markdown)"), file("json", "결과 JSON")))].filter(Boolean));
+      h("div", { className: "menu menu-right" }, result.kind !== "live" && file("md", "한국어 보고서 (Markdown)"), file("json", "결과 JSON")))].filter(Boolean));
 }

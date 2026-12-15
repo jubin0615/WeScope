@@ -261,3 +261,11 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 .send-details { margin-top: var(--s3); }
 .send-details summary { cursor: pointer; font-weight: 600; }
 .send-details table { margin-top: var(--s2); background: var(--surface); border-radius: var(--r-sm); }
+
+/* 사이트 점검 (코드 검사 ↔ 사이트 점검 전환, 주소 등록, 관측·판단) */
+.view-switch { flex: none; display: flex; gap: var(--s1); padding: var(--s3) var(--s6) 0; }
+.site-bar { flex: none; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s6) 0; font-size: 13px; }
+.site-form { width: min(520px, 100%); text-align: left; }
+.tag-good { color: var(--sev-low); } .tag-warn { color: var(--sev-medium); }
+.observed { margin-bottom: var(--s4); }
+.site-pane { display: contents; }

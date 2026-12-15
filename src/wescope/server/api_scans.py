@@ -2,6 +2,7 @@
 import asyncio
 import json
 from pathlib import PurePath
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
@@ -61,6 +62,8 @@ def get_scan(scan_id: str, request: Request):
 def make_fix(scan_id: str, rule_id: str, request: Request, body: FixIn | None = None):
     """[수정안 만들기]·[다른 수정안]. 작업 큐에서 만들고 그 검사의 결과 JSON에 붙인다. 진행은 같은 scan_id의 SSE."""
     result = load_result(scan_id, request)
+    if result.kind != "code":
+        raise HTTPException(400, "사이트 점검 결과에는 수정안을 만들지 않아요. 같은 원인의 코드 발견에서 만드세요")
     if history.latest_scan_id(result.repo) != scan_id:
         raise HTTPException(409, "수정안은 가장 최근 검사에서만 만들 수 있어요. 다시 스캔한 뒤 시도하세요")
     if request.app.state.jobs.busy(result.repo):   # 기다리는 검사가 끝나면 이 검사는 최신이 아니게 되어 수정안이 보이지 않는 결과에 붙는다
@@ -108,7 +111,10 @@ async def job_events(jobs, job, is_disconnected):
 @router.get("/scans/{scan_id}/export")
 def export(scan_id: str, request: Request, format: str = "md"):
     result = load_result(scan_id, request)
-    name = PurePath(result.source["location"].rstrip("/\\")).name or "project"
+    location = result.source.get("location") or urlsplit(result.source.get("url", "")).hostname or "site"
+    name = PurePath(location.rstrip("/\\")).name or "project"
+    if format == "md" and result.kind != "code":   # shortcut: 사이트 점검 보고서 틀은 아직 없다. 필요해지면 report/에 더한다
+        raise HTTPException(400, "사이트 점검 결과는 아직 한국어 보고서로 내려받을 수 없어요. 결과 JSON을 받으세요")
     if format == "md":
         body, media = render(result), "text/markdown; charset=utf-8"
     elif format == "json":

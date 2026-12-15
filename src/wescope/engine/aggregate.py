@@ -20,7 +20,7 @@ def is_open(f) -> bool:
 
 
 def aggregate(findings, statuses, ctx, *, ignored=frozenset(), disabled=frozenset(), trigger="manual",
-              repo=None, baseline_scan=None, scan_id=None) -> ScanResult:
+              repo=None, baseline_scan=None, scan_id=None, kind="code", site_id=None) -> ScanResult:
     for f in findings:
         if f.fingerprint in ignored or f.rule_id in disabled:
             f.status = "dismissed"     # 결과에는 남기고 점수·판정에서만 뺀다
@@ -28,7 +28,7 @@ def aggregate(findings, statuses, ctx, *, ignored=frozenset(), disabled=frozense
     for number, f in enumerate(findings, 1):
         f.id = f"F-{number:03d}"
     current = [f for f in findings if is_open(f)]
-    ws_rows = coverage.ws_coverage(current, statuses, ctx.profile)
+    ws_rows = coverage.ws_coverage(current, statuses, ctx.profile, kind)
     summary = {
         "severity": {s: sum(f.severity == s for f in current) for s in SEVERITIES},
         "new": sum(f.change == "new" for f in current),
@@ -41,7 +41,8 @@ def aggregate(findings, statuses, ctx, *, ignored=frozenset(), disabled=frozense
         scan_id=scan_id or new_scan_id(), scanned_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         trigger=trigger, source=ctx.source, commit=ctx.source.get("commit"), baseline_scan=baseline_scan,
         profile=_profile(ctx), analyzers=statuses, coverage=ws_rows,
-        owasp_coverage=coverage.owasp_coverage(current, statuses, ctx.profile, ctx.rule_languages), findings=findings, summary=summary, repo=repo)
+        owasp_coverage=coverage.owasp_coverage(current, statuses, ctx.profile, ctx.rule_languages, kind), findings=findings,
+        summary=summary, repo=repo, kind=kind, site_id=site_id)
 
 
 def _profile(ctx) -> dict:

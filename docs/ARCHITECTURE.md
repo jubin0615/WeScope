@@ -418,6 +418,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth` | ChatGPT 로그인 |
 | POST | `/api/hook-trigger` | hook이 호출 (로컬 전용) |
 | GET/POST/DELETE | `/api/repos/{id}/site` | 사이트 등록·수정·해제 (SSH 키는 경로만) — §7-1 |
+| POST | `/api/repos/{id}/site/check` | 사이트 점검 시작 → `{scan_id}`. 진행·결과는 검사와 같은 `/api/scans/{scan_id}`·`/events` (`kind: "live"`) |
 | 🛠 POST | `/api/sites/{id}/check` | [사이트 점검] → 작업 큐 |
 | 🛠 POST | `/api/sites/{id}/pull` | 지금 로그 가져오기 → 작업 큐 |
 | 🛠 GET | `/api/sites/{id}` | 최신 점검 결과·알림 목록·관제 범위 |
@@ -446,7 +447,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `POST /api/scans` `{"repo_id": "…"}` | `202 {"scan_id": "…"}` — 같은 저장소가 이미 대기 중이면 그 scan_id | 404 |
 | `GET /api/scans/{scan_id}` | ScanResult JSON (§4) | 404, 409 (아직 검사 중) |
 | `GET /api/scans/{scan_id}/events` | SSE. `event: progress` (data: Job) 0회 이상 → `event: done` 또는 `event: failed` 1회로 끝남 | 404 |
-| `GET /api/scans/{scan_id}/export?format=md\|json` | 첨부 파일 `wescope-<폴더명>-<scan_id>.<format>` | 400 (다른 format), 404 |
+| `GET /api/scans/{scan_id}/export?format=md\|json` | 첨부 파일 `wescope-<폴더명>-<scan_id>.<format>` | 400 (다른 format, 사이트 점검 결과의 md — 아직 틀 없음), 404 |
 | `POST /api/repos/{id}/hook` `{"enabled": bool}` (B7) | `{"hook": bool}` | 400 (GitHub·Git 아닌 폴더, hook이 `.git` 밖(husky 등), 셸이 아닌 기존 hook), 404 |
 | `POST /api/hook-trigger` `{"repo_id"}` (B7, hook 전용) | `202 {"scan_id"}` — trigger `hook`. 같은 저장소가 대기 중이면 그 scan_id | 404 |
 | `GET /api/repos/{id}/history?limit=50` (B7, 최대 500) | `[ScanSummary, …]` 최근 검사부터 | 404 |
@@ -458,14 +459,15 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `GET /api/auth` (B8) | `{"state": "login"\|"plan"\|"ready", "message"}` — 저장된 토큰만 보고 네트워크는 쓰지 않는다. `plan`은 구독 사용 승인이 없음. 마지막 연결 시도가 실패했으면 그 이유가 `message` | — |
 | `POST /api/auth/login` (B8) | `{"url": "https://auth.openai.com/…"}` — 화면이 새 탭으로 연다. 다시 부르면 앞 시도는 무효 | — |
 | `POST /api/auth/logout` (B8) | `204` — 이 PC의 토큰만 지운다 (등록·ChatGPT 쪽 앱 연결은 그대로) | — |
-| `POST /api/scans/{scan_id}/groups/{rule_id}/fix` `{"retry"?: bool}` (B8) | `202 {"scan_id"}` — [수정안 만들기]·`retry`면 [다른 수정안](지금 diff를 채택하지 않음으로 넘김). 작업 큐에서 지금 파일 기준으로 만들고 그 검사의 결과 JSON 대표 발견 `fix`에 붙여 다시 저장한다. 진행은 같은 `/api/scans/{scan_id}/events` (Job `rule_id`가 채워짐) | 404 (검사 없음, 그 규칙의 열린 발견 없음 — 오탐으로 표시한 발견은 다음 검사 전에도 뺀다), 409 (가장 최근 검사가 아님, ChatGPT 연결 전) |
+| `POST /api/scans/{scan_id}/groups/{rule_id}/fix` `{"retry"?: bool}` (B8) | `202 {"scan_id"}` — [수정안 만들기]·`retry`면 [다른 수정안](지금 diff를 채택하지 않음으로 넘김). 작업 큐에서 지금 파일 기준으로 만들고 그 검사의 결과 JSON 대표 발견 `fix`에 붙여 다시 저장한다. 진행은 같은 `/api/scans/{scan_id}/events` (Job `rule_id`가 채워짐) | 400 (사이트 점검 결과), 404 (검사 없음, 그 규칙의 열린 발견 없음 — 오탐으로 표시한 발견은 다음 검사 전에도 뺀다), 409 (가장 최근 검사가 아님, ChatGPT 연결 전) |
 
 | `GET /api/repos/{id}/site` (S1) | Site 또는 `null` (등록 전) | 404 (프로젝트 없음) |
 | `POST /api/repos/{id}/site` `{"url", "ssh"?: {"host", "port"?: 22, "user", "key_path"?}, "logs"?: [{"kind", "path"}], "deploy"?: {"source", "path"}}` (S1) | Site — 없으면 등록, 있으면 통째로 바꿈(`id`·`created_at` 유지) | 400 (주소 형식·주소 속 사용자·암호, `-`로 시작하는 호스트·사용자·키 경로, 상대 키 경로·없는 키 파일, 서버 경로에 `._/-` 밖 글자·`..`, 같은 로그 경로 두 번, SSH 없이 로그·배포), 422 (모르는 로그 종류, 로그 10개 초과), 404 |
 | `DELETE /api/repos/{id}/site` (S1) | `204` | 404 (프로젝트·사이트 없음) |
+| `POST /api/repos/{id}/site/check` (S2) | `202 {"scan_id"}` — 작업 큐에 사이트 점검(같은 프로젝트에 기다리는 점검이 있으면 그것). 진행 단계 `check → organize → save` | 404 (프로젝트·사이트 없음) |
 
 - **Site**: `{"id", "repo_id", "url", "ssh": {"host", "port", "user", "key_path"} | null, "logs": [{"kind", "path"}], "deploy": {"source", "path"} | null, "created_at", "updated_at"}` (§4-2)
-- **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null}` — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
+- **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null, "site": url | null, "last_check": ScanSummary | null}` — `last_scan`은 코드 검사만, `last_check`는 마지막 사이트 점검(S2) — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
 - **ScanSummary**: `{"id", "scanned_at", "trigger", "commit_sha", "baseline", "risk_score", "summary"}`
 - **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
 - SSE는 0.2초마다 **현재 상태**를 보낸다. 빠른 스캔에서는 중간 단계가 생략될 수 있으니 화면은 마지막으로 받은 `stage`만 보여 준다.

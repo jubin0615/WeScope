@@ -1,4 +1,4 @@
-"""사이트 등록·수정·해제 (프로젝트마다 0~1개, ARCHITECTURE §4-2).
+"""사이트 등록·수정·해제·점검 시작 (프로젝트마다 0~1개, ARCHITECTURE §4-2).
 
 여기서 받은 값은 나중에 PC의 `ssh` 명령 인자와 서버에서 실행할 원격 명령에 들어간다. 그래서 저장하기 전에
 옵션으로 읽힐 값(`-`로 시작)과 셸 특수문자를 막는다. SSH 개인키는 경로만 받고 파일 내용은 읽지 않는다.
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from wescope.server.api_repos import get_or_404
@@ -62,6 +62,15 @@ def save_site(repo_id: str, body: SiteIn):
         raise HTTPException(400, "같은 로그 경로를 두 번 넣었어요")
     deploy = {"source": body.deploy.source, "path": _server_path(body.deploy.path, "배포 경로")} if body.deploy else None
     return history.save_site(repo_id, url, ssh, logs, deploy)
+
+
+@router.post("/repos/{repo_id}/site/check", status_code=202)
+def start_check(repo_id: str, request: Request):
+    """[사이트 점검]. 진행은 같은 scan_id의 /api/scans/{scan_id}/events, 결과는 /api/scans/{scan_id} (kind: live)."""
+    get_or_404(repo_id)
+    if history.get_site(repo_id) is None:
+        raise HTTPException(404, "점검할 사이트를 먼저 등록하세요")
+    return {"scan_id": request.app.state.jobs.submit(repo_id, kind="live").scan_id}
 
 
 @router.delete("/repos/{repo_id}/site", status_code=204)

@@ -16,6 +16,9 @@ FORBIDDEN = {
     # ChatGPT 분석은 Finding·ScanContext만 받는다. 재검사는 scan.py가 함수로 넘긴다 (DIRECTORY_STRUCTURE §2)
     "llm": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.store", "wescope.server", "wescope.report",
             "wescope.collector"),
+    # 사이트 점검은 HTTP 출구와 점검만. 결과 조립·저장은 scan.check_site
+    "live": ("wescope.engine", "wescope.scan", "wescope.store", "wescope.server", "wescope.llm", "wescope.report",
+             "wescope.analyzers.routes", "wescope.analyzers.semgrep", "wescope.analyzers.registry"),
     # 저장·보고서는 결과를 옮길 뿐 판단하지 않는다
     "store": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.report"),
     "report": ("wescope.analyzers", "wescope.engine", "wescope.scan", "wescope.store", "wescope.collector"),

@@ -1,5 +1,5 @@
-"""작업 큐: 한 번에 작업 1개 (검사 또는 수정안 만들기). 같은 작업이 기다리는 중이면 새로 만들지 않고 그 작업을
-돌려준다(디바운스): 검사는 저장소마다, 수정안은 (저장소, 규칙)마다 하나.
+"""작업 큐: 한 번에 작업 1개 (검사·사이트 점검·수정안 만들기). 같은 작업이 기다리는 중이면 새로 만들지 않고 그 작업을
+돌려준다(디바운스): 검사·사이트 점검은 저장소마다, 수정안은 (저장소, 규칙)마다 하나.
 
 대기 중인 검사는 실행될 때의 현재 파일을 검사하므로, 연속 요청을 하나로 합쳐도 마지막 상태를 검사하게 된다.
 수정안 작업은 기존 검사의 scan_id를 그대로 쓴다 (진행은 같은 /api/scans/{scan_id}/events로 본다).
@@ -8,7 +8,7 @@ import threading
 from dataclasses import asdict, dataclass
 
 from wescope.engine.aggregate import new_scan_id
-from wescope.scan import fix_group, scan_repo
+from wescope.scan import check_site, fix_group, scan_repo
 
 
 @dataclass
@@ -22,6 +22,7 @@ class Job:
     summary: dict | None = None
     rule_id: str | None = None        # 수정안 작업이면 그 묶음의 규칙
     retry: bool = False               # [다른 수정안]
+    kind: str = "code"                # code (코드 검사·수정안) / live (사이트 점검)
     version: int = 0                  # 바뀔 때마다 1 증가 (SSE가 변화를 알아챈다)
 
     def view(self) -> dict:
@@ -31,13 +32,14 @@ class Job:
 
 
 class Jobs:
-    def __init__(self, run=scan_repo, fix=fix_group):
+    def __init__(self, run=scan_repo, fix=fix_group, check=check_site):
         self._run = run
         self._fix = fix
+        self._check = check
         self._lock = threading.Lock()            # 큐(pending·stopping)
         self._state = threading.Lock()           # 작업 상태 필드
         self._wake = threading.Event()
-        self._pending: dict[tuple, Job] = {}   # (repo_id, rule_id) → 기다리는 작업. 검사는 rule_id가 None
+        self._pending: dict[tuple, Job] = {}   # (repo_id, rule_id, kind) → 기다리는 작업. 검사는 rule_id가 None
         self._jobs: dict[str, Job] = {}        # scan_id → 작업. shortcut: 서버가 떠 있는 동안 계속 쌓인다 (수백 개 수준)
         self._stopping = False
         # daemon: 정상 종료는 stop()이 스캔을 마칠 때까지 기다리고, 비정상 종료 때는 프로세스 종료를 막지 않는다
@@ -56,12 +58,13 @@ class Jobs:
             self._thread.join()
 
     def submit(self, repo_id: str, trigger: str = "manual", *, rule_id: str | None = None, scan_id: str | None = None,
-               retry: bool = False) -> Job:
+               retry: bool = False, kind: str = "code") -> Job:
         with self._lock:
-            job = self._pending.get((repo_id, rule_id))
+            key = (repo_id, rule_id, kind)
+            job = self._pending.get(key)
             if job is None:
-                job = Job(scan_id or new_scan_id(), repo_id, trigger, rule_id=rule_id, retry=retry)
-                self._pending[(repo_id, rule_id)] = self._jobs[job.scan_id] = job
+                job = Job(scan_id or new_scan_id(), repo_id, trigger, rule_id=rule_id, retry=retry, kind=kind)
+                self._pending[key] = self._jobs[job.scan_id] = job
             self._wake.set()
         return job
 
@@ -99,6 +102,8 @@ class Jobs:
             try:
                 if job.rule_id:
                     result = self._fix(job.repo_id, job.scan_id, job.rule_id, retry=job.retry, progress=progress)
+                elif job.kind == "live":
+                    result = self._check(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
                 else:
                     result = self._run(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
                 self._update(job, status="done", summary=result.summary)

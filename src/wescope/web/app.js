@@ -8,6 +8,7 @@ import { TABS, groups, tabCounts, keepSelection, renderList } from "./components
 import { renderDetail } from "./components/detail.js";
 import { renderCoverage } from "./components/coverage.js";
 import { openSettings } from "./components/settings.js";
+import { VIEWS, renderViewSwitch, renderSitePanel } from "./components/site.js";
 
 const root = document.getElementById("app");
 const OFFLINE = "서버와 연결이 끊겼어요. 터미널에서 wescope를 다시 실행하세요.";
@@ -20,7 +21,7 @@ const EMPTY = {
 };
 
 const state = {
-  repos: [], repoId: null, result: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
+  repos: [], repoId: null, result: null, live: null, site: null, liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
   names: { owasp: {}, rules: {}, basis: {}, standards: null },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
   settings: { theme: "system" },   // GET /api/settings
@@ -50,13 +51,14 @@ export async function api(path, { method = "GET", body } = {}) {
 function loadView() {
   try {
     const saved = JSON.parse(localStorage.getItem("wescope.view")) || {};
-    return { tab: [...TABS, "coverage"].includes(saved.tab) ? saved.tab : "all", severity: SEVERITIES.includes(saved.severity) ? saved.severity : null };
+    return { tab: [...TABS, "coverage"].includes(saved.tab) ? saved.tab : "all", severity: SEVERITIES.includes(saved.severity) ? saved.severity : null,
+      view: VIEWS.some(([key]) => key === saved.view) ? saved.view : "code" };
   } catch {
-    return { tab: "all", severity: null };
+    return { tab: "all", severity: null, view: "code" };
   }
 }
 function saveView() {
-  try { localStorage.setItem("wescope.view", JSON.stringify({ tab: state.tab, severity: state.severity })); } catch { /* 저장 못 해도 화면은 동작 */ }
+  try { localStorage.setItem("wescope.view", JSON.stringify({ tab: state.tab, severity: state.severity, view: state.view })); } catch { /* 저장 못 해도 화면은 동작 */ }
 }
 
 const repo = () => state.repos.find((r) => r.id === state.repoId);
@@ -71,7 +73,32 @@ function render() {
   if (!state.repos.length) return renderStart(root, { api, onStarted: (data) => guard(() => started(data)) });
   parts.top = h("header", { className: "topbar" });
   renderTop();
-  root.replaceChildren(parts.top, ...(state.result ? dashboard(state.result) : firstScan()));
+  const views = h("nav", { className: "view-switch", role: "tablist", ariaLabel: "보기" });
+  renderViewSwitch(views, { view: state.view, onView: (view) => { state.view = view; saveView(); render(); } });
+  const body = state.view === "live" ? liveView() : state.result ? dashboard(state.result) : firstScan();
+  root.replaceChildren(parts.top, views, ...body);
+}
+
+// 사이트 점검: 주소·[다시 점검] 줄 아래에 코드 검사와 같은 요약·목록·상세 (결과 형식이 같다)
+function liveView() {
+  const job = jobHere();
+  const liveJob = job?.kind === "live" ? job : null;
+  const pane = h("div", { className: "site-pane" });
+  renderSitePanel(pane, { api, repo: repo(), site: state.site, result: state.live, job: liveJob, failed: state.liveFailed,
+    busy: Boolean(job || state.offline), onCheck: () => guard(checkSite), onSaved: (saved, check) => guard(async () => {
+      state.site = saved;
+      state.repos = await api("/api/repos");
+      if (check) await checkSite(); else render();
+    }) });
+  return [pane, ...(state.live && !liveJob ? dashboard(state.live) : [])];
+}
+
+async function checkSite() {
+  const repoId = state.repoId;
+  const { scan_id } = await api(`/api/repos/${repoId}/site/check`, { method: "POST" });
+  if (state.repoId === repoId) state.liveFailed = null;
+  watch({ scan_id, repo_id: repoId, status: "queued", stage: null, kind: "live" });
+  render();
 }
 
 function renderTop() {
@@ -157,22 +184,22 @@ function dashboard(result) {
   }
   parts.list = h("aside", { className: "list-pane panel", ariaLabel: "위험 목록" });
   parts.detail = h("section", { className: "detail-pane panel", ariaLabel: "상세" });
-  renderPanes(list, tab);
+  renderPanes(list, tab, result);
   return [summary, tabs, h("div", { className: "panes" }, parts.list, parts.detail)];
 }
 
 // state.selected는 사용자가 고른 묶음. 지금 목록에 없으면 첫 묶음을 보여 주되 고른 것은 기억해 둔다 (탭을 돌아오면 다시 보임)
-function renderPanes(list, tab) {
+function renderPanes(list, tab, result) {
   const shown = keepSelection(list, state.selected);
   if (!list.length) {
     parts.list.replaceChildren(h("p", { className: "empty muted", textContent: EMPTY[tab] }));
     parts.detail.replaceChildren();
     return;
   }
-  renderList(parts.list, { list, tab, selected: shown, firstScan: !state.result.baseline_scan,
-    onSelect: (ruleId) => { state.selected = ruleId; renderPanes(list, tab); } });
-  renderDetail(parts.detail, { group: list.find((g) => g.rule_id === shown), tab, firstScan: !state.result.baseline_scan,
-    names: state.names, repo: repo(), result: state.result, ignores: state.ignores, busy: Boolean(jobHere() || state.offline),
+  renderList(parts.list, { list, tab, selected: shown, firstScan: !result.baseline_scan,
+    onSelect: (ruleId) => { state.selected = ruleId; renderPanes(list, tab, result); } });
+  renderDetail(parts.detail, { group: list.find((g) => g.rule_id === shown), tab, firstScan: !result.baseline_scan,
+    names: state.names, repo: repo(), result, ignores: state.ignores, busy: Boolean(jobHere() || state.offline),
     actions: { makeFix, ignore, unignore } });
 }
 
@@ -197,8 +224,10 @@ async function guard(action) {
 async function loadResult() {
   const id = state.repoId;
   const last = repo()?.last_scan;
-  const [result, ignores] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {}]);
-  if (state.repoId === id) Object.assign(state, { result, ignores });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
+  const check = repo()?.last_check;
+  const [result, ignores, live, site] = await Promise.all([last ? api(`/api/scans/${last.id}`) : null, id ? loadIgnores(id) : {},
+    check ? api(`/api/scans/${check.id}`) : null, id ? api(`/api/repos/${id}/site`) : null]);
+  if (state.repoId === id) Object.assign(state, { result, ignores, live, site });   // 기다리는 사이 다른 프로젝트를 골랐으면 버린다
 }
 
 const loadIgnores = async (repoId) =>
@@ -234,7 +263,7 @@ async function makeFix(ruleId, retry) {
 }
 
 async function selectRepo(id) {
-  Object.assign(state, { repoId: id, failed: null, selected: null });
+  Object.assign(state, { repoId: id, failed: null, liveFailed: null, selected: null });
   await loadResult();
   render();
 }
@@ -275,15 +304,16 @@ function watch(job) {
   source.addEventListener("progress", ({ data }) => {
     const now = state.jobs[job.repo_id] = JSON.parse(data);
     if (job.repo_id !== state.repoId) return;
-    state.result ? renderTop() : render();
+    state.result && !(state.view === "live" && now.kind === "live") ? renderTop() : render();
   });
   const finish = (failed) => ({ data }) => guard(async () => {
     stop();
     delete state.jobs[job.repo_id];
     state.repos = await api("/api/repos");
     const mine = job.repo_id === state.repoId;   // 목록을 받는 사이 프로젝트를 바꿨을 수 있어 받은 뒤에 본다
-    if (mine && failed) state.failed = JSON.parse(data).error || "알 수 없는 오류";
-    if (mine && !failed) { state.failed = null; await loadResult(); }
+    const slot = job.kind === "live" ? "liveFailed" : "failed";   // 사이트 점검 실패는 사이트 점검 보기에만
+    if (mine && failed) state[slot] = JSON.parse(data).error || "알 수 없는 오류";
+    if (mine && !failed) { state[slot] = null; await loadResult(); }
     render();
   });
   source.addEventListener("done", finish(false));

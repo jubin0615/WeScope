@@ -8,7 +8,7 @@ from wescope.taxonomy import catalog, owasp
 MANUAL_OWASP = {"A09:2025"}   # 정적 분석이 닿지 않는 영역
 
 
-def ws_coverage(findings, statuses, profile) -> list[CoverageRow]:
+def ws_coverage(findings, statuses, profile, kind="code") -> list[CoverageRow]:
     """규칙 묶음(category)별 상태. 화면·보고서에는 보이지 않고 결과 JSON `coverage`에만 남는다 (분류 기준은 OWASP)."""
     rows = []
     for area in catalog.ws_areas():
@@ -28,7 +28,7 @@ def ws_coverage(findings, statuses, profile) -> list[CoverageRow]:
         else:
             unsupported = _unsupported(ran, profile)
             notes += [f"규칙이 없는 언어: {', '.join(unsupported)}"] if unsupported else []
-            rules = [r for r in catalog.rules().values() if r["category"] == code]
+            rules = [r for r in catalog.rules_of(kind).values() if r["category"] == code]
             absence_only = bool(rules) and all(r["confidence"] == "Potential" for r in rules)
             partial = notes or absence_only
             state = "partial" if partial else "clean"
@@ -36,13 +36,13 @@ def ws_coverage(findings, statuses, profile) -> list[CoverageRow]:
     return rows
 
 
-def owasp_coverage(findings, statuses, profile, rule_languages) -> list[CoverageRow]:
+def owasp_coverage(findings, statuses, profile, rule_languages, kind="code") -> list[CoverageRow]:
     """OWASP 카테고리마다: 그 카테고리로 분류되는 규칙(CWE 기준) 중 이번에 실제로 돈 규칙으로 정한다.
 
     규칙이 돌았다 = 그 규칙을 내는 검사기가 정상(ok·partial)으로 끝났고, 규칙의 언어가 이 프로젝트에 있다.
     rule_languages: 검사기 id → 규칙 → 언어 (ScanContext.rule_languages).
     """
-    rules = list(catalog.rules().values())
+    rules = list(catalog.rules_of(kind).values())
     by_id = rule_languages
     rows = []
     for item in catalog.owasp_top10():

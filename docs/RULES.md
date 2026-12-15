@@ -430,7 +430,7 @@ asvs:
 
 ---
 
-## 9. 🛠 사이트 점검 규칙 (v2 계획, M5)
+## 9. 사이트 점검 규칙 (S2 구현, `live/checks.py` · `rules/catalog/live.yml`)
 
 배포된 사이트에 **GET·HEAD만** 보내 응답을 본다. 공격 문자열은 보내지 않고, 등록한 스킴·호스트·포트에만, 호스트당 초당 2건·한 번에 최대 100건. 정적 분석과 다른 기능이다 — 코드에 없는 배포 환경 문제를 잡는다.
 
@@ -448,6 +448,8 @@ asvs:
 | `live-source-map` | 페이지 JS가 가리키는 `.map` 공개 | MEDIUM | CWE-540 | — |
 | `live-bundle-secret` | 같은 호스트 JS 번들 속 키 (`analyzers/secrets` 패턴, 원문 저장 안 함) | 키 종류별 | CWE-798 | `secret-*` (같은 값 지문) |
 | `live-cors-reflect` | 다른 Origin을 그대로 허용 + credentials (`Origin`만 붙인 GET) | HIGH | CWE-942 | `config-cors-wildcard` |
+
+구현 메모: 없는 경로 기준선은 무작위 경로 2개(`/wescope-<16진수>`)로 잡고, 상태·`<title>`·크기(±10% 또는 64바이트)가 같으면 같은 응답으로 본다. 디버그 화면은 그 기준선 응답에서 찾는다 (요청을 더 보내지 않음). 소스맵·번들 비밀값은 첫 화면이 부르는 같은 사이트 JS 5개까지. 점검 범위는 사이트 점검 규칙으로만 따로 계산하고 코드 검사의 범위에 섞지 않는다 (`catalog.rules_of`).
 
 선택(기본 꺼짐, 사용자가 켤 때만): 코드에서 "인증 없음"으로 찾은 **GET** 라우트를 실제로 열어 보기, Supabase anon 키로 테이블 `limit=1` 읽기.
 

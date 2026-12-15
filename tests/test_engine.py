@@ -133,8 +133,10 @@ def test_owasp_coverage_counts_only_rules_that_ran():
 
 def test_every_catalog_rule_has_an_analyzer():
     from wescope.taxonomy import catalog
+    from wescope.live.checks import CHECKS
     emitted = set().union(*(a.rule_languages() for a in analyzers()))
-    assert emitted == set(catalog.rules())
+    assert emitted == set(catalog.rules_of("code"))
+    assert [rule_id for rule_id, _ in CHECKS] == list(catalog.rules_of("live"))   # 사이트 점검은 점검 하나 = 규칙 하나
 
 
 def test_retired_rule_findings_are_not_reported_fixed():
