@@ -3,6 +3,7 @@
 import { h } from "../dom.js";
 import { alertsPanel, eventsTable, timelinePanel } from "./alerts.js";
 import { relTime, renderProgress } from "./topbar.js";
+import { watchText } from "./watch.js";
 
 export const VIEWS = [["code", "코드 검사"], ["live", "사이트 점검"]];
 const SAFETY = "GET·HEAD 요청만 보내요. 공격 문자열은 보내지 않고, 등록한 주소의 호스트·포트에만 초당 2건, 한 번에 최대 100건까지예요. "
@@ -50,7 +51,7 @@ function urlForm({ api, repo, site, onSaved, onCancel }) {
 
 // 결과 위 한 줄: 주소 · 마지막 점검 · [다시 점검] [주소 바꾸기]. 결과가 없으면 가운데 판
 export function renderSitePanel(el, props) {
-  const { api, repo, site, result, job, failed, busy, onCheck, onSaved, onPull, logsFailed, alerts, setAlert, timeline, inLatest, openCode } = props;
+  const { api, repo, site, result, job, failed, busy, onCheck, onSaved, onPull, logsFailed, alerts, setAlert, timeline, inLatest, openCode, settings, openSettings } = props;
   const edit = () => el.replaceChildren(h("section", { className: "center panel" },
     urlForm({ api, repo, site, onSaved, onCancel: () => renderSitePanel(el, props) })));
   if (!site) {
@@ -69,7 +70,9 @@ export function renderSitePanel(el, props) {
     h("span", { className: "spacer" }),
     h("button", { type: "button", className: "btn btn-ghost", textContent: "주소 바꾸기", disabled: Boolean(job), onclick: edit }),
     check);
-  const logs = [logsPanel({ api, repo, site, job, busy, onSaved, onPull, logsFailed }),
+  const watching = h("p", { className: "site-watch muted small" }, watchText(settings, site), " ",
+    h("button", { type: "button", className: "link", textContent: "자동 감시 설정", onclick: () => openSettings("watch") }));
+  const logs = [watching, logsPanel({ api, repo, site, job, busy, onSaved, onPull, logsFailed }),
     ...(site.last_pull ? [alertsPanel({ alerts, api, setStatus: setAlert, inLatest, openCode })] : []),
     ...(timeline.length ? [timelinePanel(timeline)] : [])];
   if (job?.kind === "logs") {
@@ -92,6 +95,7 @@ const SSH_NOTE = "PC의 ssh 프로그램으로 접속해 로그를 읽기만 해
   + "처음 보는 서버는 믿지 않으니 먼저 터미널에서 한 번 접속해 호스트 키를 저장하세요.";
 const KINDS = ["access", "error", "auth", "modsec"];
 let logsOpen = false;                     // 다시 그려도 펼친 상태를 유지한다
+export const openLogs = () => { logsOpen = true; };
 
 // 'kind 경로' 한 줄씩 → [{kind, path}]. 형식이 틀린 줄은 서버가 이유를 알려 준다
 export function parseLogLines(text) {

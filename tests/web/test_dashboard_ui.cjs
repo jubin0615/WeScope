@@ -237,3 +237,32 @@ test("사이트 점검 발견 ↔ 코드 발견: 열려 있는 같은 원인만,
   assert.deepEqual(codeCauses(f("live-bundle-secret", { extra: { kind: "openai:sk-p••••" } }), code), [code[3]]);
   assert.deepEqual(codeCauses(f("live-header-missing"), code), []);
 });
+
+test("관제 캐릭터: 성공 의심 → 관제 실패 → 시도 순으로 하나만, 닫은 실패는 다시 말하지 않는다", async () => {
+  const { pickNews, newsKey, moodOf, speech } = await load("components/watch.js");
+  const alert = (verdict, ids, extra = {}) => ({ kind: "alert", repo_id: "r", verdict, severity: "HIGH", title_ko: "SQL 주입을 시도했어요", path: "/search", count: 12, ids, ...extra });
+  const down = { kind: "pull_failed", repo_id: "r", error: "시간 초과" };
+  const tried = alert("attempt", ["a"]);
+  const news = [tried, down, alert("suspected_success", ["b"])];
+  assert.equal(pickNews(news, new Set()).ids[0], "b");
+  assert.equal(pickNews(news.slice(0, 2), new Set()), down);
+  assert.equal(pickNews(news.slice(0, 2), new Set([newsKey(down)])), tried);
+  assert.equal(pickNews([], new Set()), null);
+  assert.equal(newsKey(tried), newsKey({ ...tried, count: 99 }));                  // 횟수가 늘어난 것은 새 말이 아니다
+  const on = { auto_watch: true };
+  assert.deepEqual([moodOf(null, on), moodOf(tried, on), moodOf(news[2], on), moodOf(down, on), moodOf(null, { auto_watch: false }),
+    moodOf(null, { ...on, offline: true }), moodOf(null, { ...on, failing: true }), moodOf(tried, { ...on, failing: true })],
+  ["calm", "attempt", "suspected", "stopped", "stopped", "stopped", "stopped", "attempt"]);
+  assert.deepEqual(speech(alert("attempt", ["a", "c", "d"])),
+    { title: "SQL 주입을 시도했어요.", detail: "로그에 성공한 흔적은 보이지 않아요. /search · 12회 · 외 새 알림 2건" });
+  assert.equal(speech(down).detail, "시간 초과");
+});
+
+test("자동 감시 상태 문장: 꺼짐·SSH 없음·마지막 가져온 때", async () => {
+  const { watchText } = await load("components/watch.js");
+  const on = { auto_watch: true, watch_minutes: 10 };
+  assert.match(watchText({ auto_watch: false }, {}), /꺼짐/);
+  assert.match(watchText(on, { ssh: null }), /SSH를 등록하면, 사이트 점검 하루 한 번\. PC나/);
+  assert.match(watchText(on, { ssh: {}, last_pull: { pulled_at: new Date().toISOString() } }), /로그 10분마다.*마지막으로 가져온 때 방금\. PC나/);
+  assert.match(watchText(on, { ssh: {}, last_pull: { error: "시간 초과", pulled_at: new Date().toISOString() } }), /가져오지 못함, 마지막 시도 방금/);
+});

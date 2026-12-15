@@ -50,7 +50,8 @@ def test_ticket_becomes_cookie_and_is_required():
         resp = c.get(f"/?ticket={TICKET}", follow_redirects=False)
         assert resp.status_code == 303 and resp.headers["location"] == "/"     # 주소창에서 티켓을 지운다
         assert "httponly" in resp.headers["set-cookie"].lower() and "samesite=strict" in resp.headers["set-cookie"].lower()
-        assert c.get("/api/state").json() == {"repos": 0, "last_repo": None, "running": None, "latest_scan": None}
+        assert c.get("/api/state").json() == {"repos": 0, "last_repo": None, "running": None, "latest_scan": None,
+                                              "pulls": "", "news": []}
         assert c.get("/healthz").json()["app"] == "wescope"
         names = c.get("/api/catalog").json()
         assert "ws" not in names and names["standards"] == {"asvs_version": "5.0.0", "top25_year": 2025}
@@ -237,10 +238,15 @@ def test_hook_needs_local_git_folder_and_global_settings(client, tmp_path):
     for path in ("/api/repos/nope/history", "/api/repos/nope/ignores"):
         assert client.get(path).status_code == 404
 
-    assert client.get("/api/settings").json() == {"theme": "system"}
+    defaults = {"theme": "system", "auto_watch": True, "watch_minutes": 10, "character": True}
+    assert client.get("/api/settings").json() == defaults
     assert client.post("/api/settings", json={"theme": "blue"}).status_code == 400
-    assert client.post("/api/settings", json={"theme": "dark"}).json() == {"theme": "dark"}
-    assert client.post("/api/settings", json={"ai_level": "deep"}).json() == {"theme": "dark"}   # 없앤 설정은 버린다
+    assert client.post("/api/settings", json={"theme": "dark"}).json() == {**defaults, "theme": "dark"}
+    assert client.post("/api/settings", json={"ai_level": "deep"}).json() == {**defaults, "theme": "dark"}   # 없앤 설정은 버린다
+    changed = {"auto_watch": False, "watch_minutes": 30, "character": False}
+    assert client.post("/api/settings", json=changed).json() == {"theme": "dark", **changed} == client.get("/api/settings").json()
+    assert client.post("/api/settings", json={"watch_minutes": 1}).status_code == 400      # 정한 간격만
+    assert client.post("/api/settings", json={"auto_watch": 1}).status_code == 422
     assert 'theme = "dark"' in (home() / "config.toml").read_text(encoding="utf-8")
 
 

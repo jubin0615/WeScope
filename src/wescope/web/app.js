@@ -8,7 +8,9 @@ import { TABS, groups, tabCounts, keepSelection, renderList } from "./components
 import { renderDetail, showFixTab } from "./components/detail.js";
 import { renderCoverage } from "./components/coverage.js";
 import { openSettings } from "./components/settings.js";
-import { VIEWS, codeCauses, renderViewSwitch, renderSitePanel } from "./components/site.js";
+import { VIEWS, codeCauses, openLogs, renderViewSwitch, renderSitePanel } from "./components/site.js";
+import { openAlert } from "./components/alerts.js";
+import { announce, character, moodOf, newsKey, pickNews, renderBubble } from "./components/watch.js";
 
 const root = document.getElementById("app");
 const OFFLINE = "서버와 연결이 끊겼어요. 터미널에서 wescope를 다시 실행하세요.";
@@ -24,7 +26,9 @@ const state = {
   repos: [], repoId: null, result: null, live: null, site: null, alerts: [], timeline: [], liveFailed: null, jobs: {}, failed: null, offline: false, selected: null, latestScan: null, auth: null,
   names: { owasp: {}, rules: {}, basis: {}, standards: null },   // GET /api/catalog: 코드값 → 이름. 못 받으면 코드만 보인다
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
-  settings: { theme: "system" },   // GET /api/settings
+  settings: { theme: "system", auto_watch: true, watch_minutes: 10, character: true },   // GET /api/settings
+  news: [], hushed: new Set(), said: null, pulls: null,   // 관제 캐릭터: 말할 것, 닫은 관제 실패, 마지막으로 읽어 준 것
+  typing: false,   // 입력하는 중이면 자동으로 가져온 로그 때문에 다시 그리지 않는다 (적던 내용이 지워진다)
   ...loadView(),
 };
 const parts = {};     // 다시 그릴 때 유지하는 영역 (목록 스크롤 위치 보존)
@@ -70,13 +74,45 @@ const visibleTabs = (result) => [
 // ---------- 그리기 ----------
 
 function render() {
-  if (!state.repos.length) return renderStart(root, { api, onStarted: (data) => guard(() => started(data)) });
+  state.typing = false;
+  if (!state.repos.length) { announce(state.said = null); return renderStart(root, { api, onStarted: (data) => guard(() => started(data)) }); }
   parts.top = h("header", { className: "topbar" });
   renderTop();
   const views = h("nav", { className: "view-switch", role: "tablist", ariaLabel: "보기" });
   renderViewSwitch(views, { view: state.view, onView: (view) => { state.view = view; saveView(); render(); } });
   const body = state.view === "live" ? liveView() : state.result ? dashboard(state.result) : firstScan();
-  root.replaceChildren(parts.top, views, ...body);
+  parts.bubble = h("div", { ariaLive: "off" });
+  renderNews();
+  root.replaceChildren(parts.top, h("div", { className: "view-row" }, views, parts.bubble), ...body);
+}
+
+const currentNews = () => (state.offline ? null : pickNews(state.news, state.hushed));
+
+// 관제 캐릭터의 말풍선만 다시 그린다 (목록·상세는 그대로)
+function renderNews() {
+  const item = currentNews();
+  renderBubble(parts.bubble, { item, showRepo: state.repos.length > 1, tail: state.settings.character,
+    onOpen: () => guard(() => openNews(item)), onClose: () => guard(async () => { await closeNews(item); renderTop(); renderNews(); }) });
+  const key = item && newsKey(item);
+  if (key !== state.said) { state.said = key; announce(item); }
+}
+
+async function closeNews(item) {
+  if (item.kind === "alert") await api("/api/alerts/told", { method: "POST", body: { ids: item.ids } });
+  else state.hushed.add(newsKey(item));
+  state.news = state.news.filter((n) => n.kind !== "alert" || newsKey(n) !== newsKey(item));
+}
+
+async function openNews(item) {
+  await closeNews(item);
+  if (item.kind === "alert") openAlert(item.ids[0]);
+  if (item.kind === "pull_failed") openLogs();
+  Object.assign(state, { view: "live", repoId: item.repo_id, failed: null, liveFailed: null, selected: null });
+  saveView();
+  await loadResult();
+  render();
+  const row = item.kind === "alert" && root.querySelector(`[data-key="${item.ids[0]}"] > summary`);
+  if (row) { row.scrollIntoView({ block: "nearest" }); row.focus(); }
 }
 
 // 사이트 점검: 주소·[다시 점검] 줄 아래에 코드 검사와 같은 요약·목록·상세 (결과 형식이 같다)
@@ -93,10 +129,11 @@ function liveView() {
       const [, alerts, timeline] = await loadSite(repoId);
       if (state.repoId === repoId) { Object.assign(state, { alerts, timeline }); render(); }
     },
-    timeline: state.timeline, openCode,
+    timeline: state.timeline, openCode, settings: state.settings, openSettings: settings,
     inLatest: (fingerprint) => openFindings().some((f) => f.fingerprint === fingerprint),
     onSaved: (saved, check, quiet) => guard(async () => {   // quiet: 연결 확인 결과를 지우지 않게 다시 그리지 않는다
       state.site = saved;
+      state.typing = false;
       state.repos = await api("/api/repos");
       if (check) await checkSite(); else if (!quiet) render();
     }) });
@@ -133,7 +170,9 @@ function renderTop() {
   if (parts.top?.querySelector("details[open]")) return;   // 프로젝트 메뉴를 보는 중이면 닫지 않는다
   renderTopbar(parts.top,
     { repos: state.repos, repo: repo(), result: state.result, job: jobHere(), failed: state.failed, offline: state.offline,
-      auth: state.auth },
+      auth: state.auth,
+      character: state.settings.character && state.repos.some((r) => r.site) && character(moodOf(currentNews(),
+        { ...state.settings, offline: state.offline, failing: state.news.some((n) => n.kind !== "alert") })) },
     { selectRepo: (id) => guard(() => selectRepo(id)), addRepo, rescan: () => guard(rescan), openCoverage: () => setTab("coverage"),
       connectChatGPT, openSettings: settings });
 }
@@ -163,7 +202,7 @@ async function refreshAuth() {
 function settings(tab) {
   openSettings({ api, tab, repo: repo(), auth: state.auth, settings: state.settings, rules: state.names.rules, connectChatGPT,
     onRepo: (changed) => { state.repos = state.repos.map((r) => (r.id === changed.id ? changed : r)); },
-    onSettings: (saved) => { state.settings = saved; },
+    onSettings: (saved) => { state.settings = saved; if (state.typing) { renderTop(); renderNews(); } else render(); },
     onAuth: async () => { await refreshAuth(); renderTop(); return state.auth; },
     onRemoved: () => guard(async () => {
       state.repos = await api("/api/repos");
@@ -390,17 +429,19 @@ async function boot() {
   try {
     const info = await api("/api/state");
     state.offline = false;
-    state.latestScan = info.latest_scan;
+    Object.assign(state, { latestScan: info.latest_scan, pulls: info.pulls, news: info.news });
     await refreshAuth();   // GET /api/auth: 상단 바 ChatGPT 상태
-    api("/api/settings").then((saved) => { state.settings = saved; window.setTheme(saved.theme); }, () => {});
+    const saved = await api("/api/settings").catch(() => null);
+    if (saved) { state.settings = saved; window.setTheme(saved.theme); }
     const names = await api("/api/catalog").catch(() => null);
     if (names) state.names = { owasp: Object.fromEntries(names.owasp.map((o) => [o.code, `${o.name_ko} (${o.name})`])),
       rules: Object.fromEntries(names.rules.map((r) => [r.id, r.tech_name_ko])),
       basis: Object.fromEntries(names.rules.map((r) => [r.id, r])), standards: names.standards };
     state.repos = info.repos ? await api("/api/repos") : [];
-    state.repoId = info.running?.repo_id ?? info.last_repo ?? state.repos[0]?.id ?? null;
+    const running = isQuiet(info.running) ? null : info.running;
+    state.repoId = running?.repo_id ?? info.last_repo ?? state.repos[0]?.id ?? null;
     await loadResult();
-    if (info.running) watch(info.running);
+    if (running) watch(running);
     render();
   } catch (err) {
     if (err.offline) return goOffline();
@@ -408,23 +449,45 @@ async function boot() {
   }
 }
 
-// 다른 곳(커밋 자동 검사)에서 시작·끝난 검사를 조용히 반영한다. 토스트·알림 없음 (PRD P6)
+// 자동 감시가 넣은 작업. 10분마다 진행 표시로 화면을 가리거나 버튼을 끄지 않고, 끝난 결과만 반영한다
+const isQuiet = (job) => ["schedule", "deploy"].includes(job?.trigger);
+
+// 다시 그려도 보던 자리를 지킨다 (사용자가 누른 것이 아닐 때만 필요)
+function renderInPlace() {
+  const panes = ".alerts-panel, .list-pane, .detail-pane, .coverage-pane";
+  const before = [root, ...root.querySelectorAll(panes)].map((el) => el.scrollTop);
+  root.ariaLive = "off";            // 자동으로 다시 그릴 때마다 화면 전체를 읽지 않게
+  render();
+  [root, ...root.querySelectorAll(panes)].forEach((el, i) => { el.scrollTop = before[i] ?? 0; });
+  setTimeout(() => { root.ariaLive = "polite"; }, 1000);
+}
+
+// 다른 곳(커밋 자동 검사·자동 감시)에서 시작·끝난 작업을 조용히 반영한다. 말은 관제 캐릭터만 한다 (PRD P6)
 async function poll() {
   if (state.offline) return;
   try {
     const info = await api("/api/state");
-    if (info.running && !state.jobs[info.running.repo_id]) watch(info.running);
-    if (await refreshAuth() && parts.top) renderTop();   // 다른 탭에서 ChatGPT 연결을 마쳤으면
-    if (info.latest_scan === state.latestScan) return;
-    state.latestScan = info.latest_scan;
+    if (info.running && !isQuiet(info.running) && !state.jobs[info.running.repo_id]) watch(info.running);
+    const authChanged = await refreshAuth();   // 다른 탭에서 ChatGPT 연결을 마쳤으면
+    const newsChanged = JSON.stringify(info.news) !== JSON.stringify(state.news);
+    state.news = info.news;
+    const keys = new Set(info.news.map(newsKey));
+    for (const key of state.hushed) if (!keys.has(key)) state.hushed.delete(key);   // 복구됐다가 다시 실패하면 다시 말한다
+    if ((authChanged || newsChanged) && parts.top) renderTop();
+    if (newsChanged && parts.bubble) renderNews();
+    const scanned = info.latest_scan !== state.latestScan;
+    if ((!scanned && info.pulls === state.pulls) || state.typing) return;   // 입력 중이면 다음에 다시 본다
+    Object.assign(state, { latestScan: info.latest_scan, pulls: info.pulls });
     state.repos = await api("/api/repos");
     await loadResult();
-    render();
+    if (state.typing) return;
+    if (scanned || state.view === "live") renderInPlace();   // 로그만 가져왔으면 코드 검사 보기는 바뀔 것이 없다
   } catch (err) {
     if (err.offline) goOffline();
   }
 }
 
+root.addEventListener("input", () => { state.typing = true; });
 setInterval(poll, 5000);
 setInterval(() => state.result && !jobHere() && renderTop(), 60000);   // "n분 전" 갱신
 document.addEventListener("click", (event) => {   // 펼친 메뉴(프로젝트·보고서) 바깥을 누르면 닫는다

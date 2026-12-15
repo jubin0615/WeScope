@@ -74,6 +74,11 @@ MIGRATIONS = [
     CREATE INDEX log_events_by_path ON log_events(site_id, path);
     ALTER TABLE sites ADD COLUMN learned_until TEXT;
     """,
+    # v7: 관제 캐릭터가 이미 말한 알림 (S7). 전부터 있던 알림은 말하지 않는다
+    """
+    ALTER TABLE alerts ADD COLUMN told INTEGER NOT NULL DEFAULT 0;
+    UPDATE alerts SET told = 1;
+    """,
 ]
 EVENT_DAYS = 14
 
@@ -398,7 +403,7 @@ def _commit_at(db, site_id: str, ts: str) -> str | None:
 
 def save_alerts(site_id: str, alerts: list[dict]) -> list[str]:
     """알림을 넣거나 고치고 이벤트를 '계산함'으로 표시한다 (한 트랜잭션). 돌려주는 값: 새로 생긴 알림 id.
-    무시한 알림은 그대로 두되, 시도만 보이던 것에 성공 정황이 생기면 다시 연다."""
+    무시한·이미 말한 알림은 그대로 두되, 시도만 보이던 것에 성공 정황이 생기면 다시 열고 다시 말한다."""
     with _db() as db:
         known = {r[0] for r in db.execute("SELECT id FROM alerts WHERE site_id = ?", (site_id,))}
         for a in alerts:
@@ -406,7 +411,8 @@ def save_alerts(site_id: str, alerts: list[dict]) -> list[str]:
                 "INSERT INTO alerts (id, site_id, rule_id, severity, verdict, verdict_reason_ko, ip, method, path, first_seen, "
                 "last_seen, count, observed, deploy_commit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(id) DO UPDATE SET status = CASE WHEN alerts.verdict = 'attempt' AND "
-                "excluded.verdict != 'attempt' THEN 'open' ELSE alerts.status END, severity = excluded.severity, "
+                "excluded.verdict != 'attempt' THEN 'open' ELSE alerts.status END, told = CASE WHEN alerts.verdict = 'attempt' AND "
+                "excluded.verdict != 'attempt' THEN 0 ELSE alerts.told END, severity = excluded.severity, "
                 "verdict = excluded.verdict, verdict_reason_ko = excluded.verdict_reason_ko, first_seen = excluded.first_seen, "
                 "last_seen = excluded.last_seen, count = excluded.count, observed = excluded.observed, "
                 "path = excluded.path, method = excluded.method",
@@ -435,3 +441,25 @@ def get_alert(alert_id: str) -> dict | None:
 def set_alert_status(alert_id: str, status: str) -> bool:
     with _db() as db:
         return db.execute("UPDATE alerts SET status = ? WHERE id = ?", (status, alert_id)).rowcount > 0
+
+
+def untold_alerts(site_id: str) -> list[dict]:
+    """아직 말하지 않은 열린 MEDIUM 이상 알림: 판정이 확실한 것, 심한 것, 최근 것부터."""
+    with _db() as db:
+        return [dict(r) for r in db.execute(
+            "SELECT id, rule_id, severity, verdict, path, count FROM alerts WHERE site_id = ? AND status = 'open' AND told = 0 "
+            "AND severity IN ('CRITICAL', 'HIGH', 'MEDIUM') ORDER BY "
+            "CASE verdict WHEN 'confirmed' THEN 0 WHEN 'suspected_success' THEN 1 ELSE 2 END, "
+            "CASE severity WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 ELSE 2 END, last_seen DESC, id", (site_id,))]
+
+
+def mark_told(alert_ids: list[str]):
+    with _db() as db:
+        db.executemany("UPDATE alerts SET told = 1 WHERE id = ?", [(i,) for i in alert_ids])
+
+
+def pulls_marker() -> str:
+    """사이트별 마지막 가져오기 시각을 이은 값. 열린 대시보드가 자동으로 가져온 로그를 알아채는 근거."""
+    with _db() as db:
+        rows = db.execute("SELECT last_pull FROM sites WHERE last_pull IS NOT NULL ORDER BY id")
+        return " ".join(json.loads(r["last_pull"])["pulled_at"] for r in rows)

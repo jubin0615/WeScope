@@ -284,7 +284,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 필드 | 설명 |
 |---|---|
 | `schema_version` | `1` |
-| `scan_id`, `scanned_at`, `trigger` | 식별·시각·`manual`([다시 스캔]) / `hook`(커밋 자동 검사) |
+| `scan_id`, `scanned_at`, `trigger` | 식별·시각·`manual`([다시 스캔]) / `hook`(커밋 자동 검사) / `deploy`(새 배포 감지) / `schedule`(자동 감시) |
 | `source` | `folder` / `github`, 경로 또는 URL, Git 여부, 커밋·브랜치·`dirty`(커밋하지 않은 변경·코드 파일) |
 | `repo`, `commit`, `baseline_scan` | 대상, 커밋(있으면), 비교 기준이 된 직전 검사 |
 | `profile` | 앱 프로파일 요약 |
@@ -300,7 +300,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 
 ### 4-2. 사이트·로그 형식 (S1 확정)
 
-트랙 사이의 약속이다. 바꾸려면 이 절 → 코드 → 샘플·테스트 순으로 바꾼다. SQLite 테이블은 그 형식을 처음 쓰는 단계에서 `MIGRATIONS`에 하나씩 더한다: `sites`(S1, v3) → `scans.kind`·`scans.site_id`(S2) → `log_cursors`·`log_events`·`deploys`(S3) → `alerts`(S4).
+트랙 사이의 약속이다. 바꾸려면 이 절 → 코드 → 샘플·테스트 순으로 바꾼다. SQLite 테이블은 그 형식을 처음 쓰는 단계에서 `MIGRATIONS`에 하나씩 더한다: `sites`(S1, v3) → `scans.kind`·`scans.site_id`(S2) → `log_cursors`·`log_events`·`deploys`(S3) → `alerts`(S4) → `alerts.told`(S7).
 
 **Site** — 프로젝트 하나에 사이트 0~1개 (`sites.repo_id`가 UNIQUE). 프로젝트 연결을 해제하면 함께 지운다
 
@@ -351,6 +351,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `route` | 매칭한 라우트 `{file, line, function, label, prefix_unknown}` (`profile.routes`에서 가장 구체적인 것). 맞는 것이 없거나, 그 메서드를 받는 라우트가 없거나, 서로 다른 파일의 라우트가 똑같이 맞으면 `null` |
 | `related` | 핸들러 함수 안의 열린 코드 발견 `[{fingerprint, rule_id, title_ko, severity, file, line, same_kind}]`. 알림과 같은 종류(`same_kind`, RULES.md §10 대응표)가 앞 |
 | `status` | `open` / `dismissed` (사용자가 [무시]). We-Scope는 알림을 "해결됨"으로 판정하지 않는다 |
+| `told` (S7) | 관제 캐릭터가 이 알림을 말했고 사용자가 닫거나 열어 봤는지 (0 / 1). 횟수가 늘어도 그대로, 시도만 보이던 것에 성공 정황이 생기면 0으로 돌아가 다시 말한다 |
 
 ---
 
@@ -428,6 +429,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | 🛠 GET | `/api/sites/{id}/timeline` | 커밋·검사 → 배포 → 점검 → 알림 → 수정 |
 | GET | `/api/repos/{id}/site/alerts` | 공격 알림 최근 것부터 (무시한 것 포함, 규칙 설명 포함) |
 | POST/DELETE | `/api/alerts/{id}/dismiss` | 알림 무시 / 다시 열기 |
+| POST | `/api/alerts/told` | 관제 캐릭터가 말한 알림 표시 (다시 말하지 않음) |
 | GET | `/api/alerts/{id}/events` | 이 알림의 요청 전체 |
 | GET | `/api/repos/{id}/site/timeline` | 코드 검사 · 배포 · 사이트 점검 · 공격을 시각 순으로 |
 
@@ -443,7 +445,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `GET /?ticket=…` | `303 → /` + `wescope_ticket` 쿠키 (HttpOnly, SameSite=Strict) | 401 |
 | `GET /healthz` (티켓 불필요) | `{"app": "wescope", "pid": 1234}` | — |
 | `GET /auth/callback` (B8, 티켓 불필요) | OpenAI 승인 뒤 브라우저가 돌아오는 곳. 처음 연결이면 등록 결과(`client_id`)를 저장하고 `303 →` 로그인 승인 주소, 로그인이면 code를 토큰으로 바꿔 저장하고 "연결했어요" 페이지. SameSite=Strict 쿠키가 실리지 않는 요청이라 티켓 대신 이번 시도의 `state`(1회용, 5분)·PKCE·nonce로 확인 | 400 페이지 (state 불일치·만료, 승인 거절, 계정 확인 실패) |
-| `GET /api/state` | `{"repos": 2, "last_repo": "<repo_id>" \| null, "running": Job \| null, "latest_scan": "<scan_id>" \| null}` — `latest_scan`(B7)은 모든 저장소 중 마지막 검사. 화면은 5초마다 확인해 처음 보는 `running`은 SSE로 지켜보고, `latest_scan`이 바뀌면 목록·결과를 다시 읽는다 (커밋 자동 검사를 알림 없이 반영) | — |
+| `GET /api/state` | `{"repos": 2, "last_repo": "<repo_id>" \| null, "running": Job \| null, "latest_scan": "<scan_id>" \| null, "pulls": "…", "news": [News]}` — `pulls`(S7)는 로그를 새로 가져오면 바뀌는 값, `news`(S7)는 관제 캐릭터가 말할 것. `latest_scan`(B7)은 모든 저장소 중 마지막 검사. 화면은 5초마다 확인해 처음 보는 `running`은 SSE로 지켜보고(자동 감시가 넣은 `schedule`·`deploy` 작업은 빼고), `latest_scan`이나 `pulls`가 바뀌면 목록·결과를 다시 읽는다 (커밋 자동 검사를 알림 없이 반영) | — |
 | `GET /api/catalog` (F3 추가, `rules`는 F4) | `{"owasp": [{"code": "A01:2025", "name": "Broken Access Control", "name_ko": "접근 통제 실패"}, …], "rules": [{"id": "inject-sql", "tech_name_ko": "SQL 인젝션 (문자열 결합 쿼리)", "asvs": ["1.2.4"], "top25": 2}, …], "standards": {"asvs_version": "5.0.0", "top25_year": 2025}}` — 화면이 코드값에 붙이는 이름과 규칙별 근거 (`rules`는 설정 창 "꺼 둔 규칙"과 상세의 ASVS·Top 25) | — |
 | `GET /api/repos` | `[Repo, …]` | — |
 | `POST /api/repos` `{"path": "…"}` 또는 `{"github": "https://github.com/o/r", "branch"?: "…"}` (+ `"name"?`) | `201 {"repo": Repo, "scan_id": "…"}` — 바로 첫 검사를 큐에 넣음 | 400 (둘 다/둘 다 없음, 없는 폴더, GitHub 형식 아님) |
@@ -460,7 +462,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `GET /api/repos/{id}/ignores` (B7) | `[{"fingerprint", "reason", "created_at"}, …]` 표시한 순서 | 404 |
 | `POST /api/repos/{id}/ignores` `{"fingerprint", "reason"?}` (B7) | `201` + 위 목록. **다음 검사부터** 그 발견이 `dismissed` (지금 결과 JSON은 바뀌지 않음) | 400 (지문 형식, 이유 500자 초과), 404 (최근 결과에 없는 지문) |
 | `DELETE /api/repos/{id}/ignores/{fingerprint}` (B7) | `204` — 다음 검사부터 다시 `open` | 404 |
-| `GET /api/settings` (B7) | `{"theme": "system"\|"light"\|"dark"}` — `~/.wescope/config.toml`. 기본 `system`. 예전의 `ai_level`·`ai_on_hook`은 읽지 않고, 다음 저장 때 사라진다 | — |
+| `GET /api/settings` (B7) | `{"theme": "system"\|"light"\|"dark", "auto_watch": bool, "watch_minutes": 5\|10\|30\|60, "character": bool}` — `~/.wescope/config.toml`. 기본 `system`·`true`·`10`·`true` (뒤 셋은 S7: 자동 감시, 로그 가져오는 간격, 관제 캐릭터 그림). 예전의 `ai_level`·`ai_on_hook`은 읽지 않고, 다음 저장 때 사라진다 | — |
 | `POST /api/settings` (B7, 보낸 항목만 바뀜) | 위와 같은 형식 | 400 (허용 값 아님) |
 | `GET /api/auth` (B8) | `{"state": "login"\|"plan"\|"ready", "message"}` — 저장된 토큰만 보고 네트워크는 쓰지 않는다. `plan`은 구독 사용 승인이 없음. 마지막 연결 시도가 실패했으면 그 이유가 `message` | — |
 | `POST /api/auth/login` (B8) | `{"url": "https://auth.openai.com/…"}` — 화면이 새 탭으로 연다. 다시 부르면 앞 시도는 무효 | — |
@@ -475,16 +477,19 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `POST /api/repos/{id}/site/pull` (S3) | `202 {"scan_id"}` — 작업 큐에 로그 가져오기. 진행 단계 `pull → deploy → detect`. 새 배포를 감지하면 사이트 점검(`trigger: "deploy"`)을 큐에 더한다 | 400 (SSH 정보·로그 경로 없음), 404 |
 | `GET /api/repos/{id}/site/alerts` (S4) | `[Alert + {"rule": {"title_ko", "why_ko", "fix_ko", "avoid_ko", "fix_example", "limitations_ko", "cwe", "asvs"}}]` 최근 것부터 | 404 |
 | `POST`·`DELETE /api/alerts/{id}/dismiss` (S4) | `204` — `status`를 `dismissed`·`open`으로. 무시한 알림도 시도만 보이던 것에 성공 정황이 생기면 다시 열린다 | 404 |
+| `POST /api/alerts/told` `{"ids": [alert_id]}` (S7) | `204` — `told`를 1로. 없는 id는 무시 | 422 (10,000개 초과) |
 | `GET /api/alerts/{id}/events` (S5) | `{"total", "events": [LogEvent]}` 시각 순, 최대 1,000줄. 알림을 만들 때와 같은 계산으로 다시 찾는다. 14일이 지나 로그가 지워졌으면 빈 목록 | 404 |
 | `GET /api/repos/{id}/site/timeline` (S5) | 최근 것부터 100개. `kind`가 `scan`·`check`면 `{ts, scan_id, commit, trigger, first, new, fixed, severity}`, `deploy`면 `{ts, commit, first}`, `attack`이면 `{ts, ip, severity, alerts: [id], titles}` (같은 IP의 한 시간을 한 줄로, 무시한 알림 제외) | 404 |
 | `GET /api/repos/{id}/site/events?limit=50` (S3) | `{"total", "events": [LogEvent − site_id]}` 최근 것부터, `limit` 1~200 | 404 |
 
 - **Site**: `{"id", "repo_id", "url", "ssh": {"host", "port", "user", "key_path"} | null, "logs": [{"kind", "path"}], "deploy": {"source", "path"} | null, "created_at", "updated_at", "last_pull": PullSummary | null}` (§4-2)
 - **PullSummary** (S3): `{"pulled_at", "trigger", "error", "new", "broken", "files": [{"path", "kind", "new", "broken", "ignored", "notes", "error"}], "deploy": Deploy | null, "deploy_changed", "alerts"}` (`alerts`는 이번에 새로 생긴 알림 수) — 접속이 실패하면 `error`에 사유, 커서는 그대로(다음에 이어 읽기)
+- **News** (S7): `{"repo_id", "repo", "kind"}` + 알림이면(`kind: "alert"`, 사이트마다 하나) `{"ids", "verdict", "severity", "title_ko", "path", "count"}` — 열려 있고 아직 말하지 않은 MEDIUM 이상, `ids[0]`과 나머지 값은 그중 가장 급한 것. 관제 실패면(`"pull_failed"` 로그를 못 읽음 / `"check_failed"` 사이트 점검 실패) `{"error"}`
 - **Repo**: `{"id", "kind": "folder"|"github", "location", "branch", "name", "disabled_rules", "excludes", "created_at", "hook": bool | null, "last_scan": ScanSummary | null, "site": url | null, "last_check": ScanSummary | null}` — `last_scan`은 코드 검사만, `last_check`는 마지막 사이트 점검(S2) — `hook`(B7)은 hook 파일에서 바로 읽은 자동 검사 켜짐 여부, 로컬 Git 폴더가 아니거나 hook이 `.git` 밖이면 `null`. 로컬 Git 폴더는 연결할 때 켠다 (PRD P6 기본 켬)
 - **ScanSummary**: `{"id", "scanned_at", "trigger", "commit_sha", "baseline", "risk_score", "summary"}`
-- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 사이트 점검이면 `check`→`organize`→`save`, 로그 가져오기면 `pull`→`deploy`→`detect`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
+- **Job**: `{"scan_id", "repo_id", "trigger": "manual"|"hook"|"schedule"|"deploy", "status": "queued"|"running"|"done"|"failed", "stage", "error", "summary", "rule_id"}` — `stage`는 검사면 `collect`→`analyze`→`organize`→`save`, 수정안 작업이면 `fix`→`save`, 사이트 점검이면 `check`→`organize`→`save`, 로그 가져오기면 `pull`→`deploy`→`detect`, 시작 전 null. `rule_id`는 수정안 작업이면 그 규칙, 검사면 null
 - SSE는 0.2초마다 **현재 상태**를 보낸다. 빠른 스캔에서는 중간 단계가 생략될 수 있으니 화면은 마지막으로 받은 `stage`만 보여 준다.
+- 자동 감시(S7, `server/watch.py`)는 서버와 함께 켜지고 꺼지는 타이머 스레드 하나다. 30초마다 때가 된 것을 작업 큐에 넣는다(`trigger: "schedule"`): 로그는 서버를 켜면 바로 한 번, 그 뒤 마지막 가져오기에서 `watch_minutes`마다. 사이트 점검은 마지막 점검에서 하루마다(실패하면 1시간 뒤 다시). 같은 작업이 기다리거나 도는 중이면 넣지 않는다.
 - 작업 큐는 한 번에 1개만 돈다. 서버를 끄면(Ctrl+C) 돌던 스캔은 끝까지 마치고 대기 작업은 버린다.
 
 ---

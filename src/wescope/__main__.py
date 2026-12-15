@@ -49,7 +49,7 @@ def _serve(me: state.Running):
         # 기본 동작이면 그 자리에서 프로세스가 끝나 아래 finally(server.json 삭제)가 실행되지 않는다.
         signal.signal(signal.SIGBREAK, signal.default_int_handler)
     try:
-        uvicorn.run(create_app(me.ticket, me.port), host="127.0.0.1", port=me.port, log_level="warning")
+        uvicorn.run(create_app(me.ticket, me.port, watch=True), host="127.0.0.1", port=me.port, log_level="warning")
     except KeyboardInterrupt:
         pass
     finally:

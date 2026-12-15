@@ -47,6 +47,10 @@ class SiteIn(BaseModel):
     deploy: DeployIn | None = None
 
 
+class ToldIn(BaseModel):
+    ids: list[str] = Field(max_length=10_000)
+
+
 @router.get("/repos/{repo_id}/site")
 def get_site(repo_id: str):
     get_or_404(repo_id)
@@ -143,6 +147,13 @@ def alert_events(alert_id: str):
         raise HTTPException(404, "알림을 찾을 수 없어요")
     events = scan.alert_events(alert)
     return {"total": len(events), "events": events[:MAX_ALERT_EVENTS]}
+
+
+@router.post("/alerts/told", status_code=204)
+def alerts_told(body: ToldIn):
+    """관제 캐릭터의 말풍선을 닫거나 [알림 보기]를 눌렀다: 이 알림들은 다시 말하지 않는다."""
+    history.mark_told(body.ids)
+    return Response(status_code=204)
 
 
 @router.post("/alerts/{alert_id}/dismiss", status_code=204)

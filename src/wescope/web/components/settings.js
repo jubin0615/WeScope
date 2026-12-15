@@ -1,7 +1,9 @@
-// 설정 창: 이 프로젝트 · ChatGPT · 화면 · 데이터 (DASHBOARD.md §3-8). 가운데 <dialog>, 닫기는 ✕·Esc·바깥 누르기.
+// 설정 창: 이 프로젝트 · 자동 감시 · ChatGPT · 화면 · 데이터 (DASHBOARD.md §3-8). 가운데 <dialog>, 닫기는 ✕·Esc·바깥 누르기.
 import { h } from "../dom.js";
+import { LIMIT } from "./watch.js";
 
-const TABS = [["project", "이 프로젝트"], ["chatgpt", "ChatGPT"], ["screen", "화면"], ["data", "데이터"]];
+const TABS = [["project", "이 프로젝트"], ["watch", "자동 감시"], ["chatgpt", "ChatGPT"], ["screen", "화면"], ["data", "데이터"]];
+const MINUTES = [5, 10, 30, 60].map((n) => [n, `${n}분마다`]);
 const THEMES = [["system", "시스템 설정 따라가기"], ["light", "라이트"], ["dark", "다크"]];
 // AI.md §8 — 바꿀 때는 그 표도 함께
 const SENT = [
@@ -140,6 +142,30 @@ function chatgptPanel({ api, auth, onAuth, connectChatGPT }) {
   return panel;
 }
 
+// 모든 프로젝트에 같이 적용된다 (전역 설정)
+function watchPanel({ api, settings, onSettings }) {
+  const note = feedback();
+  const save = async (changes) => {
+    note.clear();
+    try { onSettings(await api("/api/settings", { method: "POST", body: changes })); return true; } catch (err) { note.fail(err); return false; }
+  };
+  const toggle = (key, label) => {
+    const box = h("input", { type: "checkbox", checked: settings[key] });
+    box.addEventListener("change", async () => { if (!await save({ [key]: box.checked })) box.checked = !box.checked; });
+    return h("label", { className: "check" }, box, h("span", { textContent: label }));
+  };
+  return h("section", {},
+    h("h3", { textContent: "자동 감시 (모든 프로젝트)" }),
+    toggle("auto_watch", "We-Scope가 켜져 있는 동안 등록한 사이트를 알아서 지켜봐요"),
+    h("p", { className: "muted small", textContent: "로그를 가져와 공격 시도와 새 배포를 찾고, 새 배포가 있을 때와 하루 한 번 사이트를 점검해요." }),
+    h("p", { className: "muted small", textContent: LIMIT }),
+    h("h3", { textContent: "로그를 가져오는 간격" }),
+    radios("watch_minutes", MINUTES, settings.watch_minutes, (watch_minutes) => save({ watch_minutes })),
+    h("h3", { textContent: "관제 캐릭터" }),
+    toggle("character", "상단 바에 캐릭터를 보여요 (꺼도 새 알림 문장은 그대로 나와요)"),
+    note);
+}
+
 function screenPanel({ api, settings, onSettings }) {
   const note = feedback();
   return h("section", {},
@@ -178,6 +204,7 @@ export function openSettings(options) {
   const close = () => dialog.close();
   const panels = {
     project: projectPanel(options),
+    watch: watchPanel(options),
     chatgpt: chatgptPanel(options),
     screen: screenPanel(options),
     data: dataPanel({ ...options, close }),

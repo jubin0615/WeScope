@@ -46,6 +46,7 @@ class Jobs:
         # daemon: 정상 종료는 stop()이 스캔을 마칠 때까지 기다리고, 비정상 종료 때는 프로세스 종료를 막지 않는다
         self._thread = threading.Thread(target=self._worker, name="wescope-jobs", daemon=True)
         self.current: Job | None = None
+        self.errors: dict[tuple[str, str], str] = {}   # (repo_id, kind) → 마지막 실행이 실패했으면 그 사유 (수정안 작업은 빼고)
 
     def start(self):
         self._thread.start()
@@ -74,6 +75,13 @@ class Jobs:
 
     def busy(self, repo_id: str) -> bool:
         return any(key[0] == repo_id for key in self._pending) or             (self.current is not None and self.current.repo_id == repo_id)
+
+    def active(self, repo_id: str, kind: str) -> bool:
+        """같은 종류의 작업이 기다리거나 돌고 있는가 (자동 감시가 겹쳐 넣지 않게)."""
+        with self._lock:
+            current = self.current
+            return (repo_id, None, kind) in self._pending or (
+                current is not None and (current.repo_id, current.rule_id, current.kind) == (repo_id, None, kind))
 
     def snapshot(self, job: Job) -> tuple[int, dict]:
         """(version, 상태 사본). 작업 스레드가 여러 필드를 바꾸는 도중의 반쯤 바뀐 상태를 읽지 않게 잠금 안에서 읽는다."""
@@ -111,8 +119,12 @@ class Jobs:
                         self.submit(job.repo_id, "deploy", kind="live")
                 else:
                     result = self._run(job.repo_id, trigger=job.trigger, scan_id=job.scan_id, progress=progress)
+                if not job.rule_id:
+                    self.errors.pop((job.repo_id, job.kind), None)
                 self._update(job, status="done", summary=result.summary)
             except Exception as error:   # 작업 하나가 실패해도 큐는 계속 돈다
+                if not job.rule_id:
+                    self.errors[job.repo_id, job.kind] = str(error) or type(error).__name__
                 self._update(job, status="failed", error=str(error) or type(error).__name__)
             finally:
                 self.current = None
