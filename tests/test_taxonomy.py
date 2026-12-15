@@ -18,15 +18,23 @@ M1_RULES = {
     "config-weak-hash": "A04:2025", "config-tls-verify-off": "A07:2025", "config-default-credential": "A07:2025",
     "config-error-exposure": "A10:2025", "config-fail-open": "A10:2025", "config-swallowed-exception": "A10:2025",
 }
+# RULES.md §9 사이트 점검 규칙
+LIVE_RULES = {
+    "live-https-redirect": "A04:2025", "live-header-missing": "A06:2025", "live-version-exposed": "A01:2025",
+    "live-cookie-flags": "A02:2025", "live-exposed-file": "A01:2025", "live-directory-listing": "A01:2025",
+    "live-debug-page": "A02:2025", "live-api-docs": "A01:2025", "live-admin-path": "A01:2025",
+    "live-source-map": "A01:2025", "live-bundle-secret": "A07:2025", "live-cors-reflect": "A02:2025",
+}
 
 
 
-def test_catalog_has_exactly_the_m1_rules():
-    assert set(catalog.rules()) == set(M1_RULES)
+def test_catalog_has_exactly_the_m1_and_live_rules():
+    assert set(catalog.rules_of("code")) == set(M1_RULES)
+    assert set(catalog.rules_of("live")) == set(LIVE_RULES)
 
 
 def test_owasp_is_derived_from_cwe_as_documented():
-    for rule_id, expected in M1_RULES.items():
+    for rule_id, expected in {**M1_RULES, **LIVE_RULES}.items():
         assert owasp.classify(catalog.rule(rule_id)["cwe"]) == expected, rule_id
     assert owasp.classify("CWE-1004") == "A02:2025" and owasp.classify("CWE-1275") == "A01:2025"   # 쿠키 세부 CWE
 

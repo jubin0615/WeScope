@@ -21,7 +21,22 @@ function table(rows, names, withNotes) {
     })));
 }
 
+const LIVE_NOTICE = "배포된 사이트에 GET·HEAD 요청만 보내 찾은 위험 후보예요. 공격 문자열은 보내지 않았고, 로그인 뒤 화면과 흔한 경로 밖은 보지 않았어요. 안전을 보증하지 않아요.";
+
+function renderLiveCoverage(el, { result, names }) {
+  el.replaceChildren(
+    h("p", { className: "notice-blue", textContent: LIVE_NOTICE }),
+    h("h3", { textContent: OWASP_SCOPE_TITLE }), table(result.owasp_coverage, names.owasp, true),
+    h("details", { className: "tools", open: true },
+      h("summary", { textContent: "점검 항목" }),
+      h("ul", {}, ...result.analyzers.map((a) => h("li", {},
+        h("span", { className: "mono", textContent: a.id }), ` ${names.rules?.[a.id] ?? ""} — `,
+        `${ANALYZER_STATUS_KO[a.status] ?? a.status}${a.note ? ` (${a.note})` : ""}`))),
+      h("p", { textContent: `보낸 요청 ${result.source.requests?.length ?? 0}건` })));
+}
+
 export function renderCoverage(el, { result, names }) {
+  if (result.kind === "live") return renderLiveCoverage(el, { result, names });
   const langs = Object.keys(result.profile.languages ?? {}).join(", ") || "없음";
   const frameworks = (result.profile.frameworks ?? []).join(", ") || "없음";
   el.replaceChildren(

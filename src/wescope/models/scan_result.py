@@ -39,6 +39,8 @@ class ScanResult:
     findings: list[Finding]
     summary: dict
     repo: str | None = None
+    kind: str = "code"                # code / live (사이트 점검, ARCHITECTURE §4-2)
+    site_id: str | None = None
     schema_version: int = SCHEMA_VERSION
 
     def to_json(self) -> str:

@@ -41,7 +41,10 @@ class IgnoreIn(BaseModel):
 
 def view(repo: dict) -> dict:
     last = history.scans(repo["id"], limit=1)
-    return {**repo, "hook": hook.installed(repo), "last_scan": last[0] if last else None}
+    check = history.scans(repo["id"], limit=1, kind="live")   # 마지막 사이트 점검
+    site = history.get_site(repo["id"])
+    return {**repo, "hook": hook.installed(repo), "last_scan": last[0] if last else None,
+            "site": site["url"] if site else None, "last_check": check[0] if check else None}
 
 
 def get_or_404(repo_id: str) -> dict:
@@ -157,8 +160,9 @@ def add_ignore(repo_id: str, body: IgnoreIn):
         raise HTTPException(400, "발견 지문 형식이 아니에요")
     if len(body.reason) > 500:
         raise HTTPException(400, "이유는 500자까지 쓸 수 있어요")
-    latest = results.latest(repo_id)
-    if latest is None or body.fingerprint not in {f.fingerprint for f in latest.findings}:
+    site = history.get_site(repo_id)
+    latest = [results.latest(repo_id), site and results.latest(repo_id, "live", site["id"])]   # 코드 검사·사이트 점검 둘 다
+    if body.fingerprint not in {f.fingerprint for r in latest if r for f in r.findings}:
         raise HTTPException(404, "최근 검사 결과에 없는 발견이에요")
     history.ignore(repo_id, body.fingerprint, body.reason.strip())
     return history.ignores(repo_id)

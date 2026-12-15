@@ -5,14 +5,18 @@
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
 import threading
+from types import SimpleNamespace
 
 from wescope.analyzers.registry import analyzers
 from wescope.collector.context import collect
+from wescope.collector.inventory import AppProfile
 from wescope.collector.snapshot import Target
 from wescope.engine.aggregate import aggregate
 from wescope.engine.compare import compare
 from wescope.engine.normalize import normalize
 from wescope.engine.runner import run_all
+from wescope.live import run_checks
+from wescope.live.http import SiteHTTP
 from wescope.llm import fixer
 from wescope.llm import client as llm_client
 from wescope.llm.cache import Session
@@ -39,6 +43,33 @@ def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, pro
                           disabled=frozenset(repo["disabled_rules"]), trigger=trigger, strict=strict,
                           scan_id=scan_id, progress=progress)
         progress("save")
+        results.save(result)
+        history.record_scan(result)
+    return result
+
+
+def check_site(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, http=None) -> ScanResult:
+    """프로젝트에 등록한 사이트를 점검하고 저장한다 (진행: check → organize → save). http는 테스트가 바꿔 끼운다."""
+    repo, site = history.get_repo(repo_id), history.get_site(repo_id)
+    if repo is None or site is None:
+        raise KeyError("점검할 사이트를 먼저 등록하세요")
+    http = http or SiteHTTP(site["url"])
+    progress("check")
+    hits, statuses, secrets = run_checks(http, frozenset(repo["disabled_rules"]))
+    progress("organize")
+    ctx = SimpleNamespace(source={"kind": "site", "url": site["url"], "commit": None, "requests": http.log},
+                          secrets=secrets, profile=AppProfile(), routes=[], skipped={}, text=lambda path: None,
+                          rule_languages={s.id: {s.id: {"*"}} for s in statuses})
+    previous = results.latest(repo_id, "live", site["id"])
+    if previous and previous.source.get("url") != site["url"]:
+        previous = None             # 주소를 바꿨으면 다른 사이트: 예전 발견을 '고쳐짐'으로 만들지 않는다
+    ran = {s.id for s in statuses if s.status == "ok"}   # 실패·건너뛴 점검의 예전 발견은 고쳐짐이 아니라 확인 불가
+    findings = compare(normalize(hits, ctx), previous, set(), None, unchecked=lambda f: f.rule_id not in ran)
+    result = aggregate(findings, statuses, ctx, ignored=history.ignored(repo_id), trigger=trigger, repo=repo_id,
+                       baseline_scan=previous.scan_id if previous else None, scan_id=scan_id, kind="live",
+                       site_id=site["id"])
+    progress("save")
+    with scan_lock():
         results.save(result)
         history.record_scan(result)
     return result

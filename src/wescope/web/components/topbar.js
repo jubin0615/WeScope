@@ -3,7 +3,8 @@ import { h, SEVERITIES, sevClass } from "../dom.js";
 
 export const STAGES = [["collect", "파일 수집"], ["analyze", "정적 분석"], ["organize", "정리"], ["save", "저장"]];
 export const FIX_STAGES = [["fix", "ChatGPT 수정안"], ["save", "저장"]];
-const stagesOf = (job) => (job.rule_id ? FIX_STAGES : STAGES);   // 수정안 작업은 rule_id가 있다
+export const LIVE_STAGES = [["check", "사이트 점검"], ["organize", "정리"], ["save", "저장"]];
+const stagesOf = (job) => (job.rule_id ? FIX_STAGES : job.kind === "live" ? LIVE_STAGES : STAGES);   // 수정안 작업은 rule_id가 있다
 const KIND_KO = { folder: "프로젝트 폴더", github: "GitHub 저장소" };
 const OFFLINE = "서버와 연결이 끊겼어요. 터미널에서 wescope를 다시 실행하세요.";
 
@@ -64,7 +65,7 @@ function statusLine({ repo, result, job, failed, offline }, { openCoverage }) {
   if (offline) return h("p", { className: "status status-bad", textContent: OFFLINE });
   if (job && result) return renderProgress(job);   // 첫 검사의 진행 표시는 가운데 판에
   if (failed) return h("p", { className: "status status-bad", textContent: `검사하지 못했어요: ${failed}` });
-  if (!result) return h("p", { className: "status", textContent: job ? "첫 검사를 하고 있어요" : "아직 검사 결과가 없어요" });
+  if (!result) return h("p", { className: "status", textContent: job && job.kind !== "live" ? "첫 검사를 하고 있어요" : "아직 검사 결과가 없어요" });
   const parts = [`마지막 검사 ${relTime(result.scanned_at)}`];
   if (result.commit) parts.push(`커밋 ${result.commit.slice(0, 7)}${result.trigger === "hook" ? " (자동)" : ""}`);
   if (repo.kind === "github" && repo.branch) parts.push(repo.branch);

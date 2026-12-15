@@ -40,6 +40,11 @@ MIGRATIONS = [
         url TEXT NOT NULL, ssh TEXT, logs TEXT NOT NULL DEFAULT '[]', deploy TEXT,
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     """,
+    # v4: 사이트 점검 결과도 scans에 (kind = code / live). 직전 결과는 같은 kind·사이트에서만 찾는다
+    """
+    ALTER TABLE scans ADD COLUMN kind TEXT NOT NULL DEFAULT 'code';
+    ALTER TABLE scans ADD COLUMN site_id TEXT;
+    """,
 ]
 
 
@@ -137,9 +142,10 @@ def record_scan(result):
         # ChatGPT를 쓴 검사는 정적 결과를 먼저 기록하고 끝나면 같은 id로 다시 기록한다 (scan.scan_repo)
         db.execute("DELETE FROM findings WHERE scan_id = ?", (result.scan_id,))
         db.execute("DELETE FROM scans WHERE id = ?", (result.scan_id,))
-        db.execute("INSERT INTO scans VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        db.execute("INSERT INTO scans VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                    (result.scan_id, result.repo, result.scanned_at, result.trigger, result.commit, result.baseline_scan,
-                    result.summary["risk_score"], json.dumps(result.summary, ensure_ascii=False)))
+                    result.summary["risk_score"], json.dumps(result.summary, ensure_ascii=False), result.kind,
+                    result.site_id))
         db.executemany("INSERT INTO findings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                        [(result.scan_id, f.fingerprint, f.rule_id, f.severity, f.location.file, f.location.line,
                          f.change, f.status, f.introduced_in) for f in result.findings])
@@ -158,18 +164,23 @@ def last_scanned_repo() -> str | None:
         return row["repo_id"] if row else None
 
 
-def latest_scan_id(repo_id: str | None = None) -> str | None:
-    """저장소의 마지막 검사. repo_id가 없으면 모든 저장소 중 마지막 (열린 대시보드가 다른 트리거의 검사를 알아채는 근거)."""
+def latest_scan_id(repo_id: str | None = None, kind: str = "code", site_id: str | None = None) -> str | None:
+    """저장소의 마지막 검사 (kind: code / live, live는 그 사이트의 것만).
+    repo_id가 없으면 모든 저장소·종류 중 마지막 (열린 대시보드가 다른 트리거의 검사를 알아채는 근거)."""
     with _db() as db:
-        row = db.execute("SELECT id FROM scans WHERE ? IS NULL OR repo_id = ? ORDER BY rowid DESC LIMIT 1",
-                         (repo_id, repo_id)).fetchone()
+        if repo_id is None:
+            row = db.execute("SELECT id FROM scans ORDER BY rowid DESC LIMIT 1").fetchone()
+        else:
+            row = db.execute("SELECT id FROM scans WHERE repo_id = ? AND kind = ? AND (? IS NULL OR site_id = ?) "
+                             "ORDER BY rowid DESC LIMIT 1", (repo_id, kind, site_id, site_id)).fetchone()
         return row["id"] if row else None
 
 
-def scans(repo_id: str, limit: int = 50) -> list[dict]:
+def scans(repo_id: str, limit: int = 50, kind: str = "code") -> list[dict]:
     """최근 검사부터: 시각·트리거·커밋·점수·요약."""
     with _db() as db:
-        rows = db.execute("SELECT * FROM scans WHERE repo_id = ? ORDER BY rowid DESC LIMIT ?", (repo_id, limit))
+        rows = db.execute("SELECT * FROM scans WHERE repo_id = ? AND kind = ? ORDER BY rowid DESC LIMIT ?",
+                          (repo_id, kind, limit))
         return [{**dict(r), "summary": json.loads(r["summary"])} for r in rows]
 
 

@@ -29,6 +29,17 @@ def fingerprint(rule_id: str, file: str, identity: str) -> str:
     return hashlib.sha256(f"{rule_id}|{file}|{identity}".encode()).hexdigest()[:16]
 
 
+def _masked(value, secrets, top=True):
+    """extra 값의 비밀값을 가린다. 사이트 점검의 observed처럼 안에 든 dict·list는 모양과 숫자를 그대로 둔다."""
+    if isinstance(value, dict):
+        return {k: _masked(v, secrets, False) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_masked(v, secrets, False) for v in value]
+    if isinstance(value, str) or top:
+        return secrets.mask(str(value))
+    return value
+
+
 def normalize(hits, ctx) -> list[Finding]:
     findings: dict[str, Finding] = {}
     for hit in hits:
@@ -50,5 +61,5 @@ def normalize(hits, ctx) -> list[Finding]:
             location=Location(hit.file, hit.line, hit.end_line, hit.scope.route if hit.scope else None),
             evidence=ctx.secrets.mask(hit.evidence), fingerprint=fp, source=hit.source,
             confidence_source="flow" if confidence == "Likely" else "absence",
-            scope=hit.scope, extra={k: ctx.secrets.mask(str(v)) for k, v in hit.extra.items()})
+            scope=hit.scope, extra={k: _masked(v, ctx.secrets) for k, v in hit.extra.items()})
     return sorted(findings.values(), key=sort_key)

@@ -133,11 +133,11 @@ WeScope/
 │       │   ├── fixer.py          # 수정안 생성, 실패 시 재요청
 │       │   └── verify.py         # 임시 사본 적용 · 문법 검사 · 탐지기 재실행 → verified / partial / failed
 │       │
-│       ├── live/                 # 🛠 배포된 사이트 점검 (GET·HEAD만, 등록 호스트만)
-│       │   ├── http.py           #   SiteHTTP: 요청 출구 하나 — 대상 제한·속도 제한·리다이렉트 제한
-│       │   ├── checks/           #   점검 항목 (RULES.md §9), 항목마다 관측 → 판단
-│       │   ├── deploy.py         #   배포 감지 (page_hash)
-│       │   └── run.py            #   check_site(): 기준선 → 점검 → 직전 점검과 비교
+│       ├── live/                 # 배포된 사이트 점검 (GET·HEAD만, 등록 호스트만, S2)
+│       │   ├── __init__.py       #   run_checks(): 첫 화면·없는 경로 기준선 → 점검 12종 (하나가 실패해도 계속)
+│       │   ├── http.py           #   SiteHTTP: 요청 출구 하나 — 대상 제한·속도 제한·리다이렉트 매번 확인·DNS 내부망 차단
+│       │   ├── checks.py         #   점검 항목 (RULES.md §9), 항목마다 관측(observed) → 판단(verdict)
+│       │   └── deploy.py         #   🛠 배포 감지 (page_hash, S3)
 │       │
 │       ├── logs/                 # 🛠 운영 로그 관제
 │       │   ├── ssh.py            #   OpenSSH로 새 줄만 읽기·배포 커밋 읽기 (고정 명령, 개인키 내용 안 읽음)
@@ -173,7 +173,7 @@ WeScope/
 │       │   ├── api_state.py      # 첫 화면 판단 (/api/state)
 │       │   ├── api_repos.py      # 프로젝트 연결·해제·clone·hook 설치, 프로젝트 설정
 │       │   ├── api_scans.py      # 스캔 시작·진행(SSE)·결과·내려받기
-│       │   ├── api_sites.py      # 사이트 등록·수정·해제 (값 검증: ssh 옵션·셸 특수문자 차단)
+│       │   ├── api_sites.py      # 사이트 등록·수정·해제·점검 시작 (값 검증: ssh 옵션·셸 특수문자 차단)
 │       │   ├── api_ignores.py    # 오탐 표시·되돌리기 (M2)
 │       │   ├── api_settings.py   # 전역 설정, ChatGPT 로그인 상태
 │       │   └── jobs.py           # 작업 큐 (한 번에 1개, 프로젝트별 디바운스)
@@ -196,7 +196,7 @@ WeScope/
 │           │   ├── prompt.js     #   수정 요청 프롬프트 조립 (검증된 diff 포함, 비밀값 원문 없음)
 │           │   ├── coverage.js   #   검사 범위 탭 (WS·OWASP)
 │           │   ├── settings.js   #   설정 창 (화면 가운데, 폭 640px): 이 프로젝트 · ChatGPT · 화면 · 데이터
-│           │   └── site.js       #   🛠 사이트 화면: 점검 결과(관측·판단) · 알림 · 타임라인 · 관제 범위
+│           │   └── site.js       #   사이트 화면: 코드 검사↔사이트 점검 전환 · 주소 등록 · 관측·판단 (🛠 알림 · 타임라인 · 관제 범위)
 │           ├── theme.js          # 첫 화면 테마 깜빡임 방지
 │           ├── app.css           # 디자인 토큰 (본문 · --chrome-* 상단 바 · --sev-* 심각도 글자색)
 │           └── fonts/            # Pretendard 가변 번들
@@ -250,7 +250,7 @@ WeScope/
 │   ├── report.md                 # 최근 벤치 결과
 │   └── logs/                     # 🛠 로그 규칙 벤치 (공격·정상 표본, CSIC 2010 변환)
 │
-└── lab/                          # 🛠 실험 서버 (로컬 VM / GCP) — 테스트 앱·nginx·ModSecurity 설치, 공격 재현 스크립트
+└── lab/                          # 팀 실험 VM 전용 — setup-vm.sh(일부러 잘못 설정한 nginx 사이트), 🛠 ModSecurity·공격 재현
 ```
 
 ---

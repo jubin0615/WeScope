@@ -3,6 +3,7 @@ import { h, sevClass } from "../dom.js";
 import { CHANGE_KO } from "../wording.js";
 import { tags, TAG_CLASS, VERIFY, groupFix } from "./list.js";
 import { buildPrompt, place } from "./prompt.js";
+import { observedView } from "./site.js";
 
 const DETAIL_TABS = ["fix", "why", "where", "meta"];
 const CONFIDENCE_KO = {
@@ -63,8 +64,9 @@ function whereTab(group, firstScan) {
       h("span", { className: "mono", textContent: place(f) }),
       f.severity !== group.severity && h("span", { className: sevClass(f.severity), textContent: f.severity }),
       !firstScan && f.change === "new" && h("span", { className: "tag tag-new", textContent: "NEW" })),
-    f.location.line > 0 ? code(f.evidence) : h("p", { className: "muted", textContent: "파일 전체" }),
-    f.change === "unknown" && h("p", { className: "muted", textContent: CHANGE_KO.unknown })));
+    f.source === "live" ? observedView(f) : f.location.line > 0 ? code(f.evidence) : h("p", { className: "muted", textContent: "파일 전체" }),
+    f.change === "unknown" && h("p", { className: "muted",
+      textContent: f.source === "live" ? "확인 불가 (이번 점검에서 이 항목을 확인하지 못함)" : CHANGE_KO.unknown })));
 }
 
 function metaTab(f, names) {
@@ -74,7 +76,9 @@ function metaTab(f, names) {
     names.basis?.[f.rule_id]?.top25 && [`${names.standards.top25_year} CWE Top 25`, `${names.basis[f.rule_id].top25}위`],
     f.owasp_ai.length && ["LLM·에이전트", f.owasp_ai.join(", ")],
     ["CWE", f.cwe || "없음"],
-    ["신뢰도", `${f.confidence} — ${CONFIDENCE_KO[f.confidence_source] ?? ""}`],
+    ["신뢰도", `${f.confidence} — ${f.source === "live"
+      ? (f.extra?.verdict === "confirmed" ? "응답 내용까지 확인했어요" : "응답 코드와 화면만 봤어요")
+      : CONFIDENCE_KO[f.confidence_source] ?? ""}`],
     f.source === "ai" && ["AI 발견", "ChatGPT가 찾은 위험 후보예요. 정적 분석으로는 확인하지 못했어요."],
     f.extra?.attack_scenario_ko && ["공격 시나리오", f.extra.attack_scenario_ko],
     f.introduced_in && ["처음 발견", f.introduced_in.slice(0, 7)],
@@ -157,10 +161,11 @@ function actionBar({ group, tab, repo, result, ignores, busy, actions }) {
     return b;
   };
   const open = tab !== "dismissed";
+  const code = result.kind !== "live";   // 사이트 점검 발견은 코드 위치가 없어 수정안·수정 요청 프롬프트를 만들지 않는다
   const row = h("div", { className: "detail-actions" },
-    open && copyButton("수정 요청 프롬프트 복사", () => buildPrompt({ repo, result, group }), "btn btn-primary"),
+    open && code && copyButton("수정 요청 프롬프트 복사", () => buildPrompt({ repo, result, group }), "btn btn-primary"),
     open && fix?.diff && copyButton("diff 복사", () => fix.diff),
-    open && unmarked.length > 0 && button(fix ? "다른 수정안" : "수정안 만들기", "btn",
+    open && code && unmarked.length > 0 && button(fix ? "다른 수정안" : "수정안 만들기", "btn",
       (b) => run(b, () => actions.makeFix(group.rule_id, Boolean(fix))), busy),
     open && unmarked.length > 0 && button("오탐이에요", "btn btn-ghost", (b) => {
       b.hidden = true;

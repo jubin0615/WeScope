@@ -15,7 +15,7 @@ from wescope.models.scan_result import SCHEMA_VERSION, ScanResult
 
 SAMPLES = sorted((Path(__file__).parent / "fixtures" / "results").glob("*.json"))
 TOP_LEVEL = ["scan_id", "scanned_at", "trigger", "source", "commit", "baseline_scan", "profile", "analyzers", "coverage",
-             "owasp_coverage", "findings", "summary", "repo", "schema_version"]
+             "owasp_coverage", "findings", "summary", "repo", "kind", "site_id", "schema_version"]
 FINDING = ["rule_id", "category", "cwe", "owasp", "severity", "confidence", "title_ko", "tech_name_ko", "why_ko", "fix_ko",
            "avoid_ko", "fix_example", "limitations_ko", "location", "evidence", "fingerprint", "id", "owasp_ai", "source",
            "confidence_source", "scope", "extra", "change", "introduced_in", "status", "fix", "chain", "related"]
@@ -23,7 +23,7 @@ FINDING = ["rule_id", "category", "cwe", "owasp", "severity", "confidence", "tit
 
 def test_samples_exist():
     assert {p.stem for p in SAMPLES} == {"first-scan", "rescan-new-fixed-dismissed", "secrets-git", "clean",
-                                         "semgrep-skipped", "with-fix"}
+                                         "semgrep-skipped", "with-fix", "live-check"}
 
 
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda p: p.stem)
@@ -38,6 +38,21 @@ def test_sample_matches_current_schema(path):
     for _, pattern, _ in PROVIDERS:
         assert not pattern.search(text), "샘플에 원문 형식의 비밀값이 있어요"
     assert not re.search(r"[A-Za-z]:\\\\Users|/tmp/|AppData", text), "샘플에 실제 PC 경로가 남았어요"
+
+
+OBSERVED = ["method", "url", "status", "size", "signature_match", "headers"]
+
+
+def test_live_sample_keeps_observation_apart_from_verdict():
+    """사이트 점검 결과 (ARCHITECTURE §4-2): 관측(observed)과 판단(verdict)을 따로, 응답 본문은 없이."""
+    data = json.loads((Path(__file__).parent / "fixtures/results/live-check.json").read_text("utf-8"))
+    assert data["kind"] == "live" and data["site_id"] and data["commit"] is None
+    for f in data["findings"]:
+        assert f["source"] == "live" and f["location"]["line"] == 0 and f["rule_id"].startswith("live-")
+        assert list(f["extra"]["observed"]) == OBSERVED
+        assert f["extra"]["verdict"] in ("confirmed", "needs_review") and f["extra"]["verdict_reason_ko"]
+        assert len(f["evidence"]) <= 200
+    assert {r["code"] for r in data["owasp_coverage"]} >= {"A01:2025", "A02:2025"}
 
 
 ROUTE = ["methods", "path", "file", "line", "span", "function", "prefix_unknown"]

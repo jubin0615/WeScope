@@ -12,6 +12,7 @@ const VERIFY_PROMPT = {
 
 export function place(f) {
   const { file, line, route } = f.location;
+  if (f.source === "live") return f.extra?.kind && f.extra.kind !== file ? `${route} · ${f.extra.kind}` : route;   // 사이트 점검: 요청
   const base = line > 0 ? `${file}:${line}` : file;
   const location = route ? `${base} (${route})` : base;
   if (line > 0 && f.rule_id === "config-cookie-flags" && SESSION_COOKIE_SETTINGS.has(f.extra?.kind)) {

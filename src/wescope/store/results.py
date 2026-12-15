@@ -34,8 +34,8 @@ def load(repo_id: str, scan_id: str) -> ScanResult | None:
     return ScanResult.from_json(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def latest(repo_id: str) -> ScanResult | None:
-    scan_id = history.latest_scan_id(repo_id)
+def latest(repo_id: str, kind: str = "code", site_id: str | None = None) -> ScanResult | None:
+    scan_id = history.latest_scan_id(repo_id, kind, site_id)
     return load(repo_id, scan_id) if scan_id else None
 
 

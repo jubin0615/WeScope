@@ -179,3 +179,15 @@ test("수정안: 심각도 거르기로 대표 발견이 빠져도 규칙의 수
   assert.deepEqual(high.findings.map((f) => f.severity), ["HIGH"]);                  // 보이는 위치는 거른 그대로
   assert.equal(groupFix(high)?.verification, "verified");
 });
+
+test("사이트 점검: 위치는 요청으로, 진행은 점검 단계로", async () => {
+  const { place } = await load("components/prompt.js");
+  const { progressLabel } = await load("components/topbar.js");
+  const { findings } = fixture("live-check.json");
+  const env = findings.find((f) => f.location.file === "/.env");
+  assert.equal(place(env), "GET /.env");
+  const header = findings.find((f) => f.rule_id === "live-header-missing");
+  assert.equal(place(header), `GET / · ${header.extra.kind}`);
+  assert.equal(progressLabel({ status: "running", stage: "check", kind: "live" }), "사이트 점검 중…");
+  assert.equal(progressLabel({ status: "running", stage: "collect" }), "파일 수집 중…");
+});
