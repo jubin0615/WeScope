@@ -28,7 +28,7 @@ class CoverageRow:
 class ScanResult:
     scan_id: str
     scanned_at: str
-    trigger: str                      # manual / hook
+    trigger: str                      # manual / hook / deploy / schedule
     source: dict
     commit: str | None
     baseline_scan: str | None

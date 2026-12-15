@@ -1,7 +1,8 @@
 """첫 화면 판단(프로젝트 유무·마지막 프로젝트·진행 중인 스캔), 화면이 붙이는 분류 이름, 전역 설정."""
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool, StrictInt
 
+from wescope.server.watch import news
 from wescope.store import config, history
 from wescope.taxonomy import catalog
 
@@ -10,6 +11,9 @@ router = APIRouter(prefix="/api")
 
 class SettingsIn(BaseModel):
     theme: str | None = None
+    auto_watch: StrictBool | None = None
+    watch_minutes: StrictInt | None = None
+    character: StrictBool | None = None
 
 
 @router.get("/state")
@@ -22,6 +26,8 @@ def state(request: Request):
         "last_repo": history.last_scanned_repo() or (repos[-1]["id"] if repos else None),
         "running": jobs.snapshot(current)[1] if current else None,
         "latest_scan": history.latest_scan_id(),   # 바뀌면 화면이 목록·결과를 다시 읽는다 (커밋 자동 검사 등)
+        "pulls": history.pulls_marker(),           # 바뀌면 로그를 새로 가져온 것 (알림·타임라인을 다시 읽는다)
+        "news": news(jobs),                        # 관제 캐릭터가 말할 것
     }
 
 

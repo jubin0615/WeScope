@@ -263,6 +263,26 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; }
 .send-details table { margin-top: var(--s2); background: var(--surface); border-radius: var(--r-sm); }
 
 /* 사이트 점검 (코드 검사 ↔ 사이트 점검 전환, 주소 등록, 관측·판단) */
+/* 관제 캐릭터 (components/watch.js): 얼굴은 상단 바 오른쪽 끝, 말풍선은 바로 아래 줄에 자리를 차지한다 (다른 버튼을 가리지 않게) */
+.sr-only { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.character { flex: none; --mood: var(--accent); }
+.character .lens { fill: var(--surface-2); }
+.character .ring { fill: none; stroke: var(--mood); stroke-width: 5; stroke-linecap: round; }
+.character .eye { fill: var(--text); }
+.character .line { fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mood-suspected { --mood: var(--sev-medium); } .mood-confirmed { --mood: var(--sev-critical); } .mood-stopped { --mood: var(--text-3); }
+.mood-attempt, .mood-suspected, .mood-confirmed { animation: peek 0.5s ease-out; }
+@keyframes peek { 0% { transform: translateY(6px) rotate(-8deg); } 60% { transform: translateY(-2px) rotate(4deg); } }
+.view-row { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s5); padding-right: var(--s6); }
+.bubble { position: relative; display: flex; align-items: center; gap: var(--s3); max-width: 760px; margin-top: var(--s3); padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-sm); font-size: 13px; }
+.bubble p { overflow-wrap: anywhere; }
+.bubble .btn { flex: none; }
+.bubble-tail::before { content: ""; position: absolute; top: -6px; right: 17px; width: 10px; height: 10px; transform: rotate(45deg);
+  border: 1px solid var(--border); border-width: 1px 0 0 1px; background: var(--surface); }
+.bubble-close { flex: none; width: 28px; height: 28px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); cursor: pointer; }
+.bubble-close:hover { background: var(--hover); }
+.site-watch { flex: none; padding: var(--s2) var(--s6) 0; }
 .view-switch { flex: none; display: flex; gap: var(--s1); padding: var(--s3) var(--s6) 0; }
 .site-bar { flex: none; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s6) 0; font-size: 13px; }
 .site-form { width: min(520px, 100%); text-align: left; }

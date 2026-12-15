@@ -18,16 +18,24 @@ from fastapi.staticfiles import StaticFiles
 from wescope.server import api_auth, api_repos, api_scans, api_sites, api_state
 from wescope.server.jobs import Jobs
 from wescope.server.state import COOKIE
+from wescope.server.watch import Watch
+
 WEB_DIR = Path(__file__).parent.parent / "web"
 
 
-def create_app(ticket: str, port: int, jobs: Jobs | None = None) -> FastAPI:
+def create_app(ticket: str, port: int, jobs: Jobs | None = None, *, watch: bool = False) -> FastAPI:
+    """watch: 자동 감시를 켠다. 실행기만 켠다 (테스트가 등록한 사이트로 실제 SSH·HTTP 요청을 보내지 않게)."""
     jobs = jobs or Jobs()
+    watcher = Watch(jobs) if watch else None
 
     @asynccontextmanager
     async def lifespan(app):
         jobs.start()
+        if watcher:
+            watcher.start()
         yield
+        if watcher:
+            await run_in_threadpool(watcher.stop)
         await run_in_threadpool(jobs.stop)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

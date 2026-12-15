@@ -98,5 +98,6 @@ export function renderTopbar(el, view, actions) {
     chatgpt(view.auth, actions),
     h("button", { type: "button", className: "btn settings-btn", disabled: view.offline, onclick: () => actions.openSettings() },
       h("span", { className: "settings-icon", ariaHidden: "true", textContent: "⚙" }), "설정"),
-    rescan);
+    rescan,
+    ...(view.character ? [view.character] : []));
 }

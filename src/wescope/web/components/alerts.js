@@ -14,8 +14,11 @@ export function alertGroups(alerts) {
     low: open.filter((a) => rank(a) > medium), dismissed: alerts.filter((a) => a.status === "dismissed") };
 }
 
+export const openAlert = (id) => opened.add(id);   // 관제 캐릭터의 [알림 보기]
+
 function fold(key, className, summary, ...body) {
   const el = h("details", { className, open: opened.has(key) }, h("summary", {}, ...summary), ...body);
+  el.dataset.key = key;
   el.addEventListener("toggle", () => (el.open ? opened.add(key) : opened.delete(key)));
   return el;
 }
