@@ -8,8 +8,8 @@ const AFTER = { attempt: "로그에 성공한 흔적은 보이지 않아요.", s
   confirmed: "성공한 것을 확인했어요. 지금 확인하세요." };
 export const LIMIT = "PC나 We-Scope가 꺼져 있는 동안은 실시간 알림이 없어요. 켜면 그동안의 로그를 한꺼번에 봐요.";
 
-// 같은 말을 다시 하지 않기 위한 열쇠. 알림의 횟수가 늘어난 것은 새 말이 아니다
-export const newsKey = (item) => [item.kind, item.repo_id, item.error ?? item.ids.join(" ")].join("|");
+// 같은 말을 다시 하지 않기 위한 열쇠. 횟수가 늘어난 것은 새 말이 아니지만, 같은 알림의 판정·심각도가 오르면 새 말이다
+export const newsKey = (item) => [item.kind, item.repo_id, ...(item.error ? [item.error] : [item.verdict, item.severity, ...item.ids])].join("|");
 
 // 지금 말할 것 하나: 성공 확인·의심 → 관제 실패 → 시도. hushed는 사용자가 닫은 관제 실패 (복구되면 잊는다)
 export function pickNews(news, hushed) {

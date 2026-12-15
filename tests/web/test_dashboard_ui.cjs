@@ -249,6 +249,8 @@ test("관제 캐릭터: 성공 의심 → 관제 실패 → 시도 순으로 하
   assert.equal(pickNews(news.slice(0, 2), new Set([newsKey(down)])), tried);
   assert.equal(pickNews([], new Set()), null);
   assert.equal(newsKey(tried), newsKey({ ...tried, count: 99 }));                  // 횟수가 늘어난 것은 새 말이 아니다
+  assert.notEqual(newsKey(tried), newsKey({ ...tried, verdict: "suspected_success" }));   // 판정·심각도가 오르면 새 말
+  assert.notEqual(newsKey(tried), newsKey({ ...tried, severity: "CRITICAL" }));
   const on = { auto_watch: true };
   assert.deepEqual([moodOf(null, on), moodOf(tried, on), moodOf(news[2], on), moodOf(down, on), moodOf(null, { auto_watch: false }),
     moodOf(null, { ...on, offline: true }), moodOf(null, { ...on, failing: true }), moodOf(tried, { ...on, failing: true })],

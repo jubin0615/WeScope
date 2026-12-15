@@ -28,7 +28,7 @@ const state = {
   ignores: {},      // 이 프로젝트의 오탐 표시: 지문 → {reason, created_at} (GET /api/repos/{id}/ignores)
   settings: { theme: "system", auto_watch: true, watch_minutes: 10, character: true },   // GET /api/settings
   news: [], hushed: new Set(), said: null, pulls: null,   // 관제 캐릭터: 말할 것, 닫은 관제 실패, 마지막으로 읽어 준 것
-  typing: false,   // 입력하는 중이면 자동으로 가져온 로그 때문에 다시 그리지 않는다 (적던 내용이 지워진다)
+  typing: null,   // 마지막으로 입력한 칸. 화면에 있는 동안은 자동으로 가져온 로그 때문에 다시 그리지 않는다 (적던 내용이 지워진다)
   ...loadView(),
 };
 const parts = {};     // 다시 그릴 때 유지하는 영역 (목록 스크롤 위치 보존)
@@ -66,6 +66,7 @@ function saveView() {
 }
 
 const repo = () => state.repos.find((r) => r.id === state.repoId);
+const isTyping = () => Boolean(state.typing?.isConnected);   // 취소해서 폼이 사라졌으면 입력 중이 아니다
 const jobHere = () => state.jobs[state.repoId] ?? null;
 const visibleTabs = (result) => [
   ...TABS.filter((t) => ((t !== "new" && t !== "fixed") || result.baseline_scan)),
@@ -74,7 +75,6 @@ const visibleTabs = (result) => [
 // ---------- 그리기 ----------
 
 function render() {
-  state.typing = false;
   if (!state.repos.length) { announce(state.said = null); return renderStart(root, { api, onStarted: (data) => guard(() => started(data)) }); }
   parts.top = h("header", { className: "topbar" });
   renderTop();
@@ -133,7 +133,7 @@ function liveView() {
     inLatest: (fingerprint) => openFindings().some((f) => f.fingerprint === fingerprint),
     onSaved: (saved, check, quiet) => guard(async () => {   // quiet: 연결 확인 결과를 지우지 않게 다시 그리지 않는다
       state.site = saved;
-      state.typing = false;
+      state.typing = null;
       state.repos = await api("/api/repos");
       if (check) await checkSite(); else if (!quiet) render();
     }) });
@@ -202,7 +202,7 @@ async function refreshAuth() {
 function settings(tab) {
   openSettings({ api, tab, repo: repo(), auth: state.auth, settings: state.settings, rules: state.names.rules, connectChatGPT,
     onRepo: (changed) => { state.repos = state.repos.map((r) => (r.id === changed.id ? changed : r)); },
-    onSettings: (saved) => { state.settings = saved; if (state.typing) { renderTop(); renderNews(); } else render(); },
+    onSettings: (saved) => { state.settings = saved; if (isTyping()) { renderTop(); renderNews(); } else render(); },
     onAuth: async () => { await refreshAuth(); renderTop(); return state.auth; },
     onRemoved: () => guard(async () => {
       state.repos = await api("/api/repos");
@@ -476,18 +476,18 @@ async function poll() {
     if ((authChanged || newsChanged) && parts.top) renderTop();
     if (newsChanged && parts.bubble) renderNews();
     const scanned = info.latest_scan !== state.latestScan;
-    if ((!scanned && info.pulls === state.pulls) || state.typing) return;   // 입력 중이면 다음에 다시 본다
+    if ((!scanned && info.pulls === state.pulls) || isTyping()) return;   // 입력 중이면 다음에 다시 본다
     Object.assign(state, { latestScan: info.latest_scan, pulls: info.pulls });
     state.repos = await api("/api/repos");
     await loadResult();
-    if (state.typing) return;
+    if (isTyping()) return;
     if (scanned || state.view === "live") renderInPlace();   // 로그만 가져왔으면 코드 검사 보기는 바뀔 것이 없다
   } catch (err) {
     if (err.offline) goOffline();
   }
 }
 
-root.addEventListener("input", () => { state.typing = true; });
+root.addEventListener("input", ({ target }) => { state.typing = target; });
 setInterval(poll, 5000);
 setInterval(() => state.result && !jobHere() && renderTop(), 60000);   // "n분 전" 갱신
 document.addEventListener("click", (event) => {   // 펼친 메뉴(프로젝트·보고서) 바깥을 누르면 닫는다
