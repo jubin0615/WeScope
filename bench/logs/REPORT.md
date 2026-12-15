@@ -52,5 +52,5 @@ CSIC 공격의 상당수는 **POST 본문**에 페이로드를 둔다. 접근 �
 
 1. `sudo WESCOPE_LAB=1 bash lab/modsec.sh on` — nginx에 ModSecurity를 탐지만 모드로 켠다 (요청을 막지 않고 기록만).
 2. 대시보드 로그 파일에 `modsec /var/log/modsec/audit.log`를 더한다.
-3. `bash lab/attack.sh http://<VM> login` — 로그인 본문에 주입 → 접근 로그에는 0건, ModSecurity audit log에는 `modsec-sqli` 알림.
+3. `bash lab/attack.sh http://<VM> login` — 로그인 본문 SQL 주입 1건(+무차별 대입 12건). 본문 주입은 접근 로그에 안 남아 `modsec-sqli`가 0건 → ModSecurity를 켜면 audit log에 `modsec-sqli` 알림.
 4. CRS를 켠 상태와 끈 상태의 응답 시간·메모리를 재서 [../../lab/README.md](../../lab/README.md)에 기록한다 (e2-micro 1GB에서 되는지 판단 근거).

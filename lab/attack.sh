@@ -57,8 +57,10 @@ cmd)   say cmd "명령 주입 ( /ping?host= )"          # log-cmd-injection + lo
   hit "GET /ping?host=;id" --data-urlencode 'host=;id' -G "$target/ping"
   hit "GET /ping?host=\$(whoami)" --data-urlencode 'host=$(whoami)' -G "$target/ping" ;;
 
-login) say login "로그인 무차별 대입 ( POST /login ×12 )"   # log-brute-force-login
-  for i in $(seq 1 12); do
+login) say login "로그인: 본문 SQL 주입 1건 + 무차별 대입 12건 ( POST /login )"
+  # 본문 주입: POST 본문이라 접근 로그에는 안 남고, ModSecurity를 켜면 CRS 942가 modsec-sqli로 잡는다
+  hit "POST /login (본문 SQLi)" --data-urlencode "username=admin' OR '1'='1" --data-urlencode "password=x" "$target/login"
+  for i in $(seq 1 12); do                                             # log-brute-force-login (접근 로그로 보이는 쪽)
     hit "POST /login (try $i)" --data-urlencode "username=admin" --data-urlencode "password=guess$i" "$target/login"
   done ;;
 

@@ -37,7 +37,7 @@ sudo WESCOPE_LAB=1 bash lab/modsec.sh on                         # 탐지만 모
 bash lab/attack.sh http://<VM> login                            # 로그인 본문 주입
 ```
 
-접근 로그만으로는 0건 → ModSecurity를 켜면 `modsec-sqli` 알림. 끈 상태/켠 상태의 응답 시간·메모리는 [여기](#강화-모드-측정)에 적는다.
+`login` 단계는 본문 SQL 주입 1건과 무차별 대입 12건을 보낸다. 본문 주입은 접근 로그에 안 남아 끈 상태에선 `modsec-sqli`가 0건이고, ModSecurity를 켜면 잡힌다 (무차별 대입은 양쪽 모두 `log-brute-force-login`으로 보인다). 끈 상태/켠 상태의 응답 시간·메모리는 [여기](#강화-모드-측정)에 적는다.
 
 ## 4. 치우기
 
