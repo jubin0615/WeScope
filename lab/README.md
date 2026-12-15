@@ -12,4 +12,6 @@ sudo WESCOPE_LAB=1 bash lab/setup-vm.sh
 
 끝나면 출력된 `http://<VM IP>/`를 대시보드 **사이트 점검**에 등록하고 점검한다. 기대 결과: `live-version-exposed`, `live-exposed-file`(`/.env`·`/.git/HEAD`), `live-directory-listing`, `live-header-missing`, `live-cookie-flags`, `live-source-map`, `live-admin-path`, `live-https-redirect`.
 
+2026-12-15 Ubuntu 22.04 VM(VMware, nginx 1.18)에서 위 8개 규칙이 모두 잡히고 오탐이 없는 것을 확인했다 (요청 22건). ufw가 켜져 있으면 스크립트가 80 포트를 연다.
+
 공격 재현 스크립트(`attack.sh`)와 ModSecurity 설치는 S10에서 더한다.

@@ -46,7 +46,11 @@ ln -sf /etc/nginx/sites-available/wescope-lab /etc/nginx/sites-enabled/wescope-l
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
+# Ubuntu에서 ufw가 켜져 있으면 80 포트가 막혀 PC에서 닿지 않는다 (2026-12-15 VM에서 확인)
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+  ufw allow 80/tcp
+fi
 
 IP=$(hostname -I | awk '{print $1}')
 echo "준비됐어요. We-Scope 대시보드 > 사이트 점검에 http://$IP/ 를 등록하세요."
-echo "치우기: sudo rm -rf $ROOT /etc/nginx/sites-enabled/wescope-lab && sudo systemctl reload nginx"
+echo "치우기: sudo rm -rf $ROOT /etc/nginx/sites-enabled/wescope-lab && sudo systemctl reload nginx && sudo ufw delete allow 80/tcp"
