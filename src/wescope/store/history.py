@@ -186,6 +186,15 @@ def record_scan(result):
                          f.change, f.status, f.introduced_in) for f in result.findings])
 
 
+def drop_old_scans(repo_id: str, kind: str, keep: int) -> list[str]:
+    """이 저장소·종류의 검사를 최근 keep개만 남기고 지운다 (발견 이력도 함께). 지운 id를 돌려준다."""
+    with _db() as db:
+        ids = [r["id"] for r in db.execute("SELECT id FROM scans WHERE repo_id = ? AND kind = ? ORDER BY rowid DESC "
+                                           "LIMIT -1 OFFSET ?", (repo_id, kind, keep))]
+        db.executemany("DELETE FROM scans WHERE id = ?", [(i,) for i in ids])
+    return ids
+
+
 def repo_of_scan(scan_id: str) -> str | None:
     with _db() as db:
         row = db.execute("SELECT repo_id FROM scans WHERE id = ?", (scan_id,)).fetchone()

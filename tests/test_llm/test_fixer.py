@@ -213,3 +213,29 @@ def test_usage_limit_fails_the_fix_and_keeps_the_saved_result(app, make):
     assert error.value.kind == "limit"
     repo = history.add_repo(Target("folder", str(root)))
     assert not any(f.fix for f in results.latest(repo["id"]).findings)
+
+
+def test_file_changed_after_the_scan_is_not_sent(app, make):
+    """검사 뒤에 줄이 밀리면 옛 줄 번호로 엉뚱한 곳을 고친다. 다시 검사하라고 하고 ChatGPT에 보내지 않는다."""
+    root, _ = app
+    fake = FakeChatGPT(by_rule({"config-weak-secret": weak_secret_fix}))
+    repo = history.add_repo(Target("folder", str(root)))
+    scan_repo(repo["id"])
+    app_py = root / "app.py"
+    app_py.write_text("# 위에 한 줄 추가\n" + app_py.read_text(encoding="utf-8"), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"검사한 뒤에 바뀐 파일이 있어요\(app\.py\)"):
+        make("config-weak-secret", fake)
+    assert not fake.requests
+    app_py.rename(root / "gone.py")
+    with pytest.raises(ValueError, match=r"\(app\.py\)"):                # 지운 파일도
+        make("config-weak-secret", fake)
+    (root / "gone.py").rename(app_py)
+    scan_repo(repo["id"])                                   # 다시 검사하면 만든다
+    fix, _ = make("config-weak-secret", fake)
+    assert fix["verification"] == "verified"
+    saved = results.latest(repo["id"])                      # 확인 불가(예전 검사에서 넘어온 발견)는 지문을 맞춰 보지 않는다
+    for f in saved.findings:
+        f.change, f.fix = ("unknown", None) if f.rule_id == "config-weak-secret" else (f.change, f.fix)
+    results.save(saved)
+    app_py.write_text("# 또 한 줄\n" + app_py.read_text(encoding="utf-8"), encoding="utf-8")
+    make("config-weak-secret", fake)

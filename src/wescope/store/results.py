@@ -10,6 +10,9 @@ from wescope.store import history
 
 _REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")   # Target.repo_id가 만드는 문자와 같다 (점·구분자 없음)
 _SCAN_ID = re.compile(r"[0-9a-f]{12}")
+# 저장소마다 남길 검사 수. 커밋마다 도는 검사·하루 한 번 사이트 점검이 끝없이 쌓이지 않게.
+# 코드 검사는 알림의 배포 커밋을 찾을 만큼(correlate) 넉넉히, 사이트 점검은 반년쯤
+KEEP = {"code": 300, "live": 200}
 
 
 def _dir(repo_id: str) -> Path:
@@ -25,6 +28,12 @@ def save(result: ScanResult) -> Path:
     temp.write_text(result.to_json(), encoding="utf-8")
     os.replace(temp, path)     # 쓰다가 멈춰도 반쯤 쓴 결과 파일이 남지 않게
     return path
+
+
+def prune(repo_id: str, kind: str):
+    """오래된 검사를 이력과 결과 파일에서 함께 지운다. 기록한 직후 같은 잠금 안에서 부른다."""
+    for scan_id in history.drop_old_scans(repo_id, kind, KEEP[kind]):
+        (_dir(repo_id) / f"{scan_id}.json").unlink(missing_ok=True)
 
 
 def load(repo_id: str, scan_id: str) -> ScanResult | None:

@@ -25,6 +25,36 @@ def code_identity(ctx, hit) -> str:
     return re.sub(r"\s+", " ", line)
 
 
+EVIDENCE_MAX = 200   # 저장하는 증거 조각 길이. 압축된 번들 한 줄이 통째로 결과·화면·ChatGPT로 가지 않게
+
+
+def clip_evidence(text: str) -> str:
+    """마스킹한 증거를 200자 이하로 자른다. 화면이 사이트 점검의 번들 비밀값과 코드 발견을 가린 값(앞 4자 + ••••)으로
+    맞추므로(site.js codeCauses) 첫 가린 값 둘레를 남기고, 그 밖에 있는 가린 값은 뒤에 붙인다 (한 줄에 비밀값이 여럿인 번들)."""
+    if len(text) <= EVIDENCE_MAX:
+        return text
+    masked = list(dict.fromkeys(text[max(m.start() - 4, 0):m.start() + 4] for m in re.finditer("••••", text)))
+    kept, room = [], EVIDENCE_MAX // 2   # 앞 조각이 읽힐 만큼은 남긴다
+    for value in masked[1:]:
+        if len(value) + 2 > room:
+            break
+        kept.append(value)
+        room -= len(value) + 2
+    window = _window(text, EVIDENCE_MAX - sum(len(v) + 2 for v in kept))
+    return window + "".join(" …" + v for v in kept if v not in window)
+
+
+def _window(text: str, size: int) -> str:
+    """size자 이하 조각: 앞부분, 첫 가린 값이 뒤쪽에 있으면 그 둘레."""
+    mark = text.find("••••")
+    if mark < size - 20:
+        return text[:size - 1] + "…"
+    start = mark - size // 2
+    if start + size - 1 >= len(text):
+        return "…" + text[-(size - 1):]
+    return "…" + text[start:start + size - 2] + "…"
+
+
 def fingerprint(rule_id: str, file: str, identity: str) -> str:
     return hashlib.sha256(f"{rule_id}|{file}|{identity}".encode()).hexdigest()[:16]
 
@@ -59,7 +89,7 @@ def normalize(hits, ctx) -> list[Finding]:
             fix_ko=rule["fix_ko"], avoid_ko=rule["avoid_ko"], fix_example=rule["fix_example"],
             limitations_ko=rule["limitations_ko"],
             location=Location(hit.file, hit.line, hit.end_line, hit.scope.route if hit.scope else None),
-            evidence=ctx.secrets.mask(hit.evidence), fingerprint=fp, source=hit.source,
+            evidence=clip_evidence(ctx.secrets.mask(hit.evidence)), fingerprint=fp, source=hit.source,
             confidence_source="flow" if confidence == "Likely" else "absence",
             scope=hit.scope, extra={k: _masked(v, ctx.secrets) for k, v in hit.extra.items()})
     return sorted(findings.values(), key=sort_key)

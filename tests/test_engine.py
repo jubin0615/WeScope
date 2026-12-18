@@ -145,3 +145,18 @@ def test_retired_rule_findings_are_not_reported_fixed():
     old = [finding("config-security-todo", "INFO", "Potential", fp="gone"), finding("config-debug", "MEDIUM", "Likely", fp="kept")]
     result = compare([], SimpleNamespace(findings=old), set(), "c2")
     assert [(f.rule_id, f.change) for f in result] == [("config-debug", "fixed")]
+
+
+def test_evidence_is_clipped_around_the_masked_secret():
+    """압축된 번들 한 줄도 증거는 200자 이하. 가린 비밀값이 뒤쪽에 있으면 그 둘레를 남긴다 (화면이 이 표시로 짝을 맞춘다)."""
+    from wescope.engine.normalize import EVIDENCE_MAX, clip_evidence
+    short = "x" * EVIDENCE_MAX
+    assert clip_evidence(short) == short
+    head = clip_evidence("y" * 5000)
+    assert len(head) == EVIDENCE_MAX and head.endswith("…")
+    for line in ["a" * 3000 + 'k="sk-a••••"' + "b" * 3000, "a" * 3000 + "sk-a••••", "a" * 150 + "sk-a••••" + "b" * 500]:
+        clipped = clip_evidence(line)
+        assert len(clipped) <= EVIDENCE_MAX and "sk-a••••" in clipped
+    many = "".join(f"{'x' * 300}k{i}=\"sk-{i}••••\"" for i in range(30))       # 비밀값이 여럿인 번들 한 줄
+    clipped = clip_evidence(many)
+    assert len(clipped) <= EVIDENCE_MAX and all(f"sk-{i}••••" in clipped for i in range(8))
