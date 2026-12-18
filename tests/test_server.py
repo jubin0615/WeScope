@@ -187,6 +187,26 @@ def test_queue_merges_waiting_requests_and_survives_failures():
     assert bad.error == "검사 실패" and calls == ["a", "a", "bad"]
 
 
+def test_busy_can_look_at_one_kind_of_job():
+    """로그 가져오기·사이트 점검이 돌거나 기다리는 동안에도 수정안(code)은 막지 않는다. 연결 해제는 모든 종류를 기다린다."""
+    gate = threading.Event()
+
+    def pull(repo_id, *, trigger, scan_id, progress):
+        gate.wait(5)
+        return type("R", (), {"summary": {}})()
+
+    jobs = Jobs(run=None, pull=pull)
+    jobs.start()
+    jobs.submit("a", kind="logs")
+    while jobs.current is None:
+        pass
+    jobs.submit("a", kind="live")
+    assert jobs.busy("a") and not jobs.busy("a", "code") and jobs.busy("a", "logs") and jobs.busy("a", "live")
+    assert not jobs.busy("b")
+    gate.set()
+    jobs.stop()                          # 기다리던 사이트 점검은 실행하지 않고 끝난다
+
+
 def test_hook_history_and_ignores(client, tmp_path):
     root, _ = materialize("vuln_flask", tmp_path)
     git(root, "init", "-q")
