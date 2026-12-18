@@ -265,8 +265,8 @@ def server(tmp_path, monkeypatch):
             sent = [{"method": "GET", "path": p, "status": 404, "at": when} for p in paths]
             result = ScanResult(new_scan_id(), when, "schedule", {"kind": "site", "requests": sent}, None, None, {},
                                 [], [], [], [], {"risk_score": 0}, repo=repo, kind="live", site_id=self.site_id)
-            results.save(result)
             history.record_scan(result)
+            return results.save(result)
 
         def pull(self):
             return scan.pull_logs(repo, source=Vm(str(root))).summary["alerts"]
@@ -303,12 +303,15 @@ def test_own_traffic_is_not_an_alert_but_a_spoofed_name_is(server):
 def test_own_check_from_another_ip_is_not_an_alert(server):
     """SSH는 배스천·VPN·IPv4로, 점검 요청은 다른 IP로 나가도 점검이 보낸 경로·시각과 맞으면 자기 요청이다."""
     paths = ["/.env", "/.git/HEAD", "/.git/config", "/.DS_Store", "/backup.zip", "/backup.sql", "/db.sql"]
-    server.checked([*paths, "/?probe=1"], at=0)
+    server.checked([*paths, "/app.js?v=1"], at=0)
+    server.checked(["/.env"], at=0).write_text("깨진 결과", encoding="utf-8")       # 못 읽는 결과는 건너뛴다
+    server.access("/app.js?v=1", ip="2001:db8::7", ua=USER_AGENT, at=30)
     for i, path in enumerate(paths):
         server.access(path, 404, ip="2001:db8::7", ua=USER_AGENT, at=30 + i)       # 시계 차이 30초
         server.access(path, 404, ip=IP, ua=USER_AGENT, at=600 + i)                 # 10분 뒤 같은 이름·경로로 흉내 낸 공격자
+    server.access("/app.js?v=1'+OR+1=1--", ip=IP, ua=USER_AGENT, at=40)           # 점검한 경로에 공격 쿼리를 붙임
     server.pull()
-    assert set(server.alerts()) == {("log-scanner-probe", IP, None)}
+    assert set(server.alerts()) == {("log-scanner-probe", IP, None), ("log-sqli-attempt", IP, "/app.js")}
 
 
 def test_dismissed_alert_reopens_only_when_it_gets_worse(server):

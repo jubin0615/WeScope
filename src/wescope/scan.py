@@ -23,6 +23,7 @@ from wescope.live import run_checks
 from wescope.live.deploy import page_hash
 from wescope.live.http import USER_AGENT, LiveError, SiteHTTP
 from wescope.logs.detect import Past, detect, grouped, is_attack
+from wescope.logs.parse import mask_query
 from wescope.logs.pull import pull_site
 from wescope.logs.source import SourceError
 from wescope.logs.ssh import SSHSource
@@ -120,13 +121,19 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
     return SimpleNamespace(summary=summary)
 
 
-def _sent_requests(repo_id: str, site_id: str) -> dict[tuple[str, str], list[datetime]]:
-    """최근 사이트 점검이 보낸 요청: (메서드, 쿼리 뺀 경로) → 보낸 시각들."""
+def _sent_requests(repo_id: str, site_id: str) -> dict[tuple, list[datetime]]:
+    """최근 사이트 점검이 보낸 요청: (메서드, 경로, 로그에 적히는 모양의 쿼리) → 보낸 시각들.
+    쿼리까지 맞춘다: 경로만 보면 점검이 연 `/`에 공격 쿼리를 붙인 요청도 자기 요청이 된다."""
     sent = defaultdict(list)
-    for s in history.scans(repo_id, limit=OWN_CHECKS, kind="live"):
-        result = results.load(repo_id, s["id"]) if s["site_id"] == site_id else None
+    checks = [s for s in history.scans(repo_id, limit=100, kind="live") if s["site_id"] == site_id][:OWN_CHECKS]
+    for s in checks:
+        try:
+            result = results.load(repo_id, s["id"])
+        except (OSError, ValueError):      # 결과 하나를 못 읽어도 로그 가져오기는 계속한다
+            continue
         for r in result.source.get("requests", []) if result else []:
-            sent[r["method"], r["path"].partition("?")[0]].append(datetime.fromisoformat(r["at"]))
+            path, _, query = r["path"].partition("?")
+            sent[r["method"], path, mask_query(query)[:2000] or None].append(datetime.fromisoformat(r["at"]))
     return sent
 
 
@@ -134,7 +141,7 @@ def _is_own(event, my_ip, user, sent=None) -> bool:
     """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다.
     점검 요청은 SSH와 다른 IP로 나갈 수 있어서(배스천·VPN·IPv6·CDN) 점검이 보낸 경로·시각과도 맞춰 본다."""
     if event.ua == USER_AGENT and sent and any(abs(datetime.fromisoformat(event.ts) - at) <= OWN_WINDOW
-                                               for at in sent.get((event.method, event.path), ())):
+                                               for at in sent.get((event.method, event.path, event.query), ())):
         return True
     if not my_ip or event.ip != my_ip:
         return False
