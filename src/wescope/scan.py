@@ -5,6 +5,7 @@
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
 import threading
+from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from functools import cache
@@ -34,6 +35,8 @@ from wescope.store import history, results
 from wescope.store.lock import scan_lock
 
 # 진행 단계 (대시보드 상태 문장 자리에 표시). 검사: collect → analyze → organize → save, 수정안: fix → save
+OWN_CHECKS = 5                        # 자기 요청으로 볼 최근 사이트 점검 수 (가져오기 사이에 점검이 여러 번 돌았을 때)
+OWN_WINDOW = timedelta(minutes=2)     # 점검이 보낸 시각과 로그 시각의 차이 (PC·서버 시계 차이와 응답 시간)
 
 
 def _quiet(stage: str):
@@ -95,11 +98,11 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
                "new": 0, "broken": 0, "files": [], "deploy": None, "deploy_changed": False, "alerts": 0}
     progress("pull")
     try:
-        my_ip = source.client_ip()
+        my_ip, sent = source.client_ip(), _sent_requests(repo_id, site["id"])
 
         def save(events, cursor, report):
             for event in events:
-                if _is_own(event, my_ip, site["ssh"]["user"]):
+                if _is_own(event, my_ip, site["ssh"]["user"], sent):
                     event.extra["own"] = True
             history.save_log_batch(site["id"], [asdict(e) for e in events], cursor)
         reports = pull_site(source, site, history.log_cursors(site["id"]), save)
@@ -117,8 +120,22 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
     return SimpleNamespace(summary=summary)
 
 
-def _is_own(event, my_ip, user) -> bool:
-    """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다."""
+def _sent_requests(repo_id: str, site_id: str) -> dict[tuple[str, str], list[datetime]]:
+    """최근 사이트 점검이 보낸 요청: (메서드, 쿼리 뺀 경로) → 보낸 시각들."""
+    sent = defaultdict(list)
+    for s in history.scans(repo_id, limit=OWN_CHECKS, kind="live"):
+        result = results.load(repo_id, s["id"]) if s["site_id"] == site_id else None
+        for r in result.source.get("requests", []) if result else []:
+            sent[r["method"], r["path"].partition("?")[0]].append(datetime.fromisoformat(r["at"]))
+    return sent
+
+
+def _is_own(event, my_ip, user, sent=None) -> bool:
+    """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다.
+    점검 요청은 SSH와 다른 IP로 나갈 수 있어서(배스천·VPN·IPv6·CDN) 점검이 보낸 경로·시각과도 맞춰 본다."""
+    if event.ua == USER_AGENT and sent and any(abs(datetime.fromisoformat(event.ts) - at) <= OWN_WINDOW
+                                               for at in sent.get((event.method, event.path), ())):
+        return True
     if not my_ip or event.ip != my_ip:
         return False
     return event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user

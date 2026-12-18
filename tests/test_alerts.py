@@ -8,12 +8,14 @@ from fastapi.testclient import TestClient
 
 from wescope import scan
 from wescope.collector.snapshot import Target
+from wescope.engine.aggregate import new_scan_id
 from wescope.live.http import USER_AGENT
 from wescope.logs import parse, sigma
 from wescope.logs.detect import MAX_PATHS, Past, bursts, detect, samples
 from wescope.logs.source import LocalSource
+from wescope.models.scan_result import ScanResult
 from wescope.server.app import create_app
-from wescope.store import history
+from wescope.store import history, results
 from wescope.taxonomy import catalog
 
 FIXTURES = Path(__file__).parent / "fixtures" / "logs"
@@ -257,6 +259,15 @@ def server(tmp_path, monkeypatch):
             with open(root / "auth.log", "a", encoding="utf-8", newline="") as f:
                 f.write(f"{(start + timedelta(seconds=at)).isoformat()} lab sshd[1]: Accepted publickey for {user} from {ip} port 1 ssh2\n")
 
+        def checked(self, paths, at=0):
+            """사이트 점검을 한 번 한 것처럼 그 요청 기록을 저장한다 (PC 시계로 at초에 보냄)."""
+            when = (start + timedelta(seconds=at)).isoformat(timespec="seconds")
+            sent = [{"method": "GET", "path": p, "status": 404, "at": when} for p in paths]
+            result = ScanResult(new_scan_id(), when, "schedule", {"kind": "site", "requests": sent}, None, None, {},
+                                [], [], [], [], {"risk_score": 0}, repo=repo, kind="live", site_id=self.site_id)
+            results.save(result)
+            history.record_scan(result)
+
         def pull(self):
             return scan.pull_logs(repo, source=Vm(str(root))).summary["alerts"]
 
@@ -287,6 +298,17 @@ def test_own_traffic_is_not_an_alert_but_a_spoofed_name_is(server):
     server.login("198.51.100.99", at=60)
     server.pull()
     assert set(server.alerts()) == {("log-scanner-probe", IP, None), ("log-ssh-new-login", "198.51.100.99", None)}
+
+
+def test_own_check_from_another_ip_is_not_an_alert(server):
+    """SSH는 배스천·VPN·IPv4로, 점검 요청은 다른 IP로 나가도 점검이 보낸 경로·시각과 맞으면 자기 요청이다."""
+    paths = ["/.env", "/.git/HEAD", "/.git/config", "/.DS_Store", "/backup.zip", "/backup.sql", "/db.sql"]
+    server.checked([*paths, "/?probe=1"], at=0)
+    for i, path in enumerate(paths):
+        server.access(path, 404, ip="2001:db8::7", ua=USER_AGENT, at=30 + i)       # 시계 차이 30초
+        server.access(path, 404, ip=IP, ua=USER_AGENT, at=600 + i)                 # 10분 뒤 같은 이름·경로로 흉내 낸 공격자
+    server.pull()
+    assert set(server.alerts()) == {("log-scanner-probe", IP, None)}
 
 
 def test_dismissed_alert_reopens_only_when_it_gets_worse(server):
