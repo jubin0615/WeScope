@@ -207,6 +207,20 @@ def test_busy_can_look_at_one_kind_of_job():
     jobs.stop()                          # 기다리던 사이트 점검은 실행하지 않고 끝난다
 
 
+def test_finished_jobs_are_forgotten_beyond_the_limit(monkeypatch):
+    """자동 감시가 몇 주 동안 작업을 넣어도 끝난 작업은 최근 KEEP_FINISHED개만 기억한다."""
+    monkeypatch.setattr("wescope.server.jobs.KEEP_FINISHED", 2)
+    jobs = Jobs(lambda repo_id, **kw: type("R", (), {"summary": {}})())
+    jobs.start()
+    ids = []
+    for i in range(5):
+        ids.append(jobs.submit(f"r{i}").scan_id)
+        while jobs.get(ids[-1]).status not in ("done", "failed"):
+            time.sleep(0.01)
+    jobs.stop()
+    assert [jobs.get(i) is not None for i in ids] == [False, False, False, True, True]
+
+
 def test_hook_history_and_ignores(client, tmp_path):
     root, _ = materialize("vuln_flask", tmp_path)
     git(root, "init", "-q")

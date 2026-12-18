@@ -25,6 +25,23 @@ def code_identity(ctx, hit) -> str:
     return re.sub(r"\s+", " ", line)
 
 
+EVIDENCE_MAX = 200   # 저장하는 증거 조각 길이. 압축된 번들 한 줄이 통째로 결과·화면·ChatGPT로 가지 않게
+
+
+def clip_evidence(text: str) -> str:
+    """마스킹한 증거를 200자 이하로 자른다. 가린 비밀값(••••)이 뒤쪽에 있으면 그 둘레를 남긴다: 화면이 사이트 점검의
+    번들 비밀값과 코드 발견을 이 표시로 맞춘다 (site.js codeCauses)."""
+    if len(text) <= EVIDENCE_MAX:
+        return text
+    mark = text.find("••••")
+    if mark < EVIDENCE_MAX - 20:
+        return text[:EVIDENCE_MAX - 1] + "…"
+    start = mark - EVIDENCE_MAX // 2
+    if start + EVIDENCE_MAX - 1 >= len(text):
+        return "…" + text[-(EVIDENCE_MAX - 1):]
+    return "…" + text[start:start + EVIDENCE_MAX - 2] + "…"
+
+
 def fingerprint(rule_id: str, file: str, identity: str) -> str:
     return hashlib.sha256(f"{rule_id}|{file}|{identity}".encode()).hexdigest()[:16]
 
@@ -59,7 +76,7 @@ def normalize(hits, ctx) -> list[Finding]:
             fix_ko=rule["fix_ko"], avoid_ko=rule["avoid_ko"], fix_example=rule["fix_example"],
             limitations_ko=rule["limitations_ko"],
             location=Location(hit.file, hit.line, hit.end_line, hit.scope.route if hit.scope else None),
-            evidence=ctx.secrets.mask(hit.evidence), fingerprint=fp, source=hit.source,
+            evidence=clip_evidence(ctx.secrets.mask(hit.evidence)), fingerprint=fp, source=hit.source,
             confidence_source="flow" if confidence == "Likely" else "absence",
             scope=hit.scope, extra={k: _masked(v, ctx.secrets) for k, v in hit.extra.items()})
     return sorted(findings.values(), key=sort_key)

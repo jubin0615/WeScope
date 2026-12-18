@@ -10,6 +10,8 @@ from dataclasses import asdict, dataclass
 from wescope.engine.aggregate import new_scan_id
 from wescope.scan import check_site, fix_group, pull_logs, scan_repo
 
+KEEP_FINISHED = 200   # 기억할 끝난 작업 수: 늦게 붙은 SSE도 결과를 알 만큼. 자동 감시가 10분마다 넣어도 쌓이지 않게
+
 
 @dataclass
 class Job:
@@ -41,7 +43,7 @@ class Jobs:
         self._state = threading.Lock()           # 작업 상태 필드
         self._wake = threading.Event()
         self._pending: dict[tuple, Job] = {}   # (repo_id, rule_id, kind) → 기다리는 작업. 검사는 rule_id가 None
-        self._jobs: dict[str, Job] = {}        # scan_id → 작업. shortcut: 서버가 떠 있는 동안 계속 쌓인다 (수백 개 수준)
+        self._jobs: dict[str, Job] = {}        # scan_id → 작업. 끝난 것은 최근 KEEP_FINISHED개만
         self._stopping = False
         # daemon: 정상 종료는 stop()이 스캔을 마칠 때까지 기다리고, 비정상 종료 때는 프로세스 종료를 막지 않는다
         self._thread = threading.Thread(target=self._worker, name="wescope-jobs", daemon=True)
@@ -132,4 +134,8 @@ class Jobs:
                     self.errors[job.repo_id, job.kind] = str(error) or type(error).__name__
                 self._update(job, status="failed", error=str(error) or type(error).__name__)
             finally:
-                self.current = None
+                with self._lock:
+                    self.current = None
+                    finished = [sid for sid, j in self._jobs.items() if j.status in ("done", "failed")]
+                    for sid in finished[:-KEEP_FINISHED]:   # 오래된 것부터 (기다리거나 도는 작업은 남긴다)
+                        del self._jobs[sid]

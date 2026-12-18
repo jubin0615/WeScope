@@ -17,7 +17,7 @@ from wescope.collector.inventory import AppProfile
 from wescope.collector.snapshot import Target
 from wescope.engine.aggregate import aggregate
 from wescope.engine.compare import compare
-from wescope.engine.normalize import normalize
+from wescope.engine.normalize import code_identity, fingerprint, normalize
 from wescope.engine.runner import run_all
 from wescope.live import run_checks
 from wescope.live.deploy import page_hash
@@ -31,6 +31,7 @@ from wescope.llm import fixer
 from wescope.llm import client as llm_client
 from wescope.llm.cache import Session
 from wescope.llm.client import LLMError
+from wescope.models.finding import RawHit
 from wescope.models.scan_result import ScanResult
 from wescope.store import history, results
 from wescope.store.lock import scan_lock
@@ -57,6 +58,7 @@ def scan_repo(repo_id: str, *, trigger="manual", strict=False, scan_id=None, pro
         progress("save")
         results.save(result)
         history.record_scan(result)
+        results.prune(result.repo, result.kind)
     return result
 
 
@@ -84,6 +86,7 @@ def check_site(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet,
     with scan_lock():
         results.save(result)
         history.record_scan(result)
+        results.prune(result.repo, result.kind)
     return result
 
 
@@ -247,7 +250,10 @@ def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress
     rejected = previous["diff"] if retry and previous else None
     progress("fix")
     with collect(Target(repo["kind"], repo["location"], repo["branch"], tuple(repo["excludes"]))) as ctx:
-        run_all(ctx, [a for a in analyzers() if a.id == "secrets"])   # 보내기 전에 가릴 비밀값을 다시 찾는다
+        # 보내기 전에 가릴 비밀값을 다시 찾는다. config도 약한 서명 키를 등록하므로 검사 때와 같은 값이 가려진다
+        run_all(ctx, [a for a in analyzers() if a.id in ("secrets", "config")])
+        if changed := _changed_since_scan(ctx, group):
+            raise ValueError(f"검사한 뒤에 바뀐 파일이 있어요({', '.join(changed)}). 다시 검사한 뒤 수정안을 만드세요")
         rescan = _rescanner(result.analyzers, ctx.source["git"])
         fix = fixer.make_fix(Session(client), ctx, group, result.findings, rescan, rejected=rejected)
     for f in same:
@@ -256,6 +262,26 @@ def fix_group(repo_id: str, scan_id: str, rule_id: str, *, retry=False, progress
     with scan_lock():
         results.save(result)
     return result
+
+
+def _changed_since_scan(ctx, group) -> list[str]:
+    """검사 뒤에 바뀐 파일. 발견 줄의 지금 코드로 다시 만든 지문이 검사 때와 다르면 줄이 밀렸거나 코드가 바뀐 것이다:
+    그대로 보내면 ChatGPT가 엉뚱한 줄을 고치고, 검증도 옛 줄 번호를 기준으로 한다. 파일 단위 발견(줄 0)은 줄을 쓰지 않는다.
+    확인 불가(unknown)는 예전 검사에서 넘어온 발견이라 다시 검사해도 지문이 맞지 않으므로 보지 않는다 (막으면 영영 못 만든다)."""
+    changed = set()
+    for f in group:
+        file, line = f.location.file, f.location.line
+        if line <= 0 or f.change == "unknown":
+            continue
+        if not (ctx.root / file).is_file():   # 검사 뒤에 지운 파일
+            changed.add(file)
+            continue
+        identity = code_identity(ctx, RawHit(f.rule_id, file, line, evidence=f.evidence))   # 줄이 없으면 검사 때처럼 증거로
+        if suffix := f.extra.get("identity_suffix"):
+            identity = f"{identity}|{suffix}"
+        if fingerprint(f.rule_id, file, identity) != f.fingerprint:
+            changed.add(file)
+    return sorted(changed)
 
 
 def _rescanner(statuses, git: bool):

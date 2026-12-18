@@ -250,7 +250,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 |---|---|
 | `rule_id` | 규칙 ID (예: `inject-sql`) |
 | `file`, `line`, `end_line` | 위치. `line = 0`은 파일 단위 발견(.env 커밋, .gitignore 없음 등) |
-| `evidence` | 근거 코드 한 줄 (Normalizer가 마스킹) |
+| `evidence` | 근거 코드 한 줄 (Normalizer가 마스킹, 200자 이하로 자름 — 가린 비밀값이 뒤쪽이면 그 둘레) |
 | `scope` | 함수명·라우트·함수 줄 범위 (상관 분석용) |
 | `severity`, `confidence` | 비우면 규칙 기본값. Git 상태처럼 hit마다 달라질 때만 채운다 |
 | `source` | `engine` / `ai` |
@@ -386,7 +386,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 ├── server.json          # 실행 중인 서버의 포트·PID·접속 티켓 (권한 600, 종료 시 삭제)
 ├── auth.json            # ChatGPT 등록(client_id)·토큰. Windows는 DPAPI로 암호화(현재 사용자만 풂), 그 밖은 권한 600
 ├── *.lock               # 프로세스 간 잠금: scan(검사 저장)·launch(서버 시작)·auth(토큰 갱신)
-├── history.sqlite       # 프로젝트·프로젝트별 설정·스캔·발견·오탐 표시 이력
+├── history.sqlite       # 프로젝트·프로젝트별 설정·스캔·발견·오탐 표시 이력 (검사는 프로젝트마다 코드 300·사이트 점검 200개까지, 결과 JSON과 함께 지움)
 ├── repos/               # GitHub 주소로 clone한 저장소 (We-Scope 전용, 검사 때 최신으로 맞춤)
 ├── ai-cache/            # ChatGPT 수정안 캐시 (코드 해시 기준, 비밀값 없음)
 │                        # 사이트: history.sqlite의 sites(S1) · deploys·log_events(14일)·log_cursors(S3) · alerts(S4)
@@ -467,7 +467,7 @@ OWASP는 CWE에서 계산하고, ASVS 항목·CWE Top 25 순위는 `rules/catalo
 | `GET /api/auth` (B8) | `{"state": "login"\|"plan"\|"ready", "message"}` — 저장된 토큰만 보고 네트워크는 쓰지 않는다. `plan`은 구독 사용 승인이 없음. 마지막 연결 시도가 실패했으면 그 이유가 `message` | — |
 | `POST /api/auth/login` (B8) | `{"url": "https://auth.openai.com/…"}` — 화면이 새 탭으로 연다. 다시 부르면 앞 시도는 무효 | — |
 | `POST /api/auth/logout` (B8) | `204` — 이 PC의 토큰만 지운다 (등록·ChatGPT 쪽 앱 연결은 그대로) | — |
-| `POST /api/scans/{scan_id}/groups/{rule_id}/fix` `{"retry"?: bool}` (B8) | `202 {"scan_id"}` — [수정안 만들기]·`retry`면 [다른 수정안](지금 diff를 채택하지 않음으로 넘김). 작업 큐에서 지금 파일 기준으로 만들고 그 검사의 결과 JSON 대표 발견 `fix`에 붙여 다시 저장한다. 진행은 같은 `/api/scans/{scan_id}/events` (Job `rule_id`가 채워짐) | 400 (사이트 점검 결과), 404 (검사 없음, 그 규칙의 열린 발견 없음 — 오탐으로 표시한 발견은 다음 검사 전에도 뺀다), 409 (가장 최근 검사가 아님, ChatGPT 연결 전) |
+| `POST /api/scans/{scan_id}/groups/{rule_id}/fix` `{"retry"?: bool}` (B8) | `202 {"scan_id"}` — [수정안 만들기]·`retry`면 [다른 수정안](지금 diff를 채택하지 않음으로 넘김). 작업 큐에서 지금 파일 기준으로 만들고(검사한 뒤 발견 줄의 코드가 바뀌었으면 '다시 검사하라'며 실패한다) 그 검사의 결과 JSON 대표 발견 `fix`에 붙여 다시 저장한다. 진행은 같은 `/api/scans/{scan_id}/events` (Job `rule_id`가 채워짐) | 400 (사이트 점검 결과), 404 (검사 없음, 그 규칙의 열린 발견 없음 — 오탐으로 표시한 발견은 다음 검사 전에도 뺀다), 409 (가장 최근 검사가 아님, ChatGPT 연결 전) |
 
 | `GET /api/repos/{id}/site` (S1) | Site 또는 `null` (등록 전) | 404 (프로젝트 없음) |
 | `POST /api/repos/{id}/site` `{"url", "ssh"?: {"host", "port"?: 22, "user", "key_path"?}, "logs"?: [{"kind", "path"}], "deploy"?: {"source", "path"}}` (S1) | Site — 없으면 등록, 있으면 통째로 바꿈(`id`·`created_at` 유지) | 400 (주소 형식·주소 속 사용자·암호, `-`로 시작하는 호스트·사용자·키 경로, 상대 키 경로·없는 키 파일, 서버 경로에 `._/-` 밖 글자·`..`, 같은 로그 경로 두 번, SSH 없이 로그·배포), 422 (모르는 로그 종류, 로그 10개 초과), 404 |

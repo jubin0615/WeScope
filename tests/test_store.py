@@ -117,6 +117,20 @@ def test_remove_repo_clears_history(tmp_path, no_semgrep):
     assert results.latest(repo["id"]) is None
 
 
+def test_old_scans_are_pruned_with_their_files(tmp_path, no_semgrep, monkeypatch):
+    """검사는 저장소·종류마다 최근 KEEP개만 남는다. 지운 검사는 이력·발견·결과 파일이 함께 사라진다."""
+    monkeypatch.setitem(results.KEEP, "code", 2)
+    root, _ = materialize("vuln_flask", tmp_path)
+    repo = history.add_repo(Target("folder", str(root)))
+    first, second, third = (scan_repo(repo["id"]) for _ in range(3))
+    assert [s["id"] for s in history.scans(repo["id"])] == [third.scan_id, second.scan_id]
+    assert history.repo_of_scan(first.scan_id) is None and results.load(repo["id"], first.scan_id) is None
+    assert results.load(repo["id"], second.scan_id) == second
+    with sqlite3.connect(tmp_path / "home" / "history.sqlite") as db:
+        count = lambda scan: db.execute("SELECT COUNT(*) FROM findings WHERE scan_id = ?", (scan.scan_id,)).fetchone()[0]
+        assert count(first) == 0 and count(second) == len(second.findings) > 0
+
+
 def test_similar_paths_stay_separate_repos(tmp_path, no_semgrep):
     """PR #1 리뷰: /app/one과 /app_one이 같은 id가 되어 남의 폴더를 검사하던 문제."""
     one, other = tmp_path / "app" / "one", tmp_path / "app_one"
