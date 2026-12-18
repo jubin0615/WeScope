@@ -5,6 +5,7 @@
 llm은 탐지기를 모르므로 수정안 재검사 함수(_rescanner)를 여기서 넘긴다.
 """
 import threading
+from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from functools import cache
@@ -22,6 +23,7 @@ from wescope.live import run_checks
 from wescope.live.deploy import page_hash
 from wescope.live.http import USER_AGENT, LiveError, SiteHTTP
 from wescope.logs.detect import Past, detect, grouped, is_attack
+from wescope.logs.parse import mask_query
 from wescope.logs.pull import pull_site
 from wescope.logs.source import SourceError
 from wescope.logs.ssh import SSHSource
@@ -34,6 +36,8 @@ from wescope.store import history, results
 from wescope.store.lock import scan_lock
 
 # 진행 단계 (대시보드 상태 문장 자리에 표시). 검사: collect → analyze → organize → save, 수정안: fix → save
+OWN_CHECKS = 5                        # 자기 요청으로 볼 최근 사이트 점검 수 (가져오기 사이에 점검이 여러 번 돌았을 때)
+OWN_WINDOW = timedelta(minutes=2)     # 점검이 보낸 시각과 로그 시각의 차이 (PC·서버 시계 차이와 응답 시간)
 
 
 def _quiet(stage: str):
@@ -95,11 +99,14 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
                "new": 0, "broken": 0, "files": [], "deploy": None, "deploy_changed": False, "alerts": 0}
     progress("pull")
     try:
-        my_ip = source.client_ip()
+        my_ip, sent = source.client_ip(), _sent_requests(repo_id, site["id"])
+        unused = {}   # 로그 종류 → 아직 짝짓지 않은 점검 요청 (같은 요청이 접근 로그와 ModSecurity 로그에 한 번씩 남는다)
 
         def save(events, cursor, report):
             for event in events:
-                if _is_own(event, my_ip, site["ssh"]["user"]):
+                if event.kind not in unused:
+                    unused[event.kind] = {key: list(times) for key, times in sent.items()}
+                if _is_own(event, my_ip, site["ssh"]["user"], unused[event.kind]):
                     event.extra["own"] = True
             history.save_log_batch(site["id"], [asdict(e) for e in events], cursor)
         reports = pull_site(source, site, history.log_cursors(site["id"]), save)
@@ -117,11 +124,40 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
     return SimpleNamespace(summary=summary)
 
 
-def _is_own(event, my_ip, user) -> bool:
-    """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다."""
-    if not my_ip or event.ip != my_ip:
+def _sent_requests(repo_id: str, site_id: str) -> dict[tuple, list[datetime]]:
+    """최근 사이트 점검이 보낸 요청: (메서드, 경로, 로그에 적히는 모양의 쿼리) → 보낸 시각들.
+    쿼리까지 맞춘다: 경로만 보면 점검이 연 `/`에 공격 쿼리를 붙인 요청도 자기 요청이 된다."""
+    sent = defaultdict(list)
+    checks = [s for s in history.scans(repo_id, limit=100, kind="live") if s["site_id"] == site_id][:OWN_CHECKS]
+    for s in checks:
+        try:
+            result = results.load(repo_id, s["id"])
+        except (OSError, ValueError):      # 결과 하나를 못 읽어도 로그 가져오기는 계속한다
+            continue
+        for r in result.source.get("requests", []) if result else []:
+            try:
+                path, _, query = r["path"].partition("?")
+                sent[r["method"], path, mask_query(query)[:2000] or None].append(datetime.fromisoformat(r["at"]))
+            except (KeyError, TypeError, AttributeError, ValueError):   # 모양이 깨진 기록 한 줄은 건너뛴다
+                continue
+    return sent
+
+
+def _is_own(event, my_ip, user, sent=None) -> bool:
+    """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다.
+    점검 요청은 SSH와 다른 IP로 나갈 수 있어서(배스천·VPN·IPv6·CDN) 점검이 보낸 경로·시각과도 맞춰 본다.
+    sent에서 짝지은 요청은 지운다: 점검 요청 하나는 로그 한 줄만 가린다 (흉내 낸 같은 요청을 여러 번 보내면 나머지는 남는다)."""
+    if my_ip and event.ip == my_ip and (
+            event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user):
+        return True
+    if event.ua != USER_AGENT or not sent:
         return False
-    return event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user
+    times, ts = sent.get((event.method, event.path, event.query), []), datetime.fromisoformat(event.ts)
+    near = next((i for i, at in enumerate(times) if abs(ts - at) <= OWN_WINDOW), None)
+    if near is None:
+        return False
+    times.pop(near)
+    return True
 
 
 def detect_alerts(site: dict, disabled=frozenset()) -> list[str]:

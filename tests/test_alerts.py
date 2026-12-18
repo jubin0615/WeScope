@@ -1,4 +1,5 @@
 """로그 탐지 규칙·묶기·판정·저장 (RULES.md §10). 표본은 tests/fixtures/logs/의 attack*.log(전부 재현)와 normal.log(0건)."""
+import json
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -8,12 +9,14 @@ from fastapi.testclient import TestClient
 
 from wescope import scan
 from wescope.collector.snapshot import Target
+from wescope.engine.aggregate import new_scan_id
 from wescope.live.http import USER_AGENT
 from wescope.logs import parse, sigma
 from wescope.logs.detect import MAX_PATHS, Past, bursts, detect, samples
 from wescope.logs.source import LocalSource
+from wescope.models.scan_result import ScanResult
 from wescope.server.app import create_app
-from wescope.store import history
+from wescope.store import history, results
 from wescope.taxonomy import catalog
 
 FIXTURES = Path(__file__).parent / "fixtures" / "logs"
@@ -257,6 +260,15 @@ def server(tmp_path, monkeypatch):
             with open(root / "auth.log", "a", encoding="utf-8", newline="") as f:
                 f.write(f"{(start + timedelta(seconds=at)).isoformat()} lab sshd[1]: Accepted publickey for {user} from {ip} port 1 ssh2\n")
 
+        def checked(self, paths, at=0):
+            """사이트 점검을 한 번 한 것처럼 그 요청 기록을 저장한다 (PC 시계로 at초에 보냄)."""
+            when = (start + timedelta(seconds=at)).isoformat(timespec="seconds")
+            sent = [{"method": "GET", "path": p, "status": 404, "at": when} for p in paths]
+            result = ScanResult(new_scan_id(), when, "schedule", {"kind": "site", "requests": sent}, None, None, {},
+                                [], [], [], [], {"risk_score": 0}, repo=repo, kind="live", site_id=self.site_id)
+            history.record_scan(result)
+            return results.save(result)
+
         def pull(self):
             return scan.pull_logs(repo, source=Vm(str(root))).summary["alerts"]
 
@@ -287,6 +299,34 @@ def test_own_traffic_is_not_an_alert_but_a_spoofed_name_is(server):
     server.login("198.51.100.99", at=60)
     server.pull()
     assert set(server.alerts()) == {("log-scanner-probe", IP, None), ("log-ssh-new-login", "198.51.100.99", None)}
+
+
+def test_own_check_from_another_ip_is_not_an_alert(server):
+    """SSH는 배스천·VPN·IPv4로, 점검 요청은 다른 IP로 나가도 점검이 보낸 경로·시각과 맞으면 자기 요청이다."""
+    paths = ["/.env", "/.git/HEAD", "/.git/config", "/.DS_Store", "/backup.zip", "/backup.sql", "/db.sql"]
+    server.checked([*paths, "/app.js?v=1"], at=0)
+    server.checked(["/.env"], at=0).write_text("깨진 결과", encoding="utf-8")       # 못 읽는 결과는 건너뛴다
+    server.access("/app.js?v=1", ip="2001:db8::7", ua=USER_AGENT, at=30)
+    for i, path in enumerate(paths):
+        server.access(path, 404, ip="2001:db8::7", ua=USER_AGENT, at=30 + i)       # 시계 차이 30초
+        server.access(path, 404, ip=IP, ua=USER_AGENT, at=600 + i)                 # 10분 뒤 같은 이름·경로로 흉내 낸 공격자
+    server.access("/app.js?v=1'+OR+1=1--", ip=IP, ua=USER_AGENT, at=40)           # 점검한 경로에 공격 쿼리를 붙임
+    server.pull()
+    assert set(server.alerts()) == {("log-scanner-probe", IP, None), ("log-sqli-attempt", IP, "/app.js")}
+
+
+def test_spoofed_copies_of_a_check_are_not_all_hidden(server):
+    """점검 요청 하나는 로그 한 줄만 가린다. 기록 한 줄의 모양이 깨진 결과도 로그 가져오기를 멈추지 않는다."""
+    paths = ["/.env", "/.git/HEAD", "/.git/config", "/.DS_Store", "/backup.zip", "/backup.sql", "/db.sql"]
+    saved = server.checked([*paths, "/x"], at=0)
+    data = json.loads(saved.read_text(encoding="utf-8"))
+    del data["source"]["requests"][-1]["at"]
+    saved.write_text(json.dumps(data), encoding="utf-8")
+    for i, path in enumerate(paths):
+        server.access(path, 404, ip="2001:db8::7", ua=USER_AGENT, at=30 + i)
+        server.access(path, 404, ip=IP, ua=USER_AGENT, at=31 + i)                  # 점검 직후 같은 요청을 흉내 냄
+    server.pull()
+    assert set(server.alerts()) == {("log-scanner-probe", IP, None)}
 
 
 def test_dismissed_alert_reopens_only_when_it_gets_worse(server):
