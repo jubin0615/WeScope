@@ -100,10 +100,13 @@ def pull_logs(repo_id: str, *, trigger="manual", scan_id=None, progress=_quiet, 
     progress("pull")
     try:
         my_ip, sent = source.client_ip(), _sent_requests(repo_id, site["id"])
+        unused = {}   # 로그 종류 → 아직 짝짓지 않은 점검 요청 (같은 요청이 접근 로그와 ModSecurity 로그에 한 번씩 남는다)
 
         def save(events, cursor, report):
             for event in events:
-                if _is_own(event, my_ip, site["ssh"]["user"], sent):
+                if event.kind not in unused:
+                    unused[event.kind] = {key: list(times) for key, times in sent.items()}
+                if _is_own(event, my_ip, site["ssh"]["user"], unused[event.kind]):
                     event.extra["own"] = True
             history.save_log_batch(site["id"], [asdict(e) for e in events], cursor)
         reports = pull_site(source, site, history.log_cursors(site["id"]), save)
@@ -132,20 +135,29 @@ def _sent_requests(repo_id: str, site_id: str) -> dict[tuple, list[datetime]]:
         except (OSError, ValueError):      # 결과 하나를 못 읽어도 로그 가져오기는 계속한다
             continue
         for r in result.source.get("requests", []) if result else []:
-            path, _, query = r["path"].partition("?")
-            sent[r["method"], path, mask_query(query)[:2000] or None].append(datetime.fromisoformat(r["at"]))
+            try:
+                path, _, query = r["path"].partition("?")
+                sent[r["method"], path, mask_query(query)[:2000] or None].append(datetime.fromisoformat(r["at"]))
+            except (KeyError, TypeError, AttributeError, ValueError):   # 모양이 깨진 기록 한 줄은 건너뛴다
+                continue
     return sent
 
 
 def _is_own(event, my_ip, user, sent=None) -> bool:
     """We-Scope가 남긴 줄인가: 이 PC의 IP에서 온 로그 가져오기 로그인·사이트 점검 요청. IP까지 봐서 이름만 흉내 낸 공격은 남는다.
-    점검 요청은 SSH와 다른 IP로 나갈 수 있어서(배스천·VPN·IPv6·CDN) 점검이 보낸 경로·시각과도 맞춰 본다."""
-    if event.ua == USER_AGENT and sent and any(abs(datetime.fromisoformat(event.ts) - at) <= OWN_WINDOW
-                                               for at in sent.get((event.method, event.path, event.query), ())):
+    점검 요청은 SSH와 다른 IP로 나갈 수 있어서(배스천·VPN·IPv6·CDN) 점검이 보낸 경로·시각과도 맞춰 본다.
+    sent에서 짝지은 요청은 지운다: 점검 요청 하나는 로그 한 줄만 가린다 (흉내 낸 같은 요청을 여러 번 보내면 나머지는 남는다)."""
+    if my_ip and event.ip == my_ip and (
+            event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user):
         return True
-    if not my_ip or event.ip != my_ip:
+    if event.ua != USER_AGENT or not sent:
         return False
-    return event.ua == USER_AGENT or event.extra.get("result") == "accepted" and event.extra.get("user") == user
+    times, ts = sent.get((event.method, event.path, event.query), []), datetime.fromisoformat(event.ts)
+    near = next((i for i, at in enumerate(times) if abs(ts - at) <= OWN_WINDOW), None)
+    if near is None:
+        return False
+    times.pop(near)
+    return True
 
 
 def detect_alerts(site: dict, disabled=frozenset()) -> list[str]:
