@@ -73,8 +73,13 @@ class Jobs:
     def get(self, scan_id: str) -> Job | None:
         return self._jobs.get(scan_id)
 
-    def busy(self, repo_id: str) -> bool:
-        return any(key[0] == repo_id for key in self._pending) or             (self.current is not None and self.current.repo_id == repo_id)
+    def busy(self, repo_id: str, kind: str | None = None) -> bool:
+        """이 프로젝트의 작업이 기다리거나 돌고 있는가. kind를 주면 그 종류만 (수정안 작업은 code).
+        잠금 안에서 current를 한 번만 읽는다: 큐가 바뀌는 중이거나 작업이 막 끝나 None이 되는 사이에 읽지 않게."""
+        with self._lock:
+            current = self.current
+            return any(key[0] == repo_id and kind in (None, key[2]) for key in self._pending) or (
+                current is not None and current.repo_id == repo_id and kind in (None, current.kind))
 
     def active(self, repo_id: str, kind: str) -> bool:
         """같은 종류의 작업이 기다리거나 돌고 있는가 (자동 감시가 겹쳐 넣지 않게)."""

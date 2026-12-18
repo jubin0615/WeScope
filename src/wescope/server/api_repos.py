@@ -84,8 +84,8 @@ def add_repo(body: RepoIn, request: Request):
 @router.delete("/repos/{repo_id}", status_code=204)
 def remove_repo(repo_id: str, request: Request):
     get_or_404(repo_id)
-    if request.app.state.jobs.busy(repo_id):
-        raise HTTPException(409, "검사가 끝난 뒤에 연결을 해제할 수 있어요")
+    if request.app.state.jobs.busy(repo_id):   # 로그 가져오기·사이트 점검도: 지운 뒤에 결과·이벤트를 다시 쓴다
+        raise HTTPException(409, "진행 중인 검사·로그 가져오기가 끝난 뒤에 연결을 해제할 수 있어요")
     _set_hook(history.get_repo(repo_id), False)
     history.remove_repo(repo_id)
     results.purge(repo_id)

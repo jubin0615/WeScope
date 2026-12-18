@@ -190,7 +190,7 @@ function dataPanel({ api, repo, onRemoved, close }) {
       onRemoved(repo.id);
     } catch (err) {
       remove.disabled = false;
-      note.fail(err);   // 409: 검사가 끝난 뒤에 연결을 해제할 수 있어요
+      note.fail(err);   // 409: 진행 중인 검사·로그 가져오기가 끝난 뒤에 연결을 해제할 수 있어요
     }
   });
   return h("section", {},
