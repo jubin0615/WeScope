@@ -157,3 +157,6 @@ def test_evidence_is_clipped_around_the_masked_secret():
     for line in ["a" * 3000 + 'k="sk-a••••"' + "b" * 3000, "a" * 3000 + "sk-a••••", "a" * 150 + "sk-a••••" + "b" * 500]:
         clipped = clip_evidence(line)
         assert len(clipped) <= EVIDENCE_MAX and "sk-a••••" in clipped
+    many = "".join(f"{'x' * 300}k{i}=\"sk-{i}••••\"" for i in range(30))       # 비밀값이 여럿인 번들 한 줄
+    clipped = clip_evidence(many)
+    assert len(clipped) <= EVIDENCE_MAX and all(f"sk-{i}••••" in clipped for i in range(8))
